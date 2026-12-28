@@ -36,6 +36,7 @@ const DAYS: [&str; 7] = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
 pub enum Kind {
     Clock,
     Graph,
+    Island,
     Wallpaper,
     Bar,
     Popup,
@@ -77,19 +78,20 @@ impl View<'_> {
         }
         match kind {
             Kind::Clock => hud::clock(&mut c, m),
+            Kind::Island => rail::island(&mut c, m),
             Kind::Graph => hud::graph(&mut c, m),
             Kind::Bar if m.config.panel == crate::config::Panel::Rail => {
                 rail::draw(&mut c, m, output)
             }
             Kind::Bar => bar::bar(&mut c, m, output, self.phase),
             Kind::Popup => match m.page {
-                Some(Page::Player) => rail::player(&mut c, m, self.photo),
+                Some(Page::Player) => hud::media(&mut c, m, true),
                 Some(Page::Tour) => tour::draw(&mut c, m, self.photo),
                 Some(Page::Dash) => hud::dashboard(&mut c, m),
                 Some(Page::Gallery) => gallery::draw(&mut c, m),
                 Some(Page::Launcher | Page::Windows) => launcher(&mut c, m),
                 Some(Page::Control) if m.config.panel == crate::config::Panel::Rail => {
-                    rail::control(&mut c, m, self.photo)
+                    rail::control(&mut c, m)
                 }
                 Some(Page::Control) => hud::control(&mut c, m),
                 Some(Page::Calendar) => calendar(&mut c, m),
@@ -120,11 +122,23 @@ impl View<'_> {
     }
 }
 fn launcher(c: &mut Canvas, m: &Model) {
-    c.logo(24, 33, c.accent);
-    c.label(54, 33, 160, "Поиск", 13, true, TEXT);
+    c.image(19, 13, 40, 40, tour::mark(m.config.theme));
+    c.label(
+        68,
+        33,
+        160,
+        if m.page == Some(Page::Windows) {
+            "Окна"
+        } else {
+            "Приложения"
+        },
+        17,
+        true,
+        TEXT,
+    );
     c.label(c.w - 132, 33, 120, "Esc    Закрыть", 12, false, MUTED);
     c.rect(18, 58, c.w - 36, 53, 14, TILE);
-    c.center(42, 84, ">", 26, c.accent);
+    c.center(42, 84, "", 16, c.accent);
     let empty = m.query.is_empty();
     let windows = m.page == Some(Page::Windows);
     c.label(
@@ -174,19 +188,22 @@ fn launcher(c: &mut Canvas, m: &Model) {
         let on = i == m.selected;
         let hot = c.hot(Hit(18, y, c.w - 36, 51, App(id)));
         if on || hot {
-            c.rect(18, y, c.w - 36, 51, 13, if on { c.accent } else { TILE })
+            c.rect(18, y, c.w - 36, 51, 13, TILE);
+            if on {
+                c.rect(18, y + 12, 3, 27, 1, c.accent);
+            }
         }
-        let ink = if on { INK } else { TEXT };
+        let ink = if on { c.accent } else { TEXT };
         c.rect(29, y + 8, 35, 35, 11, if on { BG } else { TILE });
         let icon = if id == 0 && !windows && !m.query.starts_with('>') {
-            ">_".into()
+            "".into()
         } else {
             app.name.chars().take(1).collect::<String>().to_uppercase()
         };
         c.center(46, y + 25, &icon, 15, if on { c.accent } else { MUTED });
         c.label(78, y + 24, c.w - 153, &app.name, 16, true, ink);
         if on {
-            c.label(c.w - 89, y + 25, 64, "Enter", 13, true, INK)
+            c.label(c.w - 89, y + 25, 64, "Enter", 13, true, c.accent)
         }
     }
     c.rect(25, 404, c.w - 50, 1, 0, LINE);

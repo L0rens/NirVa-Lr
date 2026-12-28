@@ -311,11 +311,17 @@ impl Controller {
                 self.m.config.hud = !self.m.config.hud;
                 return;
             }
-            Seek(n) => vec![
-                "playerctl".into(),
-                "position".into(),
-                format!("{:.2}", self.m.track.duration * n as f32 / 100.),
-            ],
+            Seek(n) => {
+                services::run(
+                    &[
+                        "playerctl".into(),
+                        "position".into(),
+                        format!("{:.2}", self.m.track.duration * n as f32 / 100.),
+                    ],
+                    self.tx.clone(),
+                );
+                return;
+            }
             Copy => {
                 if let Some(result) = crate::calc::eval(&self.m.query) {
                     self.m.page = None;

@@ -3,7 +3,7 @@ focus_minutes = 25
 panel = "rail"
 # Темы: sumire, momiji, sakura, momo, asa. Поддерживаются PNG, JPEG и WebP.
 theme = "sumire"
-font = "DejaVu Sans"
+font = "Manrope"
 workspaces = 5
 # wallpaper = "/home/user/Pictures/wall.png"
 # Значения — программа и её аргументы. Никаких sh -c.

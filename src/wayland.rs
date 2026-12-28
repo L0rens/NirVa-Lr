@@ -66,7 +66,7 @@ struct Shell {
     dragging: Option<&'static str>,
     panel: crate::config::Panel,
     app: Controller,
-    shown: Option<(Page, WlOutput)>,
+    shown: Option<(Page, WlOutput, bool)>,
     toast: Option<(bool, WlOutput)>,
 }
 pub fn run() -> Result<()> {
@@ -132,7 +132,7 @@ impl Shell {
             return;
         };
         let (plane, ns) = match kind {
-            Kind::Clock | Kind::Graph => (Layer::Bottom, "nivra-hud"),
+            Kind::Island | Kind::Clock | Kind::Graph => (Layer::Bottom, "nivra-hud"),
             Kind::Wallpaper => (Layer::Background, "nivra-wallpaper"),
             Kind::Bar => (Layer::Top, "nivra-bar"),
             Kind::Popup => (Layer::Overlay, "nivra-popup"),
@@ -161,6 +161,11 @@ impl Shell {
                         .set_input_region(Some(region.wl_region()));
                 }
             }
+            Kind::Island => {
+                layer.set_anchor(Anchor::TOP);
+                layer.set_size(276, 38);
+                layer.set_margin(9, 0, 0, 0);
+            }
             Kind::Wallpaper => {
                 layer.set_anchor(Anchor::all());
                 layer.set_exclusive_zone(-1);
@@ -168,8 +173,8 @@ impl Shell {
             }
             Kind::Bar if self.app.m.config.panel == crate::config::Panel::Rail => {
                 layer.set_anchor(Anchor::LEFT | Anchor::TOP | Anchor::BOTTOM);
-                layer.set_size(58, 0);
-                layer.set_exclusive_zone(58);
+                layer.set_size(52, 0);
+                layer.set_exclusive_zone(52);
             }
             Kind::Bar => {
                 let dock = self.app.m.config.panel == crate::config::Panel::Dock;
@@ -187,7 +192,14 @@ impl Shell {
                 let page = self.app.m.page.unwrap();
                 let narrow =
                     page == Page::Control && self.app.m.config.panel == crate::config::Panel::Rail;
-                let (w, h) = if narrow { (300, 606) } else { ui::size(page) };
+                let picking = page == Page::Tour && self.app.m.lesson == 0;
+                let (w, h) = if picking {
+                    (312, 458)
+                } else if narrow {
+                    (300, 606)
+                } else {
+                    ui::size(page)
+                };
                 let h = if page == Page::Control
                     && !narrow
                     && self.app.m.samples.back().is_some_and(|s| s.temp.is_some())
@@ -199,6 +211,10 @@ impl Shell {
                 layer.set_size(w as u32, h as u32);
                 layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
                 match page {
+                    Page::Tour if picking => {
+                        layer.set_anchor(Anchor::LEFT);
+                        layer.set_margin(0, 0, 0, 22)
+                    }
                     Page::Control | Page::History => {
                         layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
                         layer.set_margin(5, 12, 0, 0)
@@ -254,14 +270,18 @@ impl Shell {
             self.panel = self.app.m.config.panel;
         }
         for output in outputs {
-            for kind in [Kind::Clock, Kind::Graph] {
+            for kind in [Kind::Clock, Kind::Graph, Kind::Island] {
                 let covered = out == output
                     && matches!(
                         (self.app.m.page, kind),
-                        (Some(Page::Tour | Page::Dash | Page::Gallery), Kind::Clock)
+                        (
+                            Some(Page::Dash | Page::Player | Page::Calendar),
+                            Kind::Island
+                        ) | (Some(Page::Tour | Page::Dash | Page::Gallery), Kind::Clock)
                             | (Some(Page::Control | Page::Gallery), Kind::Graph)
                     );
-                if !self.app.m.config.hud
+                if (kind == Kind::Island && self.app.m.config.panel != crate::config::Panel::Rail)
+                    || (kind != Kind::Island && !self.app.m.config.hud)
                     || (self.app.m.config.panel == crate::config::Panel::Rail
                         && kind == Kind::Graph)
                     || covered
@@ -277,7 +297,11 @@ impl Shell {
                 }
             }
         }
-        let page = self.app.m.page.map(|p| (p, out.clone()));
+        let page = self
+            .app
+            .m
+            .page
+            .map(|p| (p, out.clone(), p == Page::Tour && self.app.m.lesson == 0));
         if page != self.shown {
             self.windows.retain(|w| w.kind != Kind::Popup);
             if page.is_some() {
@@ -303,7 +327,9 @@ impl Shell {
             }
             let dirty = match win.kind {
                 Kind::Wallpaper => self.app.background,
-                Kind::Graph | Kind::Clock | Kind::Bar => self.app.dirty || self.app.hud_dirty,
+                Kind::Island | Kind::Graph | Kind::Clock | Kind::Bar => {
+                    self.app.dirty || self.app.hud_dirty
+                }
                 Kind::Popup
                     if matches!(
                         self.app.m.page,

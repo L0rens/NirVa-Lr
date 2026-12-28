@@ -103,27 +103,33 @@ pub fn graph(c: &mut Canvas, m: &Model) {
     }
 }
 pub fn dashboard(c: &mut Canvas, m: &Model) {
+    c.rect(26, 62, 810, 1, 0, LINE);
     for (i, name) in ["Обзор", "Музыка", "Система", "Экраны"]
         .into_iter()
         .enumerate()
     {
-        let x = 15 + i as i32 * 198;
-        let hot = c.hot(Hit(x, 12, 190, 49, Tab(i)));
+        let x = 108 + i as i32 * 197;
+        let hot = c.hot(Hit(x - 86, 8, 172, 54, Tab(i)));
         let on = m.tab == i;
-        if hot || on {
-            c.rect(x, 12, 190, 49, 12, TILE)
-        }
-        c.center(x + 95, 36, name, 15, if on { c.accent } else { TEXT });
-        c.rect(
+        c.center(
             x,
-            61,
-            190,
-            if on { 3 } else { 1 },
-            0,
-            if on { c.accent } else { LINE },
-        )
+            35,
+            name,
+            16,
+            if on {
+                c.accent
+            } else if hot {
+                TEXT
+            } else {
+                MUTED
+            },
+        );
+        if on {
+            c.rect(x - 34, 60, 68, 3, 1, c.accent);
+        }
     }
-    c.button(Hit(807, 17, 40, 39, Close), "×", false);
+    let hot = c.hot(Hit(807, 13, 42, 42, Close));
+    c.center(828, 34, "×", 21, if hot { TEXT } else { MUTED });
     let s = m.samples.back().copied().unwrap_or_default();
     match m.tab {
         0 => {
@@ -167,6 +173,18 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                 );
             }
             c.rect(384, 94, 1, 260, 0, LINE);
+            c.label(
+                421,
+                113,
+                160,
+                &m.clock.format("%H:%M").to_string(),
+                35,
+                true,
+                TEXT,
+            );
+            c.image(641, 93, 40, 40, tour::mark(m.config.theme));
+            c.hot(Hit(630, 86, 202, 54, Lesson(0)));
+            c.label(695, 113, 134, m.config.theme.name(), 19, true, c.accent);
             for (i, (a, name, icon)) in [
                 (Toggle(Page::Gallery), "Обои", ""),
                 (Toggle(Page::Control), "Звук и сеть", ""),
@@ -176,34 +194,14 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
             .into_iter()
             .enumerate()
             {
-                let x = 412 + i as i32 % 2 * 217;
-                let y = 94 + i as i32 / 2 * 72;
-                let hot = c.hot(Hit(x, y, 204, 59, a));
-                let on = a == Dnd && m.dnd;
-                c.rect(
-                    x,
-                    y,
-                    204,
-                    59,
-                    15,
-                    if on {
-                        c.accent
-                    } else if hot {
-                        LINE
-                    } else {
-                        TILE
-                    },
-                );
-                c.center(x + 29, y + 29, icon, 18, if on { INK } else { c.accent });
-                c.label(
-                    x + 52,
-                    y + 29,
-                    150,
-                    name,
-                    14,
-                    true,
-                    if on { INK } else { TEXT },
-                );
+                let x = 411 + i as i32 % 2 * 217;
+                let y = 169 + i as i32 / 2 * 44;
+                let hot = c.hot(Hit(x, y - 20, 202, 40, a));
+                if hot || a == Dnd && m.dnd {
+                    c.rect(x, y - 20, 202, 40, 14, TILE);
+                }
+                c.center(x + 21, y, icon, 17, c.accent);
+                c.label(x + 46, y, 154, name, 15, true, TEXT);
             }
             for (i, (icon, key, value)) in [
                 (if m.stats.mute { "" } else { "" }, "vol", m.stats.volume),
@@ -212,7 +210,27 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
             .into_iter()
             .enumerate()
             {
-                let y = 267 + i as i32 * 62;
+                let y = 274 + i as i32 * 51;
+                if value.is_none() {
+                    let (action, glyph, text) = if i == 0 {
+                        (Mixer, "", "Открыть микшер")
+                    } else {
+                        (Lesson(2), "", "Сочетания клавиш")
+                    };
+                    let hot = c.hot(Hit(412, y - 19, 410, 38, action));
+                    c.center(432, y, glyph, 17, c.accent);
+                    c.label(
+                        457,
+                        y,
+                        330,
+                        text,
+                        15,
+                        false,
+                        if hot { c.accent } else { TEXT },
+                    );
+                    c.center(804, y, "→", 18, MUTED);
+                    continue;
+                }
                 c.center(432, y, icon, 19, c.accent);
                 if i == 0 {
                     c.hot(Hit(412, y - 19, 40, 38, Adjust("mute")));
@@ -231,7 +249,7 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                 }
             }
         }
-        1 => media(c, m),
+        1 => media(c, m, false),
         2 => {
             let rate = m.samples.iter().map(|s| s.rx + s.tx).fold(1., f32::max);
             for i in 0..4 {
@@ -308,95 +326,124 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
         }
     }
 }
-fn media(c: &mut Canvas, m: &Model) {
+pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
     let t = &m.track;
-    let pct = if t.duration > 0. {
-        (t.position / t.duration).clamp(0., 1.)
+    let (cx, cy, r, x, y, w) = if compact {
+        (91, 89, 57, 188, 33, 276)
     } else {
-        0.
+        (201, 222, 101, 389, 135, 388)
     };
-    let stamp = |f: f32| format!("{:02}:{:02}", f as u32 / 60, f as u32 % 60);
-    ring(c, 153, 220, 104, pct * 100., c.accent);
-    if let Some(img) = &t.art {
-        c.image(86, 153, 134, 134, img)
-    } else {
-        c.rect(90, 157, 126, 126, 0, TILE);
-        for (i, n) in [13, 26, 38, 19, 51, 39, 17, 28, 13].iter().enumerate() {
-            c.rect(117 + i as i32 * 8, 220 - n / 2, 5, *n, 0, c.accent)
-        }
-        c.center(153, 263, "Nivra", 11, TEXT);
+    if compact {
+        let hot = c.hot(Hit(477, 5, 39, 39, Close));
+        c.center(496, 24, "×", 20, if hot { TEXT } else { MUTED });
     }
-    c.label(
-        305,
-        118,
-        269,
-        if t.player.is_empty() {
-            "Музыка"
-        } else {
-            &t.player
-        },
-        13,
-        true,
-        c.accent,
+    let d = if compact { 76 } else { 138 };
+    c.image(
+        cx - d / 2,
+        cy - d / 2,
+        d,
+        d,
+        t.art
+            .as_deref()
+            .unwrap_or_else(|| tour::mark(m.config.theme)),
     );
+    if t.player.is_empty() && t.title.is_empty() {
+        c.label(
+            x,
+            cy - 26,
+            w,
+            "Музыка",
+            if compact { 21 } else { 28 },
+            true,
+            TEXT,
+        );
+        c.button(
+            Hit(x, cy + 10, 218, 40, Toggle(Page::Launcher)),
+            "Открыть приложения",
+            false,
+        );
+        return;
+    }
+    for i in 0..64 {
+        let v = m.spectrum[i.min(63 - i)].clamp(0., 1.);
+        c.spoke(
+            cx as f32,
+            cy as f32,
+            i as f32 * std::f32::consts::TAU / 64.,
+            r as f32,
+            3. + v * if compact { 17. } else { 32. },
+            if compact { 2.8 } else { 4.5 },
+        );
+    }
+    c.label(x, y, w, &t.title, if compact { 19 } else { 27 }, true, TEXT);
     c.label(
-        303,
-        162,
-        291,
-        if t.title.is_empty() {
-            "Нет трека"
-        } else {
-            &t.title
-        },
-        23,
-        true,
-        TEXT,
-    );
-    c.label(
-        305,
-        197,
-        288,
+        x,
+        y + if compact { 26 } else { 37 },
+        w,
         if t.artist.is_empty() {
-            "Ожидание плеера"
+            &t.player
         } else {
             &t.artist
         },
-        14,
+        15,
         false,
         MUTED,
     );
-    c.rect(305, 237, 274, 5, 0, LINE);
-    c.rect(305, 237, (274. * pct) as i32, 5, 0, c.accent);
+    let line = y + if compact { 54 } else { 84 };
     if t.duration > 0. {
-        for i in 0..55 {
-            c.hot(Hit(305 + i * 5, 229, 5, 20, Seek((i * 100 / 54) as u8)));
+        let stamp = |f: f32| format!("{}:{:02}", f as u32 / 60, f as u32 % 60);
+        let len = w - 100;
+        c.center(x + 20, line, &stamp(t.position), 12, MUTED);
+        c.center(x + w - 20, line, &stamp(t.duration), 12, MUTED);
+        let fill = (len as f32 * (t.position / t.duration).clamp(0., 1.)) as i32;
+        c.rect(x + 50, line - 2, len, 4, 2, LINE);
+        c.rect(x + 50, line - 2, fill, 4, 2, c.accent);
+        c.rect(x + 45 + fill, line - 5, 10, 10, 5, c.accent);
+        for i in 0..=50 {
+            c.hot(Hit(
+                x + 48 + i * len / 50,
+                line - 12,
+                len / 50 + 2,
+                24,
+                Seek((i * 2) as u8),
+            ));
         }
     }
-    c.label(305, 261, 74, &stamp(t.position), 13, false, TEXT);
-    c.label(530, 261, 77, &stamp(t.duration), 13, false, TEXT);
-    for (i, (key, label)) in [
-        ("prev", "|<"),
-        ("play", if t.playing { "II" } else { ">" }),
-        ("next", ">|"),
+    for (i, (key, s)) in [
+        ("prev", ""),
+        ("play", if t.playing { "" } else { "" }),
+        ("next", ""),
     ]
     .into_iter()
     .enumerate()
     {
-        c.button(
-            Hit(304 + i as i32 * 95, 297, 84, 46, Adjust(key)),
-            label,
-            i == 1,
-        )
+        let a = x + w / 2 + (i as i32 - 1) * 76;
+        let b = line + if compact { 47 } else { 70 };
+        let hot = c.hot(Hit(a - 28, b - 25, 56, 50, Adjust(key)));
+        if i == 1 {
+            c.rect(
+                a - 22,
+                b - 22,
+                44,
+                44,
+                22,
+                if hot { TEXT } else { c.accent },
+            );
+        }
+        c.center(
+            a,
+            b,
+            s,
+            18,
+            if i == 1 {
+                INK
+            } else if hot {
+                c.accent
+            } else {
+                TEXT
+            },
+        );
     }
-    c.label(635, 118, 203, "Спектр", 13, true, c.accent);
-    for j in 0..7 {
-        c.rect(634, 155 + j * 23, 192, 1, 0, LINE)
-    }
-    for (i, v) in m.spectrum.iter().enumerate() {
-        let h = (v * 136.) as i32;
-        c.rect(634 + i as i32 * 6, 293 - h, 4, h + 2, 0, c.accent);
-    }
-    c.label(634, 328, 218, "65 Hz        6.8 kHz", 12, false, MUTED);
 }
 pub fn control(c: &mut Canvas, m: &Model) {
     let sample = m.samples.back().copied().unwrap_or_default();

@@ -3,16 +3,67 @@ use crate::config::Theme as Palette;
 use shortcuts::GROUPS;
 pub const COUNT: usize = 2 + GROUPS.len();
 
-fn mark(t: Palette) -> &'static Pixmap {
+pub(super) fn mark(t: Palette) -> &'static Pixmap {
     use std::sync::OnceLock;
     static MARKS: [OnceLock<Pixmap>; 5] = [const { OnceLock::new() }; 5];
     let i = Palette::STYLES.iter().position(|&x| x == t).unwrap_or(0);
     MARKS[i].get_or_init(|| Pixmap::decode_png(crate::fetch::logo(t)).expect("bundled logo"))
 }
 
+fn picker(c: &mut Canvas, t: Palette, has_photo: bool) {
+    c.label(24, 36, 228, "Оформление", 23, true, TEXT);
+    let close = c.hot(Hit(262, 12, 42, 42, Close));
+    c.center(282, 33, "×", 21, if close { TEXT } else { MUTED });
+    c.label(24, 70, 270, "Нажми 1–5 или выбери мышью", 14, false, MUTED);
+    for (j, p) in Palette::STYLES.into_iter().enumerate() {
+        let y = 118 + 54 * j as i32;
+        let hot = c.hot(Hit(10, y - 26, 292, 52, Style(p)));
+        let selected = t == p;
+        if selected || hot {
+            c.rect(12, y - 25, 288, 50, 12, TILE);
+        }
+        if selected {
+            c.rect(12, y - 12, 3, 24, 1, c.accent);
+        }
+        c.image(22, y - 20, 40, 40, mark(p));
+        c.label(
+            76,
+            y,
+            124,
+            p.name(),
+            17,
+            selected,
+            if selected { c.accent } else { TEXT },
+        );
+        let colors = p.colors();
+        for (k, v) in [colors[0], colors[2], p.accent()].into_iter().enumerate() {
+            let x = 220 + 20 * k as i32;
+            c.rect(x, y - 9, 18, 18, 9, LINE);
+            c.rect(x + 1, y - 8, 16, 16, 8, v);
+        }
+    }
+    c.rect(23, 377, 266, 1, 0, LINE);
+    let wall = c.hot(Hit(14, 392, 144, 46, Toggle(Page::Gallery)));
+    c.center(
+        87,
+        415,
+        if has_photo {
+            "Сменить обои"
+        } else {
+            "Добавить обои"
+        },
+        14,
+        if wall { c.accent } else { TEXT },
+    );
+    c.button(Hit(167, 394, 122, 42, Lesson(1)), "Дальше  →", true);
+}
+
 pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
     let i = m.lesson;
     let t = m.config.theme;
+    if i == 0 {
+        return picker(c, t, photo.is_some());
+    }
     c.rect(204, 20, 1, 508, 0, LINE);
     c.image(22, 21, 48, 48, mark(t));
     c.label(78, 45, 115, "Nivra", 22, true, TEXT);
@@ -39,79 +90,11 @@ pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
     c.label(27, 189, 155, "КЛАВИШИ", 11, true, MUTED);
     c.button(Hit(19, 487, 166, 38, Close), "Закрыть   Esc", false);
     let title = match i {
-        0 => "Выбери тему",
         1 => "Как пользоваться Nivra",
         _ => GROUPS[i - 2].0,
     };
     c.label(238, 46, 572, title, 25, true, TEXT);
     match i {
-        0 => {
-            c.label(
-                238,
-                83,
-                576,
-                "Нажми на название или клавишу от 1 до 5. Выбор сохранится.",
-                15,
-                false,
-                MUTED,
-            );
-            for (j, p) in Palette::STYLES.into_iter().enumerate() {
-                let y = 143 + j as i32 * 58;
-                let hot = c.hot(Hit(230, y - 26, 204, 52, Style(p)));
-                if hot || p == t {
-                    c.rect(230, y - 26, 204, 52, 12, TILE);
-                }
-                c.label(243, y, 20, &(j + 1).to_string(), 13, false, MUTED);
-                c.label(
-                    267,
-                    y,
-                    94,
-                    p.name(),
-                    16,
-                    p == t,
-                    if p == t { c.accent } else { TEXT },
-                );
-                for (k, v) in [p.colors()[0], p.colors()[2], p.accent()]
-                    .into_iter()
-                    .enumerate()
-                {
-                    c.rect(361 + 20 * k as i32, y - 8, 16, 16, 8, v);
-                }
-            }
-            let preview = landscape::draw(342, 196, t, photo);
-            c.image(464, 118, 342, 196, &preview);
-            if photo.is_none() {
-                c.image(565, 148, 140, 140, mark(t));
-            }
-            c.label(464, 343, 328, t.name(), 21, true, TEXT);
-            c.label(
-                464,
-                377,
-                340,
-                if photo.is_some() {
-                    "Фон этой темы"
-                } else {
-                    "Пока без обоев"
-                },
-                14,
-                false,
-                MUTED,
-            );
-            c.button(
-                Hit(237, 414, 196, 38, Toggle(Page::Gallery)),
-                "Выбрать обои",
-                false,
-            );
-            c.label(
-                464,
-                432,
-                336,
-                "Super + Shift + T   ·   Сменить тему",
-                14,
-                false,
-                MUTED,
-            );
-        }
         1 => {
             for (j, (heading, a, b)) in [
                 (

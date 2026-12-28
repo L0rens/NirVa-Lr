@@ -14,6 +14,14 @@ pub struct Fonts([Font; 3]);
 impl Fonts {
     pub fn load(name: &str) -> Result<Self> {
         let load = |style: &str| -> Result<Font> {
+            if name == "Manrope" {
+                let bytes: &[u8] = if style == "Bold" {
+                    include_bytes!("../../assets/Manrope-Bold.ttf")
+                } else {
+                    include_bytes!("../../assets/Manrope-Medium.ttf")
+                };
+                return Font::from_bytes(bytes, Default::default()).map_err(anyhow::Error::msg);
+            }
             let out = Command::new("fc-match")
                 .args([
                     "-s",
@@ -80,6 +88,10 @@ impl<'a> Canvas<'a> {
         }
     }
     pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, color: u32) {
+        self.surface(x, y, w, h, r, color, 255)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn surface(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, color: u32, alpha: u8) {
         if w < 1 || h < 1 {
             return;
         }
@@ -103,7 +115,7 @@ impl<'a> Canvas<'a> {
         b.close();
         let mut p = Paint::default();
         let color = self.color(color);
-        p.set_color_rgba8((color >> 16) as u8, (color >> 8) as u8, color as u8, 255);
+        p.set_color_rgba8((color >> 16) as u8, (color >> 8) as u8, color as u8, alpha);
         let s = self.scale as f32;
         self.pix.fill_path(
             &b.finish().unwrap(),
@@ -138,9 +150,29 @@ impl<'a> Canvas<'a> {
             _ => v,
         }
     }
+    pub fn spoke(&mut self, x: f32, y: f32, angle: f32, r: f32, len: f32, width: f32) {
+        let (dy, dx) = angle.sin_cos();
+        let mut b = PathBuilder::new();
+        b.move_to(x + dx * r, y + dy * r);
+        b.line_to(x + dx * (r + len), y + dy * (r + len));
+        let mut p = Paint::default();
+        let v = self.accent;
+        p.set_color_rgba8((v >> 16) as u8, (v >> 8) as u8, v as u8, 230);
+        let scale = self.scale as f32;
+        self.pix.stroke_path(
+            &b.finish().unwrap(),
+            &p,
+            &tiny_skia::Stroke {
+                width,
+                line_cap: tiny_skia::LineCap::Round,
+                ..Default::default()
+            },
+            Transform::from_scale(scale, scale),
+            None,
+        );
+    }
     pub fn card(&mut self) {
-        self.rect(0, 0, self.w, self.h, 20, LINE);
-        self.rect(1, 1, self.w - 2, self.h - 2, 19, BG);
+        self.surface(0, 0, self.w, self.h, 20, BG, 241);
     }
     pub(super) fn measure(&self, s: &str, size: i32, bold: bool) -> i32 {
         let px = (size * self.scale) as f32;
@@ -202,7 +234,7 @@ impl<'a> Canvas<'a> {
                         + data[k + l] as u32 * (255 - a as u32))
                         / 255) as u8;
                 }
-                data[k + 3] = 255;
+                data[k + 3] = (a as u16 + data[k + 3] as u16 * (255 - a as u16) / 255) as u8;
             }
             if cut {
                 break;
