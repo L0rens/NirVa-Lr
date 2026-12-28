@@ -66,6 +66,7 @@ struct Shell {
     keyboard: Option<wl_keyboard::WlKeyboard>,
     pointer: Option<ThemedPointer>,
     dragging: Option<&'static str>,
+    rail: crate::config::Rail,
     panel: crate::config::Panel,
     app: Controller,
     shown: Option<(Page, WlOutput, bool)>,
@@ -93,7 +94,9 @@ pub fn run() -> Result<()> {
             }
         })
         .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let app = Controller::new(tx)?;
     let mut shell = Shell {
+        rail: app.m.config.rail,
         dragging: None,
         registry: RegistryState::new(&globals),
         seat: SeatState::new(&globals, &qh),
@@ -105,8 +108,8 @@ pub fn run() -> Result<()> {
         windows: vec![],
         keyboard: None,
         pointer: None,
-        panel: crate::config::Config::load().map_or(crate::config::Panel::Rail, |c| c.panel),
-        app: Controller::new(tx)?,
+        panel: app.m.config.panel,
+        app,
         shown: None,
         toast: None,
     };
@@ -180,9 +183,18 @@ impl Shell {
                 layer.set_size(0, 0);
             }
             Kind::Bar if self.app.m.config.panel == crate::config::Panel::Rail => {
-                layer.set_anchor(Anchor::LEFT | Anchor::TOP | Anchor::BOTTOM);
-                layer.set_size(34, 0);
-                layer.set_exclusive_zone(34);
+                let r = self.app.m.config.rail;
+                let side = if r.right { Anchor::RIGHT } else { Anchor::LEFT };
+                layer.set_anchor(side | Anchor::TOP | Anchor::BOTTOM);
+                let d = r.inset;
+                layer.set_margin(
+                    d,
+                    if r.right { d } else { 0 },
+                    d,
+                    if r.right { 0 } else { d },
+                );
+                layer.set_size(r.width as u32, 0);
+                layer.set_exclusive_zone(r.width);
             }
             Kind::Bar => {
                 let dock = self.app.m.config.panel == crate::config::Panel::Dock;
@@ -272,7 +284,11 @@ impl Shell {
             .filter(|w| w.kind == Kind::Wallpaper)
             .map(|w| w.output.clone())
             .collect::<Vec<_>>();
-        if self.panel != self.app.m.config.panel {
+        let r = self.app.m.config.rail;
+        if self.panel != self.app.m.config.panel
+            || (r.width, r.inset, r.right) != (self.rail.width, self.rail.inset, self.rail.right)
+        {
+            self.rail = r;
             self.windows.retain(|w| w.kind != Kind::Bar);
             for output in &outputs {
                 self.add(qh, output.clone(), Kind::Bar);
@@ -290,7 +306,8 @@ impl Shell {
                         ) | (Some(Page::Tour | Page::Dash | Page::Gallery), Kind::Clock)
                             | (Some(Page::Control | Page::Gallery), Kind::Graph)
                     );
-                if (kind == Kind::Island && self.app.m.config.panel != crate::config::Panel::Rail)
+                if (kind == Kind::Island
+                    && (!r.clock || self.app.m.config.panel != crate::config::Panel::Rail))
                     || (kind != Kind::Island && !self.app.m.config.hud)
                     || (self.app.m.config.panel == crate::config::Panel::Rail
                         && kind == Kind::Graph)
@@ -433,6 +450,32 @@ impl Shell {
         let m = &mut self.app.m;
         let Some(p) = m.page else { return };
         self.app.dirty = true;
+        if p == Page::PanelSettings {
+            let mut r = m.config.rail;
+            match key.keysym {
+                Keysym::Right => r.width = (r.width + 2).min(58),
+                Keysym::Left => r.width = (r.width - 2).max(34),
+                Keysym::Up => r.inset = (r.inset + 2).min(32),
+                Keysym::Down => r.inset = (r.inset - 2).max(0),
+                _ => {}
+            }
+            if r != m.config.rail {
+                self.app.act(Action::RailSettings(r));
+                return;
+            }
+        }
+        if p == Page::Dash
+            && m.tab == 3
+            && let Some(n) = key
+                .utf8
+                .as_deref()
+                .and_then(|s| s.parse::<u8>().ok())
+                .filter(|n| *n < 10)
+        {
+            self.app
+                .act(Action::Workspace(if n == 0 { 10 } else { n.into() }));
+            return;
+        }
         match key.keysym {
             _ if p == Page::Tour
                 && m.lesson == 0
@@ -748,13 +791,35 @@ impl PointerHandler for Shell {
                         self.app.act(Action::Close)
                     }
                 }
+                Press { button: 273, .. } if a == Some(Action::Theme) => {
+                    self.app.act(Action::Toggle(Page::PanelSettings))
+                }
                 Press { button: 273, .. } if w.kind == Kind::Bar => {
                     self.app.act(Action::Toggle(Page::Dash))
                 }
                 Press { button: 273, .. } => self.app.act(Action::Close),
                 Axis { vertical, .. } if vertical.absolute != 0. => {
                     let delta = if vertical.absolute > 0. { 1 } else { -1 };
-                    if w.kind == Kind::Bar {
+                    if w.kind == Kind::Bar && matches!(a, Some(Action::Workspace(_))) {
+                        let current = self
+                            .app
+                            .m
+                            .desktops
+                            .active
+                            .get(&w.name)
+                            .copied()
+                            .unwrap_or(1);
+                        let count = self
+                            .app
+                            .m
+                            .config
+                            .workspaces
+                            .max(current.clamp(1, 10) as usize)
+                            as i64;
+                        self.app.act(Action::Workspace(
+                            (current - 1 + i64::from(delta)).rem_euclid(count) + 1,
+                        ));
+                    } else if w.kind == Kind::Bar {
                         self.app
                             .act(Action::Adjust(if delta > 0 { "quieter" } else { "louder" }));
                     } else if matches!(self.app.m.page, Some(Page::Calendar | Page::History)) {

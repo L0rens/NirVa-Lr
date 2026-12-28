@@ -44,6 +44,7 @@ pub enum Kind {
 }
 pub fn size(page: Page) -> (i32, i32) {
     match page {
+        Page::PanelSettings => (414, 390),
         Page::Tour => (626, 488),
         Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
@@ -86,6 +87,7 @@ impl View<'_> {
             Kind::Bar => bar::bar(&mut c, m, output, self.phase),
             Kind::Popup => match m.page {
                 Some(Page::Player) => hud::media(&mut c, m, true),
+                Some(Page::PanelSettings) => rail::settings(&mut c, m),
                 Some(Page::Tour) => tour::draw(&mut c, m, self.photo),
                 Some(Page::Dash) => hud::dashboard(&mut c, m),
                 Some(Page::Gallery) => gallery::draw(&mut c, m),

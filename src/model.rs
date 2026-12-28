@@ -46,6 +46,7 @@ pub struct Notice {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
+    PanelSettings,
     Player,
     Tour,
     Dash,
@@ -60,6 +61,8 @@ pub enum Page {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    RailSettings(crate::config::Rail),
+    Displays,
     Set(&'static str, u8),
     Tab(usize),
     Lesson(usize),
@@ -160,6 +163,8 @@ impl Model {
             .to_string_lossy()
             .into_owned();
         self.quick = [
+            ("Панель и расположение", "panel"),
+            ("Рабочие столы", "workspaces"),
             ("Обои", "wallpapers"),
             ("Обучение", "tour"),
             ("Таймер фокуса", "focus"),

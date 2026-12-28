@@ -62,8 +62,13 @@ fn picker(c: &mut Canvas, t: Palette, photo: bool) {
             "Добавить обои"
         },
     );
-    link(c, Hit(176, 145, 157, 43, Lesson(1)), "Знакомство  →");
-    c.button(Hit(378, 148, 140, 37, Close), "Начать", true);
+    link(c, Hit(236, 145, 149, 43, Lesson(1)), "Знакомство  →");
+    link(
+        c,
+        Hit(157, 145, 78, 43, Toggle(Page::PanelSettings)),
+        "Панель",
+    );
+    c.button(Hit(396, 148, 121, 37, Close), "Начать", true);
 }
 pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
     let i = m.lesson;
@@ -126,7 +131,19 @@ pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
         }
     } else {
         for (j, (key, desc)) in GROUPS[i - 2].1.iter().enumerate() {
-            let y = 94 + 28 * j as i32;
+            let compact = crate::dev::active() && i == 4;
+            if compact && j == 0 {
+                c.label(
+                    30,
+                    394,
+                    570,
+                    "В dev    F3  Столы     F4  Панель     Ctrl + Alt + 1–0  Перейти",
+                    14,
+                    true,
+                    c.accent,
+                );
+            }
+            let y = 94 + if compact { 25 } else { 28 } * j as i32;
             c.label(30, y, 308, desc, 14, false, TEXT);
             let x = 595 - c.measure(key, 14, true).min(254);
             c.label(x, y, 254, key, 14, true, c.accent);

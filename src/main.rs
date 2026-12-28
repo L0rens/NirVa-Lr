@@ -25,13 +25,15 @@ fn main() -> Result<()> {
         "run" => wayland::run(),
         "examples" => ui::examples::examples(),
         "shot" | "area" => services::screenshot(key == "area"),
-        "windows" | "hud" | "focus" | "dashboard" | "media" | "performance" | "workspaces"
-        | "tour" | "keys" | "calc" | "wallpapers" | "launcher" | "control" | "calendar"
-        | "power" | "history" | "theme" | "dnd" | "reload" | "close" | "louder" | "quieter"
-        | "mute" | "mic" | "brighter" | "dimmer" | "play" | "prev" | "next" => services::send(&key),
+        "windows" | "hud" | "focus" | "panel" | "dashboard" | "media" | "performance"
+        | "workspaces" | "tour" | "keys" | "calc" | "wallpapers" | "launcher" | "control"
+        | "calendar" | "power" | "history" | "theme" | "dnd" | "reload" | "close" | "louder"
+        | "quieter" | "mute" | "mic" | "brighter" | "dimmer" | "play" | "prev" | "next" => {
+            services::send(&key)
+        }
         "" | "--help" | "-h" => {
             println!(
-                "Nivra   {}\nnivra dev [1280x720 | 1920x1080 | --2k] [--sway]\nnivra doctor | install | restore\nnivra wallpaper add FILE... | list | reset\nnivra run | wallpapers | launcher | control | calendar | history | power | close\nnivra tour | keys | dashboard | media | performance | workspaces | windows | hud | focus | scratch\nnivra theme | reload | dnd | louder | quieter | mute | mic | brighter | dimmer | play | prev | next | shot | area",
+                "Nivra   {}\nnivra dev [1280x720 | 1920x1080 | --2k] [--sway]\nnivra doctor | install | restore\nnivra wallpaper add FILE... | list | reset\nnivra run | wallpapers | launcher | control | calendar | history | power | close\nnivra tour | panel | keys | dashboard | media | performance | workspaces | windows | hud | focus | scratch\nnivra theme | reload | dnd | louder | quieter | mute | mic | brighter | dimmer | play | prev | next | shot | area",
                 env!("CARGO_PKG_VERSION")
             );
             Ok(())

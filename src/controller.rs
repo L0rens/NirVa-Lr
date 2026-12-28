@@ -234,6 +234,7 @@ impl Controller {
                     self.m.selected = 0;
                 }
                 "launcher" => self.m.toggle(Page::Launcher),
+                "panel" => self.m.toggle(Page::PanelSettings),
                 "control" => self.m.toggle(Page::Control),
                 "history" => self.m.toggle(Page::History),
                 "calendar" => self.m.toggle(Page::Calendar),
@@ -277,6 +278,13 @@ impl Controller {
             return;
         }
         let cmd = match a {
+            RailSettings(r) => {
+                match r.save() {
+                    Ok(()) => self.m.config.rail = r,
+                    Err(e) => self.toast(&e.to_string()),
+                }
+                return;
+            }
             Set(k, n) => {
                 let _ = self.adjust.send(format!("{k}{n}"));
                 return;
@@ -467,6 +475,13 @@ impl Controller {
             Network => c.network.clone(),
             Bluetooth => c.bluetooth.clone(),
             Mixer => c.mixer.clone(),
+            Displays => {
+                if crate::dev::active() {
+                    self.toast("В dev доступен только виртуальный экран");
+                    return;
+                }
+                vec!["wdisplays".into()]
+            }
             Workspace(n) => system::dispatch(n),
             Files => c.files.clone(),
             Terminal => c.terminal.clone(),

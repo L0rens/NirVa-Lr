@@ -87,6 +87,8 @@ pub struct Config {
     pub hud: bool,
     pub focus_minutes: u64,
     pub panel: Panel,
+    #[serde(skip)]
+    pub rail: Rail,
     pub theme: Theme,
     pub font: String,
     pub workspaces: usize,
@@ -123,6 +125,7 @@ impl Config {
     }
     pub fn load() -> Result<Self> {
         let mut c = Self::read_config()?;
+        c.rail = Rail::read();
         if let Some(t) = crate::services::walls::preset() {
             c.theme = t;
             c.panel = Panel::Rail;
@@ -160,4 +163,48 @@ pub enum Panel {
     Line,
     Split,
     Dock,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
+pub struct Rail {
+    pub width: i32,
+    pub inset: i32,
+    pub right: bool,
+    pub clock: bool,
+    pub numbers: bool,
+}
+impl Default for Rail {
+    fn default() -> Self {
+        Self {
+            width: 46,
+            inset: 10,
+            right: false,
+            clock: true,
+            numbers: true,
+        }
+    }
+}
+impl Rail {
+    fn path() -> PathBuf {
+        crate::services::walls::library().with_file_name("rail.json")
+    }
+    fn read() -> Self {
+        let mut r: Self = fs::read(Self::path())
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        r.width = r.width.clamp(34, 58);
+        r.inset = r.inset.clamp(0, 32);
+        r
+    }
+    pub fn save(self) -> Result<()> {
+        use std::io::Write;
+        let path = Self::path();
+        let dir = path.parent().context("Нет каталога панели")?;
+        fs::create_dir_all(dir)?;
+        let mut file = tempfile::NamedTempFile::new_in(dir)?;
+        file.write_all(&serde_json::to_vec_pretty(&self)?)?;
+        file.persist(path)?;
+        Ok(())
+    }
 }

@@ -66,6 +66,8 @@ fn profile(lua: bool, size: &str) -> String {
         .replace("scale = \"auto\"", "scale = 1")
         .replace("~/.local/bin/nivra", "nivra");
     for (key, cmd) in [
+        ("F3", "nivra workspaces"),
+        ("F4", "nivra panel"),
         ("F6", "kitty fish"),
         ("F7", "nivra tour"),
         ("F8", "nivra launcher"),
@@ -75,6 +77,16 @@ fn profile(lua: bool, size: &str) -> String {
             s += &format!("\nexec(\"{key}\", \"{cmd}\")");
         } else {
             s += &format!("\nbind = , {key}, exec, {cmd}");
+        }
+    }
+    for i in 1..=10 {
+        let digit = i % 10;
+        if lua {
+            s += &format!(
+                "\nhl.bind(\"CTRL + ALT + {digit}\", hl.dsp.focus({{ workspace = {i} }}))"
+            );
+        } else {
+            s += &format!("\nbind = CTRL ALT, {digit}, workspace, {i}");
         }
     }
     s.push_str(if lua {
@@ -146,10 +158,13 @@ pub fn run() -> Result<()> {
     cmd.arg("--");
     if sway {
         let cfg = dir.join("sway.conf");
+        let keys = (1..=10)
+            .map(|i| format!("bindsym Ctrl+Mod1+{} workspace number {i}\n", i % 10))
+            .collect::<String>();
         fs::write(
             &cfg,
             format!(
-                "output * mode {size}\nexec nivra run\nbindsym F6 exec kitty fish\nbindsym F7 exec nivra tour\nbindsym F8 exec nivra launcher\nbindsym F9 exec nivra dashboard\nbindsym F5 exit\n"
+                "output * mode {size}\n{keys}exec nivra run\nbindsym F3 exec nivra workspaces\nbindsym F4 exec nivra panel\nbindsym F6 exec kitty fish\nbindsym F7 exec nivra tour\nbindsym F8 exec nivra launcher\nbindsym F9 exec nivra dashboard\nbindsym F5 exit\n"
             ),
         )?;
         cmd.args(["sway", "-c"])
@@ -162,6 +177,7 @@ pub fn run() -> Result<()> {
             .output()
             .context("Не найден Hyprland. Для Sway есть nivra dev --sway")?;
         let lua = install::modern(&String::from_utf8_lossy(&version.stdout))?;
+        cmd.env("NIVRA_LUA", if lua { "1" } else { "0" });
         let cfg = dir.join(if lua { "hyprland.lua" } else { "hyprland.conf" });
         fs::write(&cfg, profile(lua, size))?;
         cmd.args(["Hyprland", "--config"])
@@ -192,7 +208,7 @@ pub fn run() -> Result<()> {
     let log = state.join("session.log");
     let out = fs::File::create(&log)?;
     println!(
-        "Nivra dev · {size}   F6 Kitty   F7 Обучение   F8 Поиск   F9 Обзор\nНастройки: {}\nЛог: {}\nВыйти: F5 внутри окна",
+        "Nivra dev · {size}   F3 Столы   F4 Панель   F6 Kitty   F7 Обучение   F8 Поиск   F9 Обзор\nНастройки: {}\nЛог: {}\nВыйти: F5 внутри окна",
         toml.display(),
         log.display()
     );
@@ -249,7 +265,7 @@ fn nested_profiles() {
         ] {
             assert!(!p.contains(bad));
         }
-        for required in ["2560x1440", "F7", "F5", "nivra"] {
+        for required in ["2560x1440", "F3", "F4", "F7", "F5", "nivra", "CTRL", "ALT"] {
             assert!(p.contains(required));
         }
     }

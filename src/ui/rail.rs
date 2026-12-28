@@ -1,8 +1,17 @@
 use super::*;
 pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
     let x = c.w / 2;
-    let gap = (c.h / 24).clamp(22, 34);
-    c.surface(0, 0, c.w, c.h, 0, BG, 220);
+    let gap = (c.h / 18).clamp(22, c.w - 3);
+    let icon_size = c.w * 2 / 5;
+    c.surface(
+        0,
+        0,
+        c.w,
+        c.h,
+        if m.config.rail.inset == 0 { 0 } else { 15 },
+        BG,
+        232,
+    );
     for (i, (icon, act)) in [
         ("", Toggle(Page::Launcher)),
         ("", Terminal),
@@ -17,20 +26,20 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
         let y = 11 + gap / 2 + i as i32 * gap;
         let hot = c.hot(Hit(2, y - gap / 2, c.w - 4, gap, act));
         if hot {
-            c.rect(4, y - gap / 2 + 2, 26, gap - 4, 7, TILE)
+            c.rect(4, y - gap / 2 + 2, c.w - 8, gap - 4, 10, TILE)
         }
         if i == 0 {
-            let d = gap.min(25);
+            let d = gap.min(c.w * 3 / 4);
             c.image(x - d / 2, y - d / 2, d, d, tour::mark(m.config.theme));
             continue;
         }
-        c.center(x, y, icon, 13, if hot { c.accent } else { TEXT });
+        c.center(x, y, icon, icon_size, if hot { c.accent } else { TEXT });
     }
     let active = m.desktops.active.get(output).copied().unwrap_or(1);
     let n = m.config.workspaces.max(active.clamp(1, 10) as usize) as i32;
     let top = gap * 6 + 24;
     let bottom = c.h - 3 * gap - 24;
-    let step = ((bottom - top) / n).clamp(12, 28);
+    let step = ((bottom - top) / n).clamp(12, c.w * 4 / 5);
     let mid = (c.h / 2).clamp(top.min(bottom), bottom);
     let first = (mid - (n - 1) * step / 2)
         .max(top + step / 2)
@@ -41,7 +50,14 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
         let on = active == id;
         let hot = c.hot(Hit(0, y - step / 2, c.w, step, Workspace(id)));
         if on {
-            c.rect(0, y - 8, 3, 16, 1, c.accent);
+            c.rect(
+                if m.config.rail.right { c.w - 4 } else { 1 },
+                y - 10,
+                3,
+                20,
+                1,
+                c.accent,
+            );
         }
         let ink = if on || hot {
             c.accent
@@ -50,7 +66,12 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
         } else {
             MUTED
         };
-        c.center(x, y, bar::NUM[i as usize], 12, ink);
+        if m.config.rail.numbers {
+            c.center(x, y, bar::NUM[i as usize], (c.w / 3).min(step - 1), ink);
+        } else {
+            let d = if on { 10 } else { 6 };
+            c.rect(x - d / 2, y - d / 2, d, d, d / 2, ink);
+        }
     }
     for (i, (s, a)) in [
         (if m.dnd { "" } else { "" }, Toggle(Page::History)),
@@ -62,7 +83,13 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
     {
         let y = c.h - 11 - gap * (3 - i as i32) + gap / 2;
         let hot = c.hot(Hit(0, y - gap / 2, c.w, gap, a));
-        c.center(x, y, s, 13, if hot || i == 1 { c.accent } else { TEXT });
+        c.center(
+            x,
+            y,
+            s,
+            icon_size,
+            if hot || i == 1 { c.accent } else { TEXT },
+        );
     }
 }
 pub fn island(c: &mut Canvas, m: &Model) {
@@ -239,4 +266,69 @@ pub fn control(c: &mut Canvas, m: &Model) {
         c.center(x, 484, &format!("{v:.0}%"), 14, TEXT);
         c.center(x, 502, s, 11, MUTED);
     }
+}
+
+pub fn settings(c: &mut Canvas, m: &Model) {
+    use crate::config::Rail;
+    let r = m.config.rail;
+    c.label(24, 30, 300, "Панель", 22, true, TEXT);
+    let hot = c.hot(Hit(360, 9, 42, 42, Close));
+    c.center(381, 30, "×", 21, if hot { TEXT } else { MUTED });
+    for (y, name, value, lo, hi) in [
+        (84, "Ширина", r.width, 34, 58),
+        (133, "Отступ от края", r.inset, 0, 32),
+    ] {
+        c.label(25, y, 195, name, 15, true, TEXT);
+        c.center(300, y, &format!("{value} px"), 15, TEXT);
+        for (x, d, s) in [(222, -2, "−"), (352, 2, "+")] {
+            let v = (value + d).clamp(lo, hi);
+            let next = if y == 84 {
+                Rail { width: v, ..r }
+            } else {
+                Rail { inset: v, ..r }
+            };
+            c.button(Hit(x, y - 17, 38, 34, RailSettings(next)), s, false);
+        }
+    }
+    for (y, name, l, rgt, a, b) in [
+        (
+            182,
+            "Сторона",
+            "Слева",
+            "Справа",
+            Rail { right: false, ..r },
+            Rail { right: true, ..r },
+        ),
+        (
+            231,
+            "Рабочие столы",
+            "I – X",
+            "Точки",
+            Rail { numbers: true, ..r },
+            Rail {
+                numbers: false,
+                ..r
+            },
+        ),
+        (
+            280,
+            "Часы сверху",
+            "Вкл",
+            "Выкл",
+            Rail { clock: true, ..r },
+            Rail { clock: false, ..r },
+        ),
+    ] {
+        c.label(25, y, 180, name, 15, true, TEXT);
+        for (x, text, next) in [(192, l, a), (295, rgt, b)] {
+            c.button(Hit(x, y - 18, 95, 36, RailSettings(next)), text, next == r);
+        }
+    }
+    c.rect(25, 318, 365, 1, 0, LINE);
+    c.button(
+        Hit(24, 334, 134, 37, RailSettings(Rail::default())),
+        "Сбросить",
+        false,
+    );
+    c.button(Hit(174, 334, 216, 37, Tab(3)), "Столы и мониторы", false);
 }

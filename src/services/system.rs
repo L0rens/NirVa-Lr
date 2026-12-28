@@ -27,6 +27,17 @@ fn query(request: &str) -> Option<Value> {
     serde_json::from_slice(&buf).ok()
 }
 pub fn dispatch(n: i64) -> Vec<String> {
+    if n > 0
+        && env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_none()
+        && env::var_os("SWAYSOCK").is_some()
+    {
+        return vec![
+            "swaymsg".into(),
+            "workspace".into(),
+            "number".into(),
+            n.to_string(),
+        ];
+    }
     let lua = lua();
     let arg = match (lua, n) {
         (true, 0) => "hl.dsp.exit()".into(),
@@ -92,10 +103,28 @@ fn watch(tx: Tx) {
                 if let Some(tree) = read("swaymsg", &["-r", "-t", "get_tree"])
                     .and_then(|s| serde_json::from_str::<Value>(&s).ok())
                 {
-                    let d = Desktops {
+                    let mut d = Desktops {
                         title: focused(&tree).unwrap_or_default().into(),
                         ..Default::default()
                     };
+                    if let Some(Value::Array(rows)) =
+                        read("swaymsg", &["-r", "-t", "get_workspaces"])
+                            .and_then(|s| serde_json::from_str(&s).ok())
+                    {
+                        for row in rows {
+                            let Some(n) = row["num"].as_i64().filter(|v| *v > 0) else {
+                                continue;
+                            };
+                            let output = row["output"].as_str().unwrap_or_default().to_owned();
+                            if row["focused"] == true {
+                                d.focused = output.clone();
+                            }
+                            if row["visible"] == true {
+                                d.active.insert(output, n);
+                            }
+                            d.used.insert(n);
+                        }
+                    }
                     if tx.send(Event::Desktops(d)).is_err() {
                         break;
                     }
@@ -118,6 +147,8 @@ fn watch(tx: Tx) {
                     line.split(">>").next(),
                     Some(
                         "workspace"
+                            | "workspacev2"
+                            | "focusedmonv2"
                             | "focusedmon"
                             | "moveworkspace"
                             | "openwindow"
@@ -317,6 +348,9 @@ pub fn start(tx: Tx) -> mpsc::Sender<String> {
     send
 }
 fn lua() -> bool {
+    if crate::dev::active() {
+        return env::var_os("NIVRA_LUA").is_some_and(|s| s == "1");
+    }
     crate::config::base().is_ok_and(|base| base.join("hypr/hyprland.lua").is_file())
 }
 pub fn windows() -> Vec<super::apps::App> {

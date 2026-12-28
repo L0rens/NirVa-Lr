@@ -281,19 +281,48 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
             }
         }
         _ => {
+            c.label(
+                28,
+                92,
+                490,
+                if crate::dev::active() {
+                    "Виртуальный экран   ·   Ctrl + Alt + 1–0"
+                } else {
+                    "Выбери рабочий стол мышью или клавишами 1–0"
+                },
+                14,
+                false,
+                MUTED,
+            );
+            c.button(
+                Hit(522, 75, 125, 35, Toggle(Page::PanelSettings)),
+                "Панель",
+                false,
+            );
+            if crate::dev::active() {
+                c.center(749, 92, "Режим dev", 14, MUTED);
+            } else {
+                c.button(Hit(660, 75, 179, 35, Displays), "Мониторы", false);
+            }
             for i in 0..10 {
                 let n = i as i64 + 1;
                 let x = 22 + i % 5 * 166;
-                let y = 91 + i / 5 * 134;
-                let active = m.desktops.active.values().any(|v| *v == n);
+                let y = 122 + i / 5 * 123;
+                let output = m
+                    .desktops
+                    .active
+                    .iter()
+                    .find(|(_, id)| **id == n)
+                    .map(|(name, _)| name.as_str());
+                let active = output.is_some();
                 let used = m.desktops.used.contains(&n);
-                let hot = c.hot(Hit(x, y, 154, 119, Workspace(n)));
+                let hot = c.hot(Hit(x, y, 154, 112, Workspace(n)));
                 c.rect(
                     x,
                     y,
                     154,
-                    119,
-                    0,
+                    112,
+                    12,
                     if active {
                         c.accent
                     } else if hot {
@@ -312,8 +341,8 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                 c.center(
                     x + 77,
                     y + 90,
-                    if active {
-                        "Открыт"
+                    if let Some(name) = output {
+                        name
                     } else if used {
                         "Занят"
                     } else {
