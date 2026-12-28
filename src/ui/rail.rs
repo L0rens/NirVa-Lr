@@ -112,6 +112,13 @@ pub fn player(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
         let h = (v * 24.) as i32 + 3;
         c.rect(186 + i as i32 * 9, 99 - h / 2, 5, h, 2, c.accent);
     }
+    if t.duration > 0.0 {
+        let width = (284.0 * (t.position / t.duration).clamp(0.0, 1.0)) as i32;
+        c.rect(186, 119, 284, 3, 1, LINE);
+        if width > 0 {
+            c.rect(186, 119, width, 3, 1, c.accent);
+        }
+    }
     for (i, (key, s)) in [
         ("prev", ""),
         ("play", if t.playing { "" } else { "" }),
@@ -124,7 +131,7 @@ pub fn player(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
         let hot = c.hot(Hit(x - 31, 120, 62, 47, Adjust(key)));
         c.center(
             x,
-            142,
+            148,
             s,
             if i == 1 { 23 } else { 17 },
             if hot { TEXT } else { c.accent },

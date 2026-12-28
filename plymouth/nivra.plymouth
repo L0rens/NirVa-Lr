@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Nivra
+Description=First light over the mountains
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/nivra
+ScriptFile=/usr/share/plymouth/themes/nivra/nivra.script

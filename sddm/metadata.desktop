@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=Nivra
+Description=Yume and Sumi
+Author=Nivra
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=nivra
+QtVersion=6

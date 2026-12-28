@@ -128,3 +128,11 @@ cargo install --locked --path . --root ~/.local
 В каталоге проекта выполни `git pull --ff-only`, затем `cargo install --locked --path . --root ~/.local --force` и перезайди в сеанс. Обновление бинарника оставляет пользовательские настройки на месте. Чтобы получить новые сочетания, перенеси блок клавиш из [profile](profile/) в соответствующий файл ~/.config/hypr/hyprland.lua или hyprland.conf с заменой старых конфликтующих сочетаний. Для редактора и пипетки нужны nano и hyprpicker. Повторно запускать установку профиля не нужно.
 
 [Архитектура, обработка данных, ограничения и тесты](docs/architecture.md)
+
+## Загрузка и вход
+
+[Настройка Plymouth, SDDM и Hyprlock](docs/startup.md). Системные темы подключаются отдельно. Снимки входа получены из QML в Qt 6 с тестовыми данными, без авторизации.
+
+| Заставка · кадр анимации | Вход · Yume | Вход · Sumi |
+|---|---|---|
+| ![Рассвет](docs/screens/boot.png) | ![Yume](docs/screens/login-Yume.png) | ![Sumi](docs/screens/login-Sumi.png) |
