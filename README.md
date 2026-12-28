@@ -22,11 +22,11 @@ cargo run --locked -- dev 1280x720
 
 ## Первые шаги
 
-При первом запуске выбери тему мышью или клавишами 1–5. Выбор сохраняется сразу. Слева можно перейти к отличиям от HyDE или любой группе клавиш. Стрелки переключают разделы, Enter ведёт дальше, Esc закрывает окно. Повторный запуск — `nivra tour`, справочник — **Super + /**.
+При первом запуске выбери тему мышью или клавишами 1–5. Выбор сохраняется сразу. Слева можно перейти к разделу «Знакомство» или любой группе клавиш. Стрелки переключают разделы, Enter ведёт дальше, Esc закрывает окно. Повторный запуск — `nivra tour`, справочник — **Super + /**.
 
-| [Оформление](docs/screens/tour.png) | [После HyDE](docs/screens/lesson2.png) | [Приложения](docs/screens/lesson3.png) | [Окна](docs/screens/lesson4.png) |
+| [Оформление](docs/screens/tour.png) | [Знакомство](docs/screens/lesson2.png) | [Приложения](docs/screens/lesson3.png) | [Окна](docs/screens/lesson4.png) |
 |---|---|---|---|
-| ![Темы](docs/screens/tour.png) | ![Переход](docs/screens/lesson2.png) | ![Запуск](docs/screens/lesson3.png) | ![Окна](docs/screens/lesson4.png) |
+| ![Темы](docs/screens/tour.png) | ![Знакомство](docs/screens/lesson2.png) | ![Запуск](docs/screens/lesson3.png) | ![Окна](docs/screens/lesson4.png) |
 
 [Столы](docs/screens/lesson5.png) · [Панель](docs/screens/lesson6.png) · [Звук и экран](docs/screens/lesson7.png) · [Сеанс и снимки](docs/screens/lesson8.png)
 

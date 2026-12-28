@@ -16,7 +16,7 @@ pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
     c.rect(204, 20, 1, 508, 0, LINE);
     c.image(22, 21, 48, 48, mark(t));
     c.label(78, 45, 115, "Nivra", 22, true, TEXT);
-    for (j, name) in ["Оформление", "После HyDE"]
+    for (j, name) in ["Оформление", "Знакомство"]
         .into_iter()
         .chain(GROUPS.iter().map(|g| g.0))
         .enumerate()
@@ -40,7 +40,7 @@ pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
     c.button(Hit(19, 487, 166, 38, Close), "Закрыть   Esc", false);
     let title = match i {
         0 => "Выбери тему",
-        1 => "Что меняется после HyDE",
+        1 => "Как пользоваться Nivra",
         _ => GROUPS[i - 2].0,
     };
     c.label(238, 46, 572, title, 25, true, TEXT);
@@ -115,24 +115,24 @@ pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
         1 => {
             for (j, (heading, a, b)) in [
                 (
-                    "Одна оболочка на Rust",
-                    "Nivra рисует панель, меню приложений и уведомления.",
-                    "Для них не нужно отдельно запускать Waybar и Rofi.",
+                    "Открой приложение",
+                    "Super — клавиша с логотипом Windows. Нажми Super + A,",
+                    "начни вводить название и нажми Enter.",
                 ),
                 (
-                    "Знакомые клавиши",
-                    "Super + T открывает Kitty с Fish. Их настройки остаются.",
-                    "Super + / возвращает к списку клавиш в любой момент.",
+                    "Разложи окна по столам",
+                    "Super + Shift + 2 перенесёт окно на второй стол.",
+                    "Чтобы вернуться на первый, нажми Super + 1.",
                 ),
                 (
-                    "Свои обои и эмблемы",
-                    "Для каждой темы можно сохранить отдельный фон.",
-                    "В Kitty набери fastfetch, чтобы увидеть эмблему темы.",
+                    "Подбери фон к теме",
+                    "Открой галерею по Super + Shift + W и выбери обои.",
+                    "Каждая тема запоминает свой фон.",
                 ),
                 (
-                    "Возврат к HyDE",
-                    "Если профиль установлен через nivra install, команда",
-                    "nivra restore вернёт сохранённый профиль. Перезайди в сеанс.",
+                    "Посмотри эмблему в Kitty",
+                    "Нажми Super + T и введи fastfetch в терминале.",
+                    "Все сочетания клавиш доступны по Super + /.",
                 ),
             ]
             .iter()
