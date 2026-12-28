@@ -148,7 +148,7 @@ pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
     let r = m.config.rail;
     c.language = r.language;
     if i == 3 {
-        return finish(c);
+        return finish(c, m.config.theme);
     }
     c.rect(0, 0, c.w, c.h, 20, BG);
     link(c, Hit(565, 13, 44, 44, Close), "×");
@@ -281,14 +281,12 @@ fn four_steps_without_forced_reference() {
     }
 }
 
-fn finish(c: &mut Canvas) {
-    let ink = 0xe6e4e1;
-    let muted = 0xb6afa7;
-    c.rect(0, 0, c.w, c.h, 20, 0x0e0f12);
-    c.label(28, 33, 420, "NIVRA · ПЕРВЫЙ ЗАПУСК", 13, true, muted);
+fn finish(c: &mut Canvas, theme: Palette) {
+    c.rect(0, 0, c.w, c.h, 20, BG);
+    c.label(28, 33, 420, "NIVRA · ПЕРВЫЙ ЗАПУСК", 13, true, MUTED);
     let back = c.hot(Hit(466, 12, 134, 42, Lesson(2)));
-    c.center(536, 33, "←  Назад", 14, if back { ink } else { muted });
-    c.label(28, 95, 570, "Ты на месте.", 28, true, ink);
+    c.center(536, 33, "←  Назад", 14, if back { c.accent } else { MUTED });
+    c.label(28, 95, 570, "Ты на месте.", 28, true, TEXT);
     c.label(
         28,
         139,
@@ -296,9 +294,9 @@ fn finish(c: &mut Canvas) {
         "Теперь сделай это пространство своим.",
         18,
         false,
-        muted,
+        MUTED,
     );
-    c.rect(28, 165, 570, 1, 0, 0x303135);
+    c.rect(28, 165, 570, 1, 0, LINE);
     c.label(
         28,
         195,
@@ -306,7 +304,7 @@ fn finish(c: &mut Canvas) {
         "Рабочий стол, рождённый из любопытства и созданный для тех,",
         16,
         false,
-        ink,
+        TEXT,
     );
     c.label(
         28,
@@ -315,17 +313,36 @@ fn finish(c: &mut Canvas) {
         "кто предпочитает идти своим путём.",
         16,
         false,
-        ink,
+        TEXT,
     );
-    c.label(28, 275, 570, "Nivra.", 20, true, ink);
-    c.label(28, 311, 570, "Создано emptyroom", 15, false, muted);
+    c.label(28, 275, 570, "Nivra.", 20, true, c.accent);
+    c.label(28, 311, 570, "Создано emptyroom", 15, false, MUTED);
     let roots = "С гордостью — с украинскими корнями";
-    c.label(28, 342, 520, roots, 15, false, muted);
+    c.label(28, 342, 520, roots, 15, false, MUTED);
     let x = 38 + c.measure(roots, 15, false);
     c.rect(x, 336, 20, 6, 0, 0x0057b7);
     c.rect(x, 342, 20, 6, 0, 0xffd700);
+    c.image(488, 254, 100, 100, mark(theme));
     let hot = c.hot(Hit(28, 390, 570, 48, Lesson(COUNT)));
-    c.rect(28, 390, 570, 48, 12, if hot { 0x393a3d } else { 0x252629 });
-    c.center(313, 414, "Войти в Nivra →", 17, ink);
-    c.center(313, 462, "Спасибо, что ты здесь.", 13, muted);
+    c.rect(28, 390, 570, 48, 12, if hot { TEXT } else { c.accent });
+    c.center(313, 414, "Войти в Nivra →", 17, if hot { BG } else { INK });
+    c.center(313, 462, "Спасибо, что ты здесь.", 13, MUTED);
+}
+
+#[test]
+fn finish_follows_theme() {
+    let config = crate::config::Config::parse(crate::config::DEFAULT).unwrap();
+    let fonts = Fonts::load(&config.font).unwrap();
+    for theme in Palette::STYLES {
+        let mut c = Canvas::new(626, 488, 1, &fonts, theme.accent(), None);
+        c.language = 1;
+        finish(&mut c, theme);
+        for (y, rgb) in [(70, theme.colors()[0]), (410, theme.accent())] {
+            let p = c.pix.pixel(50, y).unwrap().demultiply();
+            assert_eq!(
+                [p.red(), p.green(), p.blue()],
+                [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]
+            );
+        }
+    }
 }
