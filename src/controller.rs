@@ -1,0 +1,427 @@
+use crate::{
+    config::Config,
+    model::{Action, Model, Page, percent},
+    services::{self, Event, Tx, notify, system, walls},
+    ui::Fonts,
+};
+use anyhow::Result;
+use chrono::Timelike;
+use std::{
+    sync::mpsc::Sender,
+    time::{Duration, Instant},
+};
+use tiny_skia::Pixmap;
+
+pub struct Controller {
+    pub m: Model,
+    pub fonts: Fonts,
+    pub photo: Option<Pixmap>,
+    pub dirty: bool,
+    pub background: bool,
+    pub scan: Instant,
+    pub hud_dirty: bool,
+    pub dash_dirty: bool,
+    media: services::media::Monitor,
+    tx: Tx,
+    adjust: Sender<String>,
+    closed: Sender<(u32, u32)>,
+}
+pub fn photo(c: &Config) -> Result<Option<Pixmap>> {
+    walls::from_config(c)
+}
+impl Controller {
+    pub fn new(tx: Tx) -> Result<Self> {
+        let c = Config::load().unwrap_or_else(|e| {
+            eprintln!("{e:#}");
+            Config::parse(crate::config::DEFAULT).unwrap()
+        });
+        let fonts = Fonts::load(&c.font)?;
+        let photo = photo(&c).unwrap_or_else(|e| {
+            eprintln!("{e}");
+            None
+        });
+        let mut m = Model::new(c);
+        walls::apply(&mut m, photo.as_ref());
+        m.index(vec![]);
+        services::metrics::start(tx.clone());
+        Ok(Self {
+            scan: Instant::now(),
+            hud_dirty: true,
+            dash_dirty: true,
+            media: services::media::start(tx.clone()),
+            m,
+            fonts,
+            photo,
+            dirty: true,
+            background: false,
+            adjust: system::start(tx.clone()),
+            closed: notify::start(tx.clone()),
+            tx,
+        })
+    }
+    fn reload(&mut self) -> Result<()> {
+        let c = Config::load()?;
+        let fonts = Fonts::load(&c.font)?;
+        let photo = photo(&c)?;
+        self.m.config = c;
+        walls::apply(&mut self.m, photo.as_ref());
+        self.fonts = fonts;
+        self.photo = photo;
+        self.background = true;
+        self.m.index(services::apps::index());
+        Ok(())
+    }
+    fn close(&mut self, id: u32, reason: u32) {
+        if self.m.active.remove(&id).is_some() {
+            let _ = self.closed.send((id, reason));
+            self.dirty = true;
+        }
+    }
+    pub fn tick(&mut self) {
+        let now = Instant::now();
+        if self
+            .m
+            .toast
+            .as_ref()
+            .is_some_and(|(_, until)| now >= *until)
+        {
+            self.m.toast = None;
+            self.dirty = true
+        }
+        let clock = chrono::Local::now();
+        if self.m.focus.is_some_and(|t| now >= t) {
+            self.m.focus = None;
+            self.toast("Фокус завершён. Перерыв!");
+            self.dirty = true
+        }
+        if clock.second() != self.m.clock.second() {
+            self.hud_dirty = true;
+            self.dash_dirty = true;
+        }
+        self.media
+            .set(self.m.page == Some(Page::Dash) && self.m.tab == 1);
+        if self.m.clock.minute() != clock.minute() || self.m.clock.hour() != clock.hour() {
+            self.dirty = true
+        }
+        self.m.clock = clock;
+        let expired: Vec<u32> = self
+            .m
+            .active
+            .iter()
+            .filter_map(|(&id, until)| until.filter(|t| now >= *t).map(|_| id))
+            .collect();
+        for id in expired {
+            self.close(id, 1)
+        }
+    }
+    fn toast(&mut self, s: &str) {
+        self.m.toast = Some((s.into(), Instant::now() + Duration::from_millis(1700)));
+    }
+    pub fn event(&mut self, e: Event) {
+        match e {
+            Event::Sample(s) => {
+                self.m.samples.push_back(s);
+                if self.m.samples.len() > 60 {
+                    self.m.samples.pop_front();
+                }
+                self.hud_dirty = true;
+                self.dash_dirty = true;
+                return;
+            }
+            Event::Windows(w) => {
+                self.m.windows = w;
+                self.m.selected = 0;
+            }
+            Event::Spectrum(s) => {
+                self.m.spectrum = s;
+                self.dash_dirty = true;
+                return;
+            }
+            Event::Media(t) => {
+                self.m.track = t;
+                self.dash_dirty = true;
+                return;
+            }
+            Event::Thumb(g, i, pix) => {
+                if self.m.gallery.generation != g {
+                    return;
+                }
+                self.m.gallery.thumbs[i] = Some(pix)
+            }
+            Event::Wallpaper(r) => {
+                self.m.gallery.busy = false;
+                match r {
+                    Ok((img, _)) => {
+                        self.photo = Some(img);
+                        walls::apply(&mut self.m, self.photo.as_ref());
+                        self.background = true;
+                        self.m.gallery.status.clear();
+                        if self.m.page == Some(Page::Gallery) {
+                            self.m.page = None;
+                        }
+                        self.toast("Обои применены");
+                    }
+                    Err(e) => self.m.gallery.status = e.to_string(),
+                }
+            }
+            Event::Stats(s) => {
+                if s == self.m.stats {
+                    return;
+                }
+                self.m.stats = s
+            }
+            Event::Desktops(d) => {
+                if d == self.m.desktops {
+                    return;
+                }
+                self.scan = Instant::now();
+                self.m.desktops = d
+            }
+            Event::Apps(apps) => self.m.index(apps),
+            Event::Notice(n) => {
+                if let Some(id) = self.m.push(n) {
+                    self.close(id, 2)
+                }
+            }
+            Event::Close(id) => self.close(id, 3),
+            Event::Cmd(key) => match key.as_str() {
+                "windows" => {
+                    self.m.toggle(Page::Windows);
+                    self.m.windows.clear();
+                    let tx = self.tx.clone();
+                    std::thread::spawn(move || {
+                        let _ = tx.send(Event::Windows(system::windows()));
+                    });
+                }
+                "hud" => self.act(Action::Hud),
+                "focus" => self.act(Action::Focus),
+                "dashboard" | "media" | "performance" | "workspaces" => {
+                    let n = match key.as_str() {
+                        "media" => 1,
+                        "performance" => 2,
+                        "workspaces" => 3,
+                        _ => 0,
+                    };
+                    if self.m.page == Some(Page::Dash) && self.m.tab == n {
+                        self.m.page = None
+                    } else {
+                        self.act(Action::Tab(n))
+                    }
+                }
+                "wallpapers" => self.act(Action::Toggle(Page::Gallery)),
+                "launcher" => self.m.toggle(Page::Launcher),
+                "control" => self.m.toggle(Page::Control),
+                "history" => self.m.toggle(Page::History),
+                "calendar" => self.m.toggle(Page::Calendar),
+                "power" => self.m.toggle(Page::Power),
+                "close" => self.m.page = None,
+                "theme" => self.act(Action::Theme),
+                "dnd" => self.act(Action::Dnd),
+                "reload" => match self.reload() {
+                    Ok(()) => self.toast("Конфигурация загружена"),
+                    Err(e) => {
+                        eprintln!("{e:#}");
+                        self.toast("Ошибка в конфигурации")
+                    }
+                },
+                k if k.starts_with("osd ") => self.toast(&k[4..]),
+                k if k.starts_with("level ") => {
+                    let s = &self.m.stats;
+                    let message = match &k[6..] {
+                        "brighter" | "dimmer" => format!("Яркость     {}", percent(s.light)),
+                        "mute" | "louder" | "quieter" => format!("Звук     {}", s.volume()),
+                        "mic" => "Микрофон переключён".to_owned(),
+                        _ => s.music.clone(),
+                    };
+                    if !message.is_empty() {
+                        self.toast(&message)
+                    }
+                }
+                _ => {
+                    let _ = self.adjust.send(key);
+                }
+            },
+        }
+        self.dirty = true;
+    }
+    pub fn act(&mut self, a: Action) {
+        use Action::*;
+        self.dirty = true;
+        let c = &self.m.config;
+        let cmd = match a {
+            Set(k, n) => {
+                let _ = self.adjust.send(format!("{k}{n}"));
+                return;
+            }
+            Tab(n) => {
+                self.m.page = Some(Page::Dash);
+                self.m.tab = n % 4;
+                self.m.selected = 0;
+                self.media.set(self.m.tab == 1);
+                return;
+            }
+            Focus => {
+                if self.m.focus.is_some() {
+                    self.m.focus = None;
+                    self.toast("Таймер остановлен")
+                } else {
+                    self.m.focus = Some(Instant::now() + Duration::from_secs(c.focus_minutes * 60));
+                    self.toast("Фокус включён")
+                }
+                return;
+            }
+            Hud => {
+                self.m.config.hud = !self.m.config.hud;
+                return;
+            }
+            Seek(n) => vec![
+                "playerctl".into(),
+                "position".into(),
+                format!("{:.2}", self.m.track.duration * n as f32 / 100.),
+            ],
+            Copy => {
+                if let Some(result) = crate::calc::eval(&self.m.query) {
+                    self.m.page = None;
+                    services::run(
+                        &["wl-copy".into(), "--".into(), result.clone()],
+                        self.tx.clone(),
+                    );
+                    self.toast(&format!("= {result}"));
+                }
+                return;
+            }
+            Toggle(p) => {
+                self.m.toggle(p);
+                if self.m.page == Some(Page::Gallery) {
+                    self.act(Browse(0))
+                }
+                return;
+            }
+            Browse(k) => {
+                let g = &mut self.m.gallery;
+                if g.busy {
+                    return;
+                }
+                let (dir, offset) = match k {
+                    0 => (walls::library(), 0),
+                    1 => {
+                        let p = walls::home().join("Pictures");
+                        (if p.is_dir() { p } else { walls::home() }, 0)
+                    }
+                    2 => (
+                        g.dir
+                            .parent()
+                            .map(|p| p.to_owned())
+                            .unwrap_or_else(walls::home),
+                        0,
+                    ),
+                    -1 => (g.dir.clone(), g.offset.saturating_sub(6)),
+                    4 => (g.dir.clone(), g.offset + 6),
+                    3 => {
+                        if let Err(e) = walls::reset().and_then(|_| self.reload()) {
+                            self.m.gallery.status = e.to_string()
+                        } else {
+                            self.m.page = None;
+                        }
+                        return;
+                    }
+                    _ => return,
+                };
+                g.browse(dir, offset, self.tx.clone());
+                self.m.selected = 0;
+                return;
+            }
+            Choose(i) => {
+                let g = &mut self.m.gallery;
+                if g.busy {
+                    return;
+                }
+                if let Some(p) = g.files.get(g.offset + i).cloned() {
+                    if p.is_dir() {
+                        g.browse(p, 0, self.tx.clone());
+                        self.m.selected = 0
+                    } else {
+                        let tx = self.tx.clone();
+                        g.busy = true;
+                        g.status = "Загрузка...".into();
+                        std::thread::spawn(move || {
+                            let _ = tx.send(Event::Wallpaper(walls::import(&p)));
+                        });
+                    }
+                }
+                return;
+            }
+            Close => {
+                self.m.page = None;
+                return;
+            }
+            Dismiss(id) => {
+                self.close(id, 2);
+                return;
+            }
+            Clear => {
+                for id in self.m.active.keys().copied().collect::<Vec<_>>() {
+                    self.close(id, 2)
+                }
+                self.m.notices.clear();
+                self.m.selected = 0;
+                return;
+            }
+            Dnd => {
+                self.m.dnd = !self.m.dnd;
+                return;
+            }
+            Theme => {
+                self.m.config.theme = c.theme.next();
+                walls::apply(&mut self.m, self.photo.as_ref());
+                self.background = true;
+                return;
+            }
+            Adjust(k) => {
+                let _ = self.adjust.send(k.into());
+                return;
+            }
+            Month(n) => {
+                if self.m.page == Some(Page::History) {
+                    self.m.selected = self
+                        .m
+                        .selected
+                        .saturating_add_signed(n as isize)
+                        .min(self.m.notices.len().saturating_sub(4));
+                } else {
+                    self.m.month = (self.m.month + n).clamp(-1200, 1200)
+                }
+                return;
+            }
+            Power(0) => vec!["hyprlock".into()],
+            Power(n) if self.m.page != Some(Page::Confirm(n)) => {
+                self.m.toggle(Page::Confirm(n));
+                return;
+            }
+            Power(2) => system::dispatch(0),
+            Power(n) => vec![
+                "systemctl".into(),
+                (match n {
+                    1 => "suspend",
+                    3 => "reboot",
+                    4 => "poweroff",
+                    _ => return,
+                })
+                .into(),
+            ],
+            Network => c.network.clone(),
+            Bluetooth => c.bluetooth.clone(),
+            Mixer => c.mixer.clone(),
+            Workspace(n) => system::dispatch(n),
+            Terminal => c.terminal.clone(),
+            App(i) => {
+                let Some(app) = self.m.catalog().get(i) else {
+                    return;
+                };
+                app.argv.clone()
+            }
+        };
+        self.m.page = None;
+        services::run(&cmd, self.tx.clone());
+    }
+}

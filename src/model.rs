@@ -1,0 +1,303 @@
+use crate::{config::Config, services::apps::App};
+use std::{
+    collections::{HashMap, HashSet, VecDeque},
+    time::Instant,
+};
+
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct Desktops {
+    pub focused: String,
+    pub active: HashMap<String, i64>,
+    pub used: HashSet<i64>,
+    pub layout: String,
+}
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct Stats {
+    pub disk: u16,
+    pub volume: Option<u16>,
+    pub mute: bool,
+    pub light: Option<u16>,
+    pub network: String,
+    pub music: String,
+    pub battery: Option<u16>,
+    pub charging: bool,
+    pub memory: u64,
+}
+impl Stats {
+    pub fn volume(&self) -> String {
+        if self.mute {
+            "Mute".into()
+        } else {
+            percent(self.volume)
+        }
+    }
+}
+pub fn percent(value: Option<u16>) -> String {
+    value.map_or_else(|| "--".into(), |v| format!("{v}%"))
+}
+#[derive(Clone, Debug)]
+pub struct Notice {
+    pub id: u32,
+    pub app: String,
+    pub title: String,
+    pub body: String,
+    pub expires: Option<Instant>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Dash,
+    Windows,
+    Gallery,
+    Launcher,
+    Control,
+    Calendar,
+    History,
+    Power,
+    Confirm(usize),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Set(&'static str, u8),
+    Tab(usize),
+    Focus,
+    Hud,
+    Seek(u8),
+    Copy,
+    Browse(i8),
+    Choose(usize),
+    Toggle(Page),
+    Close,
+    Workspace(i64),
+    App(usize),
+    Adjust(&'static str),
+    Terminal,
+    Network,
+    Bluetooth,
+    Mixer,
+    Theme,
+    Dnd,
+    Clear,
+    Power(usize),
+    Month(i32),
+    Dismiss(u32),
+}
+pub const POWER: [&str; 5] = [
+    "Заблокировать",
+    "Сон",
+    "Завершить сеанс",
+    "Перезагрузить",
+    "Выключить",
+];
+pub struct Model {
+    pub tab: usize,
+    pub samples: VecDeque<crate::services::metrics::Sample>,
+    pub focus: Option<Instant>,
+    pub track: crate::services::media::Track,
+    pub spectrum: [f32; 32],
+    pub windows: Vec<App>,
+    pub quick: Vec<App>,
+    pub gallery: crate::services::walls::Gallery,
+    pub accent: u32,
+    pub config: Config,
+    pub stats: Stats,
+    pub desktops: Desktops,
+    pub apps: Vec<App>,
+    pub query: String,
+    pub selected: usize,
+    pub page: Option<Page>,
+    pub month: i32,
+    pub notices: VecDeque<Notice>,
+    pub active: HashMap<u32, Option<Instant>>,
+    pub dnd: bool,
+    pub toast: Option<(String, Instant)>,
+    pub clock: chrono::DateTime<chrono::Local>,
+}
+impl Model {
+    pub fn new(config: Config) -> Self {
+        Self {
+            tab: 0,
+            samples: VecDeque::new(),
+            focus: None,
+            track: Default::default(),
+            spectrum: [0.; 32],
+            windows: vec![],
+            quick: vec![],
+            gallery: Default::default(),
+            accent: config.theme.accent(),
+            config,
+            stats: Stats::default(),
+            desktops: Desktops::default(),
+            apps: vec![],
+            query: String::new(),
+            selected: 0,
+            page: None,
+            month: 0,
+            notices: VecDeque::new(),
+            active: HashMap::new(),
+            dnd: false,
+            toast: None,
+            clock: chrono::Local::now(),
+        }
+    }
+    pub fn toggle(&mut self, p: Page) {
+        self.page = (self.page != Some(p)).then_some(p);
+        self.query.clear();
+        self.selected = 0;
+        self.month = 0;
+    }
+    pub fn index(&mut self, apps: Vec<App>) {
+        let c = &self.config;
+        let exe = std::env::current_exe()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        self.quick = [
+            ("Обои", "wallpapers"),
+            ("Таймер фокуса", "focus"),
+            ("Системная панель", "dashboard"),
+            ("Окна", "windows"),
+            ("Производительность", "performance"),
+            ("Музыка", "media"),
+            ("Показать / скрыть HUD", "hud"),
+            ("Терминал сверху", "scratch"),
+            ("Не мешать", "dnd"),
+            ("Календарь", "calendar"),
+            ("Перечитать конфиг", "reload"),
+            ("Питание", "power"),
+        ]
+        .into_iter()
+        .map(|(s, k)| App::new(s, k, &[exe.clone(), k.into()]))
+        .collect();
+        self.apps = vec![
+            App::new("Kitty", "Терминал · Fish", &c.terminal),
+            App::new("Файлы", "Домашняя папка", &c.files),
+            App::new("Браузер", "Веб", &c.browser),
+        ];
+        self.apps.extend(
+            apps.into_iter()
+                .filter(|app| !app.name.eq_ignore_ascii_case("kitty")),
+        );
+        self.selected = 0;
+    }
+    pub fn catalog(&self) -> &[App] {
+        if self.page == Some(Page::Windows) {
+            &self.windows
+        } else if self.query.starts_with('>') {
+            &self.quick
+        } else {
+            &self.apps
+        }
+    }
+    pub fn remaining(&self) -> Option<String> {
+        let t = self
+            .focus?
+            .saturating_duration_since(Instant::now())
+            .as_secs();
+        Some(format!("{:02}:{:02}", t / 60, t % 60))
+    }
+    pub fn matches(&self) -> Vec<usize> {
+        let q = self.query.trim_start_matches('>').trim().to_lowercase();
+        let mut results = vec![];
+        for (i, a) in self.catalog().iter().enumerate() {
+            let name = a.name.to_lowercase();
+            let rank = if name.starts_with(&q) {
+                0
+            } else if name.contains(&q) {
+                1
+            } else if a.detail.to_lowercase().contains(&q) {
+                2
+            } else {
+                continue;
+            };
+            results.push((rank, i));
+        }
+        results.sort_unstable();
+        results.into_iter().map(|(_, i)| i).collect()
+    }
+    pub fn step(&mut self, delta: isize) {
+        let count = match self.page {
+            Some(Page::Gallery) => self
+                .gallery
+                .files
+                .len()
+                .saturating_sub(self.gallery.offset)
+                .min(6),
+            Some(Page::Launcher | Page::Windows) => self.matches().len(),
+            Some(Page::Power) => POWER.len(),
+            _ => 0,
+        };
+        if count > 0 {
+            self.selected = (self.selected as isize + delta).rem_euclid(count as isize) as usize
+        }
+    }
+    pub fn enter(&self) -> Option<Action> {
+        match self.page? {
+            Page::Gallery => Some(Action::Choose(self.selected)),
+            Page::Launcher if self.query.starts_with('=') => Some(Action::Copy),
+            Page::Launcher | Page::Windows => {
+                Some(Action::App(*self.matches().get(self.selected)?))
+            }
+            Page::Power => Some(Action::Power(self.selected)),
+            Page::Confirm(n) => Some(Action::Power(n)),
+            _ => None,
+        }
+    }
+    pub fn push(&mut self, n: Notice) -> Option<u32> {
+        self.notices.retain(|v| v.id != n.id);
+        self.active.insert(n.id, n.expires);
+        self.notices.push_front(n);
+        if self.notices.len() > 50 {
+            return self.notices.pop_back().map(|v| v.id);
+        }
+        None
+    }
+    pub fn current(&self) -> Option<&Notice> {
+        if self.dnd || self.page.is_some() {
+            return None;
+        }
+        self.notices
+            .iter()
+            .find(|n| self.active.contains_key(&n.id))
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn model() -> Model {
+        Model::new(Config::parse(crate::config::DEFAULT).unwrap())
+    }
+    #[test]
+    fn launcher() {
+        let mut m = model();
+        m.index(vec![]);
+        m.toggle(Page::Launcher);
+        m.step(-1);
+        assert_eq!(m.selected, 2);
+        m.query = "фАЙ".into();
+        m.selected = 0;
+        assert_eq!(m.enter(), Some(Action::App(1)));
+        m.query = "zzz".into();
+        assert_eq!(m.enter(), None);
+        m.toggle(Page::Launcher);
+        assert_eq!(m.page, None);
+    }
+    #[test]
+    fn limits() {
+        let mut m = model();
+        for id in 0..55 {
+            if let Some(i) = m.push(Notice {
+                id,
+                app: String::new(),
+                title: String::new(),
+                body: String::new(),
+                expires: None,
+            }) {
+                m.active.remove(&i);
+            }
+        }
+        assert_eq!(m.notices.len(), 50);
+        assert_eq!(m.current().unwrap().id, 54);
+        m.dnd = true;
+        assert!(m.current().is_none());
+    }
+}

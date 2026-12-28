@@ -1,0 +1,15 @@
+hud = true
+focus_minutes = 25
+panel = "split"
+# Цвета: ember, mint, iris. Обои PNG, JPEG, WebP имеют приоритет над пейзажем.
+theme = "mint"
+font = "DejaVu Sans Mono"
+workspaces = 10
+# wallpaper = "/home/user/Pictures/wall.png"
+# Значения — программа и её аргументы. Никаких sh -c.
+terminal = ["kitty", "fish"]
+files = ["xdg-open", "."]
+browser = ["xdg-open", "https://duckduckgo.com"]
+network = ["kitty", "nmtui"]
+bluetooth = ["blueman-manager"]
+mixer = ["pavucontrol"]

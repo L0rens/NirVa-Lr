@@ -1,0 +1,627 @@
+use crate::{
+    controller::Controller,
+    model::{Action, Page},
+    services,
+    ui::{self, Hit, Kind, View},
+};
+use anyhow::{Context, Result};
+use smithay_client_toolkit::{
+    compositor::{CompositorHandler, CompositorState},
+    delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_pointer,
+    delegate_registry, delegate_seat, delegate_shm,
+    output::{OutputHandler, OutputState},
+    reexports::{
+        calloop::{EventLoop, channel},
+        calloop_wayland_source::WaylandSource,
+    },
+    registry::{ProvidesRegistryState, RegistryState},
+    registry_handlers,
+    seat::{
+        Capability, SeatHandler, SeatState,
+        keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers, RawModifiers},
+        pointer::{
+            CursorIcon, PointerEvent, PointerEventKind, PointerHandler, ThemeSpec, ThemedPointer,
+        },
+    },
+    shell::{
+        WaylandSurface,
+        wlr_layer::{
+            Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
+            LayerSurfaceConfigure,
+        },
+    },
+    shm::{Shm, ShmHandler, slot::SlotPool},
+};
+use std::time::Duration;
+use wayland_client::{
+    Connection, QueueHandle,
+    globals::registry_queue_init,
+    protocol::{wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
+};
+use wl_output::WlOutput;
+
+struct Window {
+    layer: LayerSurface,
+    kind: Kind,
+    output: WlOutput,
+    name: String,
+    width: i32,
+    height: i32,
+    scale: i32,
+    hits: Vec<Hit>,
+    hover: Option<Action>,
+    dirty: bool,
+}
+struct Shell {
+    registry: RegistryState,
+    seat: SeatState,
+    outputs: OutputState,
+    shm: Shm,
+    compositor: CompositorState,
+    layers: LayerShell,
+    windows: Vec<Window>,
+    pool: SlotPool,
+    keyboard: Option<wl_keyboard::WlKeyboard>,
+    pointer: Option<ThemedPointer>,
+    app: Controller,
+    shown: Option<(Page, WlOutput)>,
+    toast: Option<(bool, WlOutput)>,
+}
+pub fn run() -> Result<()> {
+    let conn = Connection::connect_to_env().context("Запусти nivra run внутри Wayland")?;
+    let (globals, queue) = registry_queue_init(&conn)?;
+    let qh = queue.handle();
+    let mut ev = EventLoop::<Shell>::try_new()?;
+    let handle = ev.handle();
+    WaylandSource::new(conn, queue)
+        .insert(handle.clone())
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let shm = Shm::bind(&globals, &qh)?;
+    let (tx, rx) = channel::channel();
+    let _lock = services::listen(tx.clone())?;
+    handle
+        .insert_source(rx, |e, _, s| {
+            if let channel::Event::Msg(e) = e {
+                s.app.event(e)
+            }
+        })
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let mut shell = Shell {
+        registry: RegistryState::new(&globals),
+        seat: SeatState::new(&globals, &qh),
+        outputs: OutputState::new(&globals, &qh),
+        pool: SlotPool::new(1024, &shm)?,
+        shm,
+        compositor: CompositorState::bind(&globals, &qh)?,
+        layers: LayerShell::bind(&globals, &qh)?,
+        windows: vec![],
+        keyboard: None,
+        pointer: None,
+        app: Controller::new(tx)?,
+        shown: None,
+        toast: None,
+    };
+    loop {
+        ev.dispatch(Duration::from_millis(220), &mut shell)?;
+        shell.app.tick();
+        shell.sync(&qh);
+        shell.draw()?;
+    }
+}
+impl Shell {
+    fn add(&mut self, qh: &QueueHandle<Self>, output: WlOutput, kind: Kind) {
+        let Some(info) = self.outputs.info(&output) else {
+            return;
+        };
+        let (plane, ns) = match kind {
+            Kind::Clock | Kind::Graph => (Layer::Bottom, "nivra-hud"),
+            Kind::Wallpaper => (Layer::Background, "nivra-wallpaper"),
+            Kind::Bar => (Layer::Top, "nivra-bar"),
+            Kind::Popup => (Layer::Overlay, "nivra-popup"),
+            Kind::Toast => (Layer::Overlay, "nivra-toast"),
+        };
+        let surface = self.compositor.create_surface(qh);
+        let layer = self
+            .layers
+            .create_layer_surface(qh, surface, plane, Some(ns), Some(&output));
+        match kind {
+            Kind::Clock | Kind::Graph => {
+                if kind == Kind::Clock {
+                    layer.set_size(334, 185);
+                    layer.set_anchor(Anchor::TOP | Anchor::LEFT);
+                    layer.set_margin(46, 0, 0, 32);
+                } else {
+                    layer.set_size(334, 159);
+                    layer.set_anchor(Anchor::BOTTOM | Anchor::RIGHT);
+                    layer.set_margin(0, 32, 32, 0);
+                }
+                if let Ok(region) =
+                    smithay_client_toolkit::compositor::Region::new(&self.compositor)
+                {
+                    layer
+                        .wl_surface()
+                        .set_input_region(Some(region.wl_region()));
+                }
+            }
+            Kind::Wallpaper => {
+                layer.set_anchor(Anchor::all());
+                layer.set_exclusive_zone(-1);
+                layer.set_size(0, 0);
+            }
+            Kind::Bar => {
+                let dock = self.app.m.config.panel == crate::config::Panel::Dock;
+                let edge = if dock { Anchor::BOTTOM } else { Anchor::TOP };
+                layer.set_anchor(edge | Anchor::LEFT | Anchor::RIGHT);
+                if dock {
+                    layer.set_margin(0, 12, 10, 12)
+                } else {
+                    layer.set_margin(10, 12, 0, 12)
+                }
+                layer.set_size(0, (ui::HEIGHT - 10) as u32);
+                layer.set_exclusive_zone(ui::HEIGHT - 4);
+            }
+            Kind::Popup => {
+                let page = self.app.m.page.unwrap();
+                let (w, h) = ui::size(page);
+                let h = if page == Page::Control
+                    && self.app.m.samples.back().is_some_and(|s| s.temp.is_some())
+                {
+                    h + 96
+                } else {
+                    h
+                };
+                layer.set_size(w as u32, h as u32);
+                layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+                match page {
+                    Page::Control | Page::History => {
+                        layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
+                        layer.set_margin(5, 12, 0, 0)
+                    }
+                    Page::Calendar | Page::Dash => {
+                        layer.set_anchor(Anchor::TOP);
+                        layer.set_margin(5, 0, 0, 0)
+                    }
+                    _ => {}
+                }
+            }
+            Kind::Toast => {
+                layer.set_size(356, if self.app.m.toast.is_some() { 54 } else { 88 });
+                layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
+                layer.set_margin(6, 12, 0, 0);
+            }
+        }
+        layer.commit();
+        self.windows.push(Window {
+            layer,
+            kind,
+            output,
+            name: info.name.unwrap_or_default(),
+            width: 0,
+            height: 0,
+            scale: info.scale_factor.max(1),
+            hits: vec![],
+            hover: None,
+            dirty: true,
+        });
+    }
+    fn sync(&mut self, qh: &QueueHandle<Self>) {
+        let focused = &self.app.m.desktops.focused;
+        let output = self
+            .windows
+            .iter()
+            .find(|w| w.name == *focused)
+            .or(self.windows.first())
+            .map(|w| w.output.clone());
+        let Some(out) = output else { return };
+        if !self.app.m.config.hud {
+            self.windows
+                .retain(|w| !matches!(w.kind, Kind::Clock | Kind::Graph));
+        } else {
+            let targets = self
+                .windows
+                .iter()
+                .filter(|w| {
+                    w.kind == Kind::Wallpaper
+                        && !self
+                            .windows
+                            .iter()
+                            .any(|u| u.kind == Kind::Clock && u.output == w.output)
+                })
+                .map(|w| w.output.clone())
+                .collect::<Vec<_>>();
+            for output in targets {
+                self.add(qh, output.clone(), Kind::Clock);
+                self.add(qh, output, Kind::Graph)
+            }
+        }
+        let page = self.app.m.page.map(|p| (p, out.clone()));
+        if page != self.shown {
+            self.windows.retain(|w| w.kind != Kind::Popup);
+            if page.is_some() {
+                self.add(qh, out.clone(), Kind::Popup)
+            }
+            self.shown = page;
+        }
+        let toast = (self.app.m.page.is_none()
+            && (self.app.m.toast.is_some() || self.app.m.current().is_some()))
+        .then_some((self.app.m.toast.is_some(), out.clone()));
+        if toast != self.toast {
+            self.windows.retain(|w| w.kind != Kind::Toast);
+            if toast.is_some() {
+                self.add(qh, out, Kind::Toast)
+            }
+            self.toast = toast;
+        }
+    }
+    fn draw(&mut self) -> Result<()> {
+        for win in &mut self.windows {
+            if win.width < 1 || win.height < 1 {
+                continue;
+            }
+            let dirty = match win.kind {
+                Kind::Wallpaper => self.app.background,
+                Kind::Graph | Kind::Clock => self.app.dirty || self.app.hud_dirty,
+                Kind::Popup if matches!(self.app.m.page, Some(Page::Dash | Page::Control)) => {
+                    self.app.dirty || self.app.dash_dirty
+                }
+                _ => self.app.dirty,
+            };
+            if !dirty && !win.dirty {
+                continue;
+            }
+            let v = View {
+                model: &self.app.m,
+                fonts: &self.app.fonts,
+                photo: self.app.photo.as_ref(),
+                hover: win.hover,
+            };
+            let (pix, hits) = v.render(win.kind, &win.name, win.width, win.height, win.scale);
+            win.hits = hits;
+            let (w, h) = (pix.width() as i32, pix.height() as i32);
+            let (buf, canvas) = self
+                .pool
+                .create_buffer(w, h, w * 4, wl_shm::Format::Argb8888)?;
+            for (dst, src) in canvas
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(pix.data().as_chunks::<4>().0)
+            {
+                dst.copy_from_slice(&[src[2], src[1], src[0], src[3]]);
+            }
+            let surface = win.layer.wl_surface();
+            surface.set_buffer_scale(win.scale);
+            surface.damage_buffer(0, 0, w, h);
+            buf.attach_to(surface)?;
+            win.layer.commit();
+            win.dirty = false;
+        }
+        self.app.dirty = false;
+        self.app.background = false;
+        self.app.dash_dirty = false;
+        self.app.hud_dirty = false;
+        Ok(())
+    }
+    fn key(&mut self, key: KeyEvent) {
+        let m = &mut self.app.m;
+        let Some(p) = m.page else { return };
+        self.app.dirty = true;
+        match key.keysym {
+            Keysym::Tab | Keysym::Right if p == Page::Dash => m.tab = (m.tab + 1) % 4,
+            Keysym::Left if p == Page::Dash => m.tab = (m.tab + 3) % 4,
+            Keysym::BackSpace if p == Page::Gallery => self.app.act(Action::Browse(2)),
+            Keysym::Left if p == Page::Gallery => m.step(-1),
+            Keysym::Right if p == Page::Gallery => m.step(1),
+            Keysym::Up if p == Page::Gallery => m.step(-3),
+            Keysym::Down if p == Page::Gallery => m.step(3),
+            Keysym::Page_Up if p == Page::Gallery => self.app.act(Action::Browse(-1)),
+            Keysym::Page_Down if p == Page::Gallery => self.app.act(Action::Browse(4)),
+            Keysym::Escape => m.page = None,
+            Keysym::Return | Keysym::KP_Enter => {
+                if let Some(action) = m.enter() {
+                    self.app.act(action)
+                }
+            }
+            Keysym::Up | Keysym::Left if matches!(p, Page::Calendar | Page::History) => {
+                self.app.act(Action::Month(-1))
+            }
+            Keysym::Down | Keysym::Right if matches!(p, Page::Calendar | Page::History) => {
+                self.app.act(Action::Month(1))
+            }
+            Keysym::Up => m.step(-1),
+            Keysym::Down | Keysym::Tab => m.step(1),
+            Keysym::BackSpace if matches!(p, Page::Launcher | Page::Windows) => {
+                m.query.pop();
+                m.selected = 0
+            }
+            _ if matches!(p, Page::Launcher | Page::Windows) => {
+                if let Some(s) = key.utf8
+                    && m.query.len() < 160
+                {
+                    m.query.extend(s.chars().filter(|v| !v.is_control()));
+                    m.selected = 0;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+impl OutputHandler for Shell {
+    fn output_state(&mut self) -> &mut OutputState {
+        &mut self.outputs
+    }
+    fn new_output(&mut self, _: &Connection, qh: &QueueHandle<Self>, out: WlOutput) {
+        self.add(qh, out.clone(), Kind::Wallpaper);
+        self.add(qh, out, Kind::Bar)
+    }
+    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, out: WlOutput) {
+        if let Some(info) = self.outputs.info(&out) {
+            for w in self.windows.iter_mut().filter(|w| w.output == out) {
+                w.scale = info.scale_factor.max(1);
+                w.name = info.name.clone().unwrap_or_default();
+                w.dirty = true;
+            }
+        }
+    }
+    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, out: WlOutput) {
+        self.windows.retain(|w| w.output != out)
+    }
+}
+impl CompositorHandler for Shell {
+    fn scale_factor_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        s: &wl_surface::WlSurface,
+        n: i32,
+    ) {
+        if let Some(w) = self.windows.iter_mut().find(|w| w.layer.wl_surface() == s) {
+            w.scale = n.max(1);
+            w.dirty = true
+        }
+    }
+    fn transform_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: wl_output::Transform,
+    ) {
+    }
+    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
+    fn surface_enter(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: &WlOutput,
+    ) {
+    }
+    fn surface_leave(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: &WlOutput,
+    ) {
+    }
+}
+impl LayerShellHandler for Shell {
+    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, l: &LayerSurface) {
+        self.windows.retain(|w| &w.layer != l)
+    }
+    fn configure(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        l: &LayerSurface,
+        c: LayerSurfaceConfigure,
+        _: u32,
+    ) {
+        if let Some(w) = self.windows.iter_mut().find(|w| &w.layer == l) {
+            w.width = c.new_size.0 as i32;
+            w.height = c.new_size.1 as i32;
+            w.dirty = true;
+        }
+    }
+}
+impl SeatHandler for Shell {
+    fn seat_state(&mut self) -> &mut SeatState {
+        &mut self.seat
+    }
+    fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
+    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
+    fn new_capability(
+        &mut self,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+        seat: wl_seat::WlSeat,
+        c: Capability,
+    ) {
+        if c == Capability::Keyboard && self.keyboard.is_none() {
+            self.keyboard = self.seat.get_keyboard(qh, &seat, None).ok()
+        }
+        if c == Capability::Pointer && self.pointer.is_none() {
+            self.pointer = self
+                .seat
+                .get_pointer_with_theme(
+                    qh,
+                    &seat,
+                    self.shm.wl_shm(),
+                    self.compositor.create_surface(qh),
+                    ThemeSpec::default(),
+                )
+                .ok()
+        }
+    }
+    fn remove_capability(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: wl_seat::WlSeat,
+        c: Capability,
+    ) {
+        if c == Capability::Keyboard
+            && let Some(k) = self.keyboard.take()
+        {
+            k.release()
+        }
+        if c == Capability::Pointer
+            && let Some(p) = self.pointer.take()
+        {
+            p.pointer().release()
+        }
+    }
+}
+impl KeyboardHandler for Shell {
+    fn enter(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: &wl_surface::WlSurface,
+        _: u32,
+        _: &[u32],
+        _: &[Keysym],
+    ) {
+    }
+    fn leave(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: &wl_surface::WlSurface,
+        _: u32,
+    ) {
+    }
+    fn press_key(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: u32,
+        key: KeyEvent,
+    ) {
+        self.key(key)
+    }
+    fn repeat_key(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: u32,
+        _: KeyEvent,
+    ) {
+    }
+    fn release_key(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: u32,
+        _: KeyEvent,
+    ) {
+    }
+    fn update_modifiers(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: u32,
+        _: Modifiers,
+        _: RawModifiers,
+        _: u32,
+    ) {
+    }
+}
+impl PointerHandler for Shell {
+    fn pointer_frame(
+        &mut self,
+        conn: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_pointer::WlPointer,
+        events: &[PointerEvent],
+    ) {
+        use PointerEventKind::*;
+        for e in events {
+            let Some(w) = self
+                .windows
+                .iter_mut()
+                .find(|w| w.layer.wl_surface() == &e.surface)
+            else {
+                continue;
+            };
+            let (x, y) = e.position;
+            let a = w
+                .hits
+                .iter()
+                .find(|h| h.test(x as i32, y as i32))
+                .map(|h| h.4);
+            match e.kind {
+                Enter { .. } | Motion { .. } => {
+                    if w.hover != a || matches!(e.kind, Enter { .. }) {
+                        if let Some(ptr) = &self.pointer {
+                            let _ = ptr.set_cursor(
+                                conn,
+                                if a.is_some() {
+                                    CursorIcon::Pointer
+                                } else {
+                                    CursorIcon::Default
+                                },
+                            );
+                        }
+                        w.hover = a;
+                        w.dirty = w.kind != Kind::Wallpaper;
+                    }
+                }
+                Leave { .. } => {
+                    w.hover = None;
+                    w.dirty = w.kind != Kind::Wallpaper
+                }
+                Press { button: 272, .. } => {
+                    if let Some(action) = a {
+                        self.app.act(action)
+                    } else if w.kind == Kind::Wallpaper {
+                        self.app.act(Action::Close)
+                    }
+                }
+                Press { button: 273, .. } if w.kind == Kind::Bar => {
+                    self.app.act(Action::Toggle(Page::Dash))
+                }
+                Press { button: 273, .. } => self.app.act(Action::Close),
+                Axis { vertical, .. } if vertical.absolute != 0. => {
+                    let delta = if vertical.absolute > 0. { 1 } else { -1 };
+                    if w.kind == Kind::Bar {
+                        self.app
+                            .act(Action::Adjust(if delta > 0 { "quieter" } else { "louder" }));
+                    } else if matches!(self.app.m.page, Some(Page::Calendar | Page::History)) {
+                        self.app.act(Action::Month(delta))
+                    } else {
+                        self.app.m.step(delta as isize);
+                        self.app.dirty = true
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+impl ShmHandler for Shell {
+    fn shm_state(&mut self) -> &mut Shm {
+        &mut self.shm
+    }
+}
+impl ProvidesRegistryState for Shell {
+    fn registry(&mut self) -> &mut RegistryState {
+        &mut self.registry
+    }
+    registry_handlers![OutputState, SeatState];
+}
+delegate_compositor!(Shell);
+delegate_output!(Shell);
+delegate_shm!(Shell);
+delegate_seat!(Shell);
+delegate_keyboard!(Shell);
+delegate_pointer!(Shell);
+delegate_layer!(Shell);
+delegate_registry!(Shell);

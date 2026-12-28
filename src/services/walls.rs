@@ -1,0 +1,274 @@
+use super::{Event, Tx};
+use crate::config;
+use anyhow::{Context, Result, ensure};
+use image::{ImageReader, imageops::FilterType};
+use std::{
+    env, fs,
+    io::Write,
+    path::{Path, PathBuf},
+    thread,
+};
+use tiny_skia::{IntSize, Pixmap};
+
+pub fn home() -> PathBuf {
+    PathBuf::from(env::var_os("HOME").unwrap_or_default())
+}
+pub fn library() -> PathBuf {
+    env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home().join(".local/share"))
+        .join("nivra/wallpapers")
+}
+pub fn supported(p: &Path) -> bool {
+    p.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| matches!(e.to_lowercase().as_str(), "png" | "jpg" | "jpeg" | "webp"))
+}
+pub fn load(p: &Path, thumb: bool) -> Result<Pixmap> {
+    ensure!(p.is_file() && supported(p), "Нужен файл PNG, JPEG или WebP");
+    let r = ImageReader::open(p)?.with_guessed_format()?;
+    let (w, h) = r.into_dimensions()?;
+    ensure!(
+        w > 0 && h > 0 && (w as u64) * (h as u64) <= 50_000_000,
+        "Максимум 50 Мп"
+    );
+    let img = ImageReader::open(p)?.with_guessed_format()?.decode()?;
+    let img = if thumb {
+        img.resize_to_fill(420, 198, FilterType::Nearest)
+    } else {
+        img
+    };
+    let (w, h) = (img.width(), img.height());
+    let mut bytes = img.into_rgba8().into_raw();
+    for px in bytes.as_chunks_mut::<4>().0 {
+        let a = px[3] as u16;
+        if a != 255 {
+            for c in &mut px[..3] {
+                *c = (*c as u16 * a / 255) as u8;
+            }
+        }
+    }
+    Pixmap::from_vec(bytes, IntSize::from_wh(w, h).context("Пустой файл")?)
+        .context("Не удалось создать буфер")
+}
+// Weighted histogram: prefer large, chromatic regions. Brighten dark swatches for HUD legibility.
+pub fn accent(pix: &Pixmap) -> u32 {
+    let mut bins = [[0u64; 4]; 512];
+    let pixels = pix.pixels();
+    for p in pixels.iter().step_by((pixels.len() / 36000).max(1)) {
+        if p.alpha() < 180 {
+            continue;
+        }
+        let (r, g, b) = (p.red() as u64, p.green() as u64, p.blue() as u64);
+        let chroma = r.max(g).max(b) - r.min(g).min(b);
+        let weight = 1 + chroma * chroma * (r.max(g).max(b) + 1);
+        let bin = &mut bins[((r >> 5) * 64 + (g >> 5) * 8 + (b >> 5)) as usize];
+        for (c, v) in bin.iter_mut().zip([1, r, g, b]) {
+            *c += weight * v
+        }
+    }
+    let [n, r, g, b] = *bins.iter().max_by_key(|v| v[0]).unwrap();
+    if n == 0 {
+        return 0xc3ebee;
+    }
+    let mut c = [r / n, g / n, b / n];
+    let peak = *c.iter().max().unwrap();
+    for x in &mut c {
+        *x = *x * 248 / peak.max(1)
+    }
+    let lum = (c[0] * 2 + c[1] * 7 + c[2]) / 10;
+    if lum < 175 {
+        for x in &mut c {
+            *x += (255 - *x) * (175 - lum) / (255 - lum)
+        }
+    }
+    ((c[0] << 16) | (c[1] << 8) | c[2]) as u32
+}
+fn active_path() -> PathBuf {
+    library().with_file_name("active")
+}
+pub fn active() -> Option<PathBuf> {
+    let s = fs::read_to_string(active_path()).ok()?;
+    let file = Path::new(&s);
+    if file.file_name()? != file.as_os_str() || !supported(file) {
+        return None;
+    }
+    Some(library().join(file))
+}
+pub fn save(path: &Path) -> Result<()> {
+    let target = active_path();
+    let tmp = target.with_extension(format!("tmp-{}", std::process::id()));
+    fs::create_dir_all(library())?;
+    let name = path.file_name().context("Нет имени файла")?;
+    let mut out = fs::File::create_new(&tmp)?;
+    out.write_all(name.as_encoded_bytes())?;
+    fs::rename(tmp, target)?;
+    Ok(())
+}
+pub fn reset() -> Result<()> {
+    match fs::remove_file(active_path()) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+pub fn import(src: &Path) -> Result<(Pixmap, PathBuf)> {
+    let img = load(src, false)?;
+    let dir = library();
+    fs::create_dir_all(&dir)?;
+    let dst = if src.parent() == Some(&dir) {
+        src.to_owned()
+    } else {
+        let stem = src.file_stem().context("Нет имени")?.to_string_lossy();
+        let ext = src.extension().unwrap().to_string_lossy();
+        let mut i = 0;
+        loop {
+            let name = if i == 0 {
+                format!("{stem}.{ext}")
+            } else {
+                format!("{stem}-{i}.{ext}")
+            };
+            let path = dir.join(name);
+            match fs::File::create_new(&path) {
+                Ok(mut file) => {
+                    std::io::copy(&mut fs::File::open(src)?, &mut file)?;
+                    break path;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    if fs::canonicalize(src)? == fs::canonicalize(&path)? {
+                        break path;
+                    }
+                    i += 1;
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+    };
+    save(&dst)?;
+    Ok((img, dst))
+}
+pub fn cli() -> Result<()> {
+    let args: Vec<_> = env::args_os().skip(2).collect();
+    match args.first().and_then(|s| s.to_str()) {
+        Some("add") if args.len() > 1 => {
+            for path in &args[1..] {
+                let (_, p) = import(Path::new(path))?;
+                println!("{}", p.display());
+            }
+        }
+        Some("reset") => reset()?,
+        Some("list") => {
+            for p in listing(&library())?.into_iter().filter(|p| p.is_file()) {
+                println!("{}", p.display())
+            }
+            return Ok(());
+        }
+        _ => anyhow::bail!("nivra wallpaper add FILE... | list | reset"),
+    }
+    let _ = super::send("reload");
+    Ok(())
+}
+fn listing(dir: &Path) -> Result<Vec<PathBuf>> {
+    if dir == library() {
+        fs::create_dir_all(dir)?
+    }
+    let mut v = vec![];
+    for item in fs::read_dir(dir)?.flatten() {
+        if item.file_name().as_encoded_bytes().starts_with(b".") {
+            continue;
+        }
+        let p = item.path();
+        if (p.is_dir() && dir != library()) || (p.is_file() && supported(&p)) {
+            v.push(p)
+        }
+    }
+    v.sort_by_cached_key(|p| (!p.is_dir(), p.to_string_lossy().to_lowercase()));
+    Ok(v)
+}
+#[derive(Default)]
+pub struct Gallery {
+    pub dir: PathBuf,
+    pub files: Vec<PathBuf>,
+    pub offset: usize,
+    pub thumbs: Vec<Option<Pixmap>>,
+    pub generation: u64,
+    pub status: String,
+    pub busy: bool,
+}
+impl Gallery {
+    pub fn browse(&mut self, dir: PathBuf, offset: usize, tx: Tx) {
+        if self.busy {
+            return;
+        }
+        match listing(&dir) {
+            Ok(files) => {
+                self.dir = dir;
+                self.files = files;
+                self.status.clear()
+            }
+            Err(e) => {
+                self.status = e.to_string();
+                return;
+            }
+        }
+        self.generation += 1;
+        let version = self.generation;
+        self.offset = offset.min(self.files.len().saturating_sub(1) / 6 * 6);
+        self.thumbs = vec![None; 6];
+        let files = self
+            .files
+            .iter()
+            .skip(self.offset)
+            .take(6)
+            .cloned()
+            .collect::<Vec<_>>();
+        thread::spawn(move || {
+            for (i, p) in files.into_iter().enumerate() {
+                if p.is_file()
+                    && let Ok(img) = load(&p, true)
+                {
+                    let _ = tx.send(Event::Thumb(version, i, img));
+                }
+            }
+        });
+    }
+}
+pub fn apply(m: &mut crate::model::Model, photo: Option<&Pixmap>) {
+    m.accent = photo.map(accent).unwrap_or(m.config.theme.accent());
+}
+pub fn from_config(c: &config::Config) -> Result<Option<Pixmap>> {
+    active()
+        .as_ref()
+        .or(c.wallpaper.as_ref())
+        .map(|p| load(p, false))
+        .transpose()
+}
+#[test]
+fn formats_and_accent() {
+    assert!(supported(Path::new("IMG.JPEG")));
+    assert!(!supported(Path::new("doc.exe")));
+    let mut p = Pixmap::new(4, 4).unwrap();
+    p.fill(tiny_skia::Color::from_rgba8(0, 39, 125, 255));
+    let clr = accent(&p);
+    assert!(clr & 255 > clr >> 16);
+    assert!((clr >> 8) & 255 > 128);
+}
+pub fn cover(p: &Path) -> Result<Pixmap> {
+    ensure!(
+        p.is_file() && p.metadata()?.len() < 20_000_000,
+        "Неверная обложка"
+    );
+    let r = ImageReader::open(p)?.with_guessed_format()?;
+    let (w, h) = r.into_dimensions()?;
+    ensure!(w as u64 * h as u64 <= 16_000_000, "Слишком большая обложка");
+    let mut img = ImageReader::open(p)?
+        .with_guessed_format()?
+        .decode()?
+        .resize_to_fill(260, 260, FilterType::Triangle)
+        .into_rgba8();
+    for px in img.pixels_mut() {
+        px[3] = 255
+    }
+    Pixmap::from_vec(img.into_raw(), IntSize::from_wh(260, 260).unwrap())
+        .context("Неверная обложка")
+}
