@@ -63,6 +63,7 @@ struct Shell {
     pool: SlotPool,
     keyboard: Option<wl_keyboard::WlKeyboard>,
     pointer: Option<ThemedPointer>,
+    dock: bool,
     app: Controller,
     shown: Option<(Page, WlOutput)>,
     toast: Option<(bool, WlOutput)>,
@@ -97,12 +98,24 @@ pub fn run() -> Result<()> {
         windows: vec![],
         keyboard: None,
         pointer: None,
+        dock: crate::config::Config::load().is_ok_and(|c| c.panel == crate::config::Panel::Dock),
         app: Controller::new(tx)?,
         shown: None,
         toast: None,
     };
     loop {
-        ev.dispatch(Duration::from_millis(220), &mut shell)?;
+        let animating = shell.app.scan.elapsed().as_millis() < 240;
+        ev.dispatch(
+            Duration::from_millis(if animating { 16 } else { 180 }),
+            &mut shell,
+        )?;
+        if animating {
+            for w in &mut shell.windows {
+                if w.kind == Kind::Bar {
+                    w.dirty = true
+                }
+            }
+        }
         shell.app.tick();
         shell.sync(&qh);
         shell.draw()?;
@@ -166,7 +179,7 @@ impl Shell {
                 let h = if page == Page::Control
                     && self.app.m.samples.back().is_some_and(|s| s.temp.is_some())
                 {
-                    h + 96
+                    h + 78
                 } else {
                     h
                 };
@@ -213,25 +226,39 @@ impl Shell {
             .or(self.windows.first())
             .map(|w| w.output.clone());
         let Some(out) = output else { return };
-        if !self.app.m.config.hud {
-            self.windows
-                .retain(|w| !matches!(w.kind, Kind::Clock | Kind::Graph));
-        } else {
-            let targets = self
-                .windows
-                .iter()
-                .filter(|w| {
-                    w.kind == Kind::Wallpaper
-                        && !self
-                            .windows
-                            .iter()
-                            .any(|u| u.kind == Kind::Clock && u.output == w.output)
-                })
-                .map(|w| w.output.clone())
-                .collect::<Vec<_>>();
-            for output in targets {
-                self.add(qh, output.clone(), Kind::Clock);
-                self.add(qh, output, Kind::Graph)
+        // Keep the HUD out of the way of a popup on its own output only.
+        let outputs = self
+            .windows
+            .iter()
+            .filter(|w| w.kind == Kind::Wallpaper)
+            .map(|w| w.output.clone())
+            .collect::<Vec<_>>();
+        let dock = self.app.m.config.panel == crate::config::Panel::Dock;
+        if self.dock != dock {
+            self.windows.retain(|w| w.kind != Kind::Bar);
+            for output in &outputs {
+                self.add(qh, output.clone(), Kind::Bar);
+            }
+            self.dock = dock;
+        }
+        for output in outputs {
+            for kind in [Kind::Clock, Kind::Graph] {
+                let covered = out == output
+                    && matches!(
+                        (self.app.m.page, kind),
+                        (Some(Page::Dash | Page::Gallery), Kind::Clock)
+                            | (Some(Page::Control | Page::Gallery), Kind::Graph)
+                    );
+                if !self.app.m.config.hud || covered {
+                    self.windows
+                        .retain(|w| w.kind != kind || w.output != output);
+                } else if !self
+                    .windows
+                    .iter()
+                    .any(|w| w.kind == kind && w.output == output)
+                {
+                    self.add(qh, output.clone(), kind);
+                }
             }
         }
         let page = self.app.m.page.map(|p| (p, out.clone()));
@@ -274,6 +301,7 @@ impl Shell {
                 fonts: &self.app.fonts,
                 photo: self.app.photo.as_ref(),
                 hover: win.hover,
+                phase: (self.app.scan.elapsed().as_secs_f32() / 0.23).min(1.),
             };
             let (pix, hits) = v.render(win.kind, &win.name, win.width, win.height, win.scale);
             win.hits = hits;
@@ -569,6 +597,9 @@ impl PointerHandler for Shell {
                                     CursorIcon::Default
                                 },
                             );
+                        }
+                        if w.kind == Kind::Bar {
+                            self.app.scan = std::time::Instant::now()
                         }
                         w.hover = a;
                         w.dirty = w.kind != Kind::Wallpaper;

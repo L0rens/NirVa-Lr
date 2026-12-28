@@ -2,28 +2,34 @@ use super::*;
 use crate::config::Panel;
 pub(super) const NUM: [&str; 10] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
-pub fn bar(c: &mut Canvas, m: &Model, output: &str) {
+pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
     let h = c.h / 2;
     let active = *m.desktops.active.get(output).unwrap_or(&1);
     let count = m.config.workspaces.max(active.clamp(1, 10) as usize) as i32;
     let dock = m.config.panel == Panel::Dock;
-    let split = m.config.panel == Panel::Split && c.w > 875;
+    let split = m.config.panel == Panel::Split && c.w > 960;
     let width = if dock { c.w.min(880) } else { c.w };
     let left = (c.w - width) / 2;
     let right = left + width;
-    let step = ((width - 385) / count).clamp(28, 44);
+    let step = ((width - if dock { 385 } else { 484 }) / count).clamp(23, 44);
     let work = step * count + 12;
     let start = if dock { left + 108 } else { (c.w - work) / 2 };
+    let animated = 1. - (1. - phase).powi(3);
     let mut block = |x: i32, w: i32| {
         c.rect(x, 0, w, c.h, 0, LINE);
         c.rect(x + 1, 1, w - 2, c.h - 2, 0, BG);
         c.rect(x, 0, 16, 2, 0, c.accent);
+        if phase < 1. {
+            let beam = ((w - 36) as f32 * animated) as i32;
+            c.rect(x + beam, 1, 36, 2, 0, c.accent);
+            c.rect(x + w - 36 - beam, c.h - 3, 36, 2, 0, c.accent)
+        }
         c.rect(x + c.w.min(w) - 16, c.h - 2, 16, 2, 0, c.accent);
     };
     if split {
-        let extra = if m.stats.battery.is_some() && width > 1320 {
+        let extra = if m.stats.battery.is_some() && width > 1350 {
             180
-        } else if width > 1050 && !m.desktops.layout.is_empty() {
+        } else if width > 1110 && !m.desktops.layout.is_empty() {
             55
         } else {
             0
@@ -54,7 +60,7 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str) {
         c.hot(Hit(x, 1, 44, 40, Terminal));
         c.rect(x, 12, 1, 20, 0, LINE);
         c.center(x + 25, h, ">_", 15, c.accent);
-        if !dock && width > 875 {
+        if !dock && width > 960 {
             c.hot(Hit(x + 43, 1, 36, 40, Toggle(Page::Gallery)));
             c.center(x + 59, h, "//", 13, MUTED)
         }
@@ -71,7 +77,15 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str) {
         let hover = c.hot(Hit(x, 1, step, 42, Workspace(n)));
         let on = active == n;
         if hover || on {
-            c.rect(x + 2, 7, step - 4, 30, 0, if on { c.accent } else { TILE })
+            let padding = ((1. - animated) * 6.) as i32;
+            c.rect(
+                x + 2,
+                7 + padding,
+                step - 4,
+                30 - padding * 2,
+                0,
+                if on { c.accent } else { TILE },
+            )
         }
         let used = m.desktops.used.contains(&n);
         c.center(
@@ -121,9 +135,9 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str) {
     }
     c.label(x + 73, h, 62, &m.stats.volume(), 13, true, TEXT);
     c.rect(right - 86, 12, 1, 20, 0, LINE);
-    if !dock && width > 1050 {
+    if !dock && width > 1110 {
         c.label(x - 65, h, 54, &m.desktops.layout, 13, true, MUTED);
-        if m.stats.battery.is_some() && width > 1320 {
+        if m.stats.battery.is_some() && width > 1350 {
             c.label(
                 x - 177,
                 h,

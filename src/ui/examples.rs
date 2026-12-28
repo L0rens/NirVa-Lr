@@ -34,7 +34,7 @@ pub fn examples() -> anyhow::Result<()> {
             None,
         );
         let mut c = Canvas::new(1088, 44, 1, &f, color, None);
-        bar::bar(&mut c, &m, "DP");
+        bar::bar(&mut c, &m, "DP", 1.);
         sheet.pix.draw_pixmap(
             32,
             y + if panel == Panel::Dock { 418 } else { 62 },

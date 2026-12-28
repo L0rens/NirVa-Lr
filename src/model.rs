@@ -301,3 +301,18 @@ mod tests {
         assert!(m.current().is_none());
     }
 }
+#[test]
+fn commands_do_not_launch_shell_input() {
+    let mut m = Model::new(Config::parse(crate::config::DEFAULT).unwrap());
+    m.index(vec![]);
+    m.toggle(Page::Launcher);
+    m.query = "> hud".into();
+    let i = m.matches()[0];
+    assert_eq!(m.catalog()[i].argv[1], "hud");
+    m.query = "> ; arbitrary".into();
+    assert_eq!(m.enter(), None);
+    m.query = "=12/2".into();
+    assert_eq!(m.enter(), Some(Action::Copy));
+    m.toggle(Page::Windows);
+    assert_eq!(m.enter(), None);
+}

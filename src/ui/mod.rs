@@ -51,6 +51,7 @@ pub fn size(page: Page) -> (i32, i32) {
     }
 }
 pub struct View<'a> {
+    pub phase: f32,
     pub model: &'a Model,
     pub fonts: &'a Fonts,
     pub photo: Option<&'a Pixmap>,
@@ -72,7 +73,7 @@ impl View<'_> {
         match kind {
             Kind::Clock => hud::clock(&mut c, m),
             Kind::Graph => hud::graph(&mut c, m),
-            Kind::Bar => bar::bar(&mut c, m, output),
+            Kind::Bar => bar::bar(&mut c, m, output, self.phase),
             Kind::Popup => match m.page {
                 Some(Page::Dash) => hud::dashboard(&mut c, m),
                 Some(Page::Gallery) => gallery::draw(&mut c, m),

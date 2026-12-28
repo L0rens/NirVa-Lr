@@ -209,10 +209,8 @@ pub fn start(tx: Tx) -> mpsc::Sender<String> {
     });
     let (send, recv) = mpsc::channel::<String>();
     thread::spawn(move || {
+        let _ = tx.send(Event::Stats(stats()));
         loop {
-            if tx.send(Event::Stats(stats())).is_err() {
-                break;
-            }
             match recv.recv_timeout(Duration::from_secs(5)) {
                 Ok(key) => {
                     let result = if let Some(v) =
@@ -258,7 +256,11 @@ pub fn start(tx: Tx) -> mpsc::Sender<String> {
                     }
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                _ => {}
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if tx.send(Event::Stats(stats())).is_err() {
+                        break;
+                    }
+                }
             }
         }
     });

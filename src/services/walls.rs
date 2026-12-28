@@ -272,3 +272,16 @@ pub fn cover(p: &Path) -> Result<Pixmap> {
     Pixmap::from_vec(img.into_raw(), IntSize::from_wh(260, 260).unwrap())
         .context("Неверная обложка")
 }
+#[test]
+fn decode_photos_and_thumbnails() {
+    let root = tempfile::tempdir().unwrap();
+    let data = image::RgbImage::from_pixel(32, 18, image::Rgb([20, 140, 190]));
+    for ext in ["jpg", "png", "webp"] {
+        let p = root.path().join(format!("photo.{ext}"));
+        data.save(&p).unwrap();
+        let photo = load(&p, false).unwrap();
+        assert_eq!((photo.width(), photo.height()), (32, 18));
+        let thumb = load(&p, true).unwrap();
+        assert_eq!((thumb.width(), thumb.height()), (420, 198));
+    }
+}
