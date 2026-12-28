@@ -596,31 +596,3 @@ pub fn control(c: &mut Canvas, m: &Model) {
         )
     }
 }
-
-pub fn help(c: &mut Canvas) {
-    header(c, "Клавиши Nivra");
-    for (i, (key, label)) in [
-        ("Super + T", "Терминал"),
-        ("Super + Alt + T", "Выезжающий Kitty"),
-        ("Super + A", "Приложения"),
-        ("Super + Tab", "Окна"),
-        ("Super + W", "Плавающее окно"),
-        ("Super + P", "Снимок области"),
-        ("Super + Shift + W", "Обои"),
-        ("Super + D", "Управление"),
-        ("Super + Space", "Обзор"),
-        ("Super + M", "Музыка"),
-        ("Super + N", "Уведомления"),
-        ("Super + H", "Виджеты"),
-        ("Super + L", "Блокировка"),
-        ("Ctrl + Alt + Del", "Сеанс"),
-    ]
-    .iter()
-    .enumerate()
-    {
-        let x = 25 + (i / 7) as i32 * 421;
-        let y = 88 + (i % 7) as i32 * 42;
-        c.label(x, y, 190, key, 15, true, c.accent);
-        c.label(x + 193, y, 205, label, 15, false, TEXT);
-    }
-}

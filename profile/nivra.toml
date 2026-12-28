@@ -1,8 +1,8 @@
 hud = false
 focus_minutes = 25
 panel = "rail"
-# Темы: yume, sumi, ember, mint, iris. Поддерживаются PNG, JPEG и WebP.
-theme = "yume"
+# Темы: sumire, momiji, sakura, momo, asa. Поддерживаются PNG, JPEG и WebP.
+theme = "sumire"
 font = "DejaVu Sans"
 workspaces = 5
 # wallpaper = "/home/user/Pictures/wall.png"

@@ -5,6 +5,7 @@ mod hud;
 pub mod landscape;
 mod paint;
 mod rail;
+mod shortcuts;
 pub mod tour;
 use crate::model::{
     Action::{self, *},
@@ -42,8 +43,8 @@ pub enum Kind {
 }
 pub fn size(page: Page) -> (i32, i32) {
     match page {
-        Page::Tour => (620, 350),
-        Page::Help | Page::Dash => (866, 386),
+        Page::Tour => (842, 548),
+        Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
         Page::Launcher | Page::Windows => (548, 444),
         Page::Player => (520, 178),
@@ -83,8 +84,7 @@ impl View<'_> {
             Kind::Bar => bar::bar(&mut c, m, output, self.phase),
             Kind::Popup => match m.page {
                 Some(Page::Player) => rail::player(&mut c, m, self.photo),
-                Some(Page::Tour) => tour::draw(&mut c, m.lesson),
-                Some(Page::Help) => hud::help(&mut c),
+                Some(Page::Tour) => tour::draw(&mut c, m, self.photo),
                 Some(Page::Dash) => hud::dashboard(&mut c, m),
                 Some(Page::Gallery) => gallery::draw(&mut c, m),
                 Some(Page::Launcher | Page::Windows) => launcher(&mut c, m),

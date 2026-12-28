@@ -1,6 +1,7 @@
 mod calc;
 mod config;
 mod controller;
+mod fetch;
 mod install;
 mod model;
 mod services;

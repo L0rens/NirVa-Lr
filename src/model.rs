@@ -47,7 +47,6 @@ pub struct Notice {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     Player,
-    Help,
     Tour,
     Dash,
     Windows,
@@ -64,6 +63,7 @@ pub enum Action {
     Set(&'static str, u8),
     Tab(usize),
     Lesson(usize),
+    Style(crate::config::Theme),
     Focus,
     Hud,
     Seek(u8),

@@ -86,26 +86,31 @@ pub fn accent(pix: &Pixmap) -> u32 {
     ((c[0] << 16) | (c[1] << 8) | c[2]) as u32
 }
 pub fn preset() -> Option<config::Theme> {
-    match fs::read_to_string(library().with_file_name("preset"))
-        .ok()?
-        .trim()
-    {
-        "sumi" => Some(config::Theme::Sumi),
-        "yume" => Some(config::Theme::Yume),
-        _ => None,
-    }
+    config::Theme::named(
+        fs::read_to_string(library().with_file_name("preset"))
+            .ok()?
+            .trim(),
+    )
 }
 pub fn select(name: &str) -> Result<()> {
     ensure!(
-        matches!(name, "sumi" | "yume" | "config"),
-        "nivra theme sumi | yume | config"
+        name == "config" || config::Theme::named(name).is_some(),
+        "nivra theme sumire | momiji | sakura | momo | asa | config"
     );
     fs::create_dir_all(library())?;
     fs::write(library().with_file_name("preset"), name)?;
+    if let Ok(c) = config::Config::load()
+        && let Err(e) = crate::fetch::sync(c.theme)
+    {
+        eprintln!("Fastfetch: {e}");
+    }
     Ok(())
 }
 fn active_path() -> PathBuf {
     let theme = preset().or_else(|| config::Config::read_config().ok().map(|c| c.theme));
+    if let Some(t) = theme.filter(|t| config::Theme::STYLES.contains(t)) {
+        return library().with_file_name(format!("active-{}", t.name().to_ascii_lowercase()));
+    }
     library().with_file_name(match theme {
         Some(config::Theme::Yume) => "active-yume",
         Some(config::Theme::Sumi) => "active-sumi",
@@ -259,13 +264,19 @@ impl Gallery {
 }
 pub fn apply(m: &mut crate::model::Model, photo: Option<&Pixmap>) {
     m.accent = match m.config.theme {
+        t if config::Theme::STYLES.contains(&t) => t.accent(),
         config::Theme::Yume | config::Theme::Sumi => m.config.theme.accent(),
         t => photo.map(accent).unwrap_or(t.accent()),
     };
 }
 pub fn from_config(c: &config::Config) -> Result<Option<Pixmap>> {
+    let fallback = library().join(format!("{}.jpg", c.theme.name()));
     active()
+        .filter(|p| p.is_file())
         .as_ref()
+        .or_else(|| {
+            (config::Theme::STYLES.contains(&c.theme) && fallback.is_file()).then_some(&fallback)
+        })
         .or(c.wallpaper.as_ref())
         .map(|p| load(p, false))
         .transpose()

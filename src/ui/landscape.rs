@@ -25,7 +25,10 @@ pub fn draw(width: u32, height: u32, theme: Theme, photo: Option<&Pixmap>) -> Pi
             None,
         );
     } else {
-        p.fill(if theme == Theme::Sumi {
+        p.fill(if Theme::STYLES.contains(&theme) {
+            let v = theme.colors()[1];
+            Color::from_rgba8((v >> 16) as u8, (v >> 8) as u8, v as u8, 255)
+        } else if theme == Theme::Sumi {
             Color::from_rgba8(229, 216, 199, 255)
         } else {
             Color::from_rgba8(35, 27, 42, 255)

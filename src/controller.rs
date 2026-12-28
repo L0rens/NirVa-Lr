@@ -40,6 +40,9 @@ impl Controller {
             eprintln!("{e}");
             None
         });
+        if let Err(e) = crate::fetch::sync(c.theme) {
+            eprintln!("Fastfetch: {e}");
+        }
         let mut m = Model::new(c);
         walls::apply(&mut m, photo.as_ref());
         m.index(vec![]);
@@ -218,7 +221,13 @@ impl Controller {
                 }
                 "wallpapers" => self.act(Action::Toggle(Page::Gallery)),
                 "tour" => self.act(Action::Lesson(0)),
-                "keys" => self.m.toggle(Page::Help),
+                "keys" => {
+                    if self.m.page == Some(Page::Tour) && self.m.lesson >= 2 {
+                        self.m.page = None
+                    } else {
+                        self.act(Action::Lesson(2))
+                    }
+                }
                 "calc" => {
                     self.m.page = Some(Page::Launcher);
                     self.m.query = "=".into();
@@ -269,11 +278,11 @@ impl Controller {
                 return;
             }
             Lesson(i) => {
-                if i < crate::ui::tour::STEPS.len() {
+                if i < crate::ui::tour::COUNT {
                     self.m.lesson = i;
                     self.m.page = Some(Page::Tour);
                 } else {
-                    self.act(Toggle(Page::Gallery));
+                    self.m.page = None;
                 }
                 return;
             }
@@ -396,11 +405,16 @@ impl Controller {
                 return;
             }
             Theme => {
-                let name = if c.theme == crate::config::Theme::Yume {
-                    "sumi"
-                } else {
-                    "yume"
-                };
+                let styles = crate::config::Theme::STYLES;
+                let next = styles
+                    .iter()
+                    .position(|&t| t == c.theme)
+                    .map_or(0, |i| (i + 1) % styles.len());
+                self.act(Style(styles[next]));
+                return;
+            }
+            Style(t) => {
+                let name = t.name();
                 if let Err(e) = walls::select(name).and_then(|_| self.reload()) {
                     self.toast(&e.to_string());
                 }

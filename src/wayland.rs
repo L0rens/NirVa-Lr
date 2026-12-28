@@ -255,7 +255,7 @@ impl Shell {
                 let covered = out == output
                     && matches!(
                         (self.app.m.page, kind),
-                        (Some(Page::Help | Page::Dash | Page::Gallery), Kind::Clock)
+                        (Some(Page::Tour | Page::Dash | Page::Gallery), Kind::Clock)
                             | (Some(Page::Control | Page::Gallery), Kind::Graph)
                     );
                 if !self.app.m.config.hud
@@ -353,8 +353,20 @@ impl Shell {
         let Some(p) = m.page else { return };
         self.app.dirty = true;
         match key.keysym {
-            Keysym::Left if p == Page::Tour => m.lesson = m.lesson.saturating_sub(1),
-            Keysym::Right | Keysym::Tab | Keysym::Return | Keysym::KP_Enter if p == Page::Tour => {
+            _ if p == Page::Tour
+                && m.lesson == 0
+                && key
+                    .utf8
+                    .as_deref()
+                    .is_some_and(|s| matches!(s, "1" | "2" | "3" | "4" | "5")) =>
+            {
+                let i = (key.utf8.unwrap().as_bytes()[0] - b'1') as usize;
+                self.app.act(Action::Style(crate::config::Theme::STYLES[i]));
+            }
+            Keysym::Up | Keysym::Left if p == Page::Tour => m.lesson = m.lesson.saturating_sub(1),
+            Keysym::Down | Keysym::Right | Keysym::Tab | Keysym::Return | Keysym::KP_Enter
+                if p == Page::Tour =>
+            {
                 let next = m.lesson + 1;
                 self.app.act(Action::Lesson(next));
             }

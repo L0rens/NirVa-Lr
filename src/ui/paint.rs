@@ -114,6 +114,15 @@ impl<'a> Canvas<'a> {
         );
     }
     fn color(&self, v: u32) -> u32 {
+        if let Some(t) = crate::config::Theme::STYLES
+            .into_iter()
+            .find(|t| t.accent() == self.accent)
+            && let Some(i) = [BG, TILE, TEXT, MUTED, INK, LINE]
+                .iter()
+                .position(|&x| x == v)
+        {
+            return t.colors()[i];
+        }
         match (self.accent, v) {
             (0x9d4736, BG) => 0xf8efdf,
             (0x9d4736, TILE) => 0xeee0ca,

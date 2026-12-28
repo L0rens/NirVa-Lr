@@ -4,15 +4,23 @@
 
 ## Первые шаги
 
-При первом запуске откроется обучение. Повторить его можно через `nivra tour` или в поиске по командам через `>Обучение`. Стрелки переключают шаги, Enter ведёт дальше, Esc закрывает окно. В последнем шаге открой галерею и нажми **+ Добавить**.
+При первом запуске выбери тему мышью или клавишами 1–5. Выбор сохраняется сразу. Слева можно перейти к отличиям от HyDE или любой группе клавиш. Стрелки переключают разделы, Enter ведёт дальше, Esc закрывает окно. Повторный запуск — `nivra tour`, справочник — **Super + /**.
 
-| [Запуск приложений](docs/screens/tour.png) | [Окна](docs/screens/lesson2.png) | [Музыка](docs/screens/lesson3.png) | [Обои](docs/screens/lesson4.png) |
+| [Оформление](docs/screens/tour.png) | [После HyDE](docs/screens/lesson2.png) | [Приложения](docs/screens/lesson3.png) | [Окна](docs/screens/lesson4.png) |
 |---|---|---|---|
-| ![Начало](docs/screens/tour.png) | ![Окна](docs/screens/lesson2.png) | ![Управление](docs/screens/lesson3.png) | ![Обои](docs/screens/lesson4.png) |
+| ![Темы](docs/screens/tour.png) | ![Переход](docs/screens/lesson2.png) | ![Запуск](docs/screens/lesson3.png) | ![Окна](docs/screens/lesson4.png) |
 
-| Yume · тёмная тема | Sumi · светлая тема |
-|---|---|
-| [![Yume](docs/screens/yume.png)](docs/screens/yume.png) | [![Sumi](docs/screens/sumi.png)](docs/screens/sumi.png) |
+[Столы](docs/screens/lesson5.png) · [Панель](docs/screens/lesson6.png) · [Звук и экран](docs/screens/lesson7.png) · [Сеанс и снимки](docs/screens/lesson8.png)
+
+## Темы и Fastfetch
+
+![Палитры и эмблемы](docs/screens/marks.png)
+
+Установи пакет `fastfetch`. Запусти Nivra и набери **`fastfetch`** в Kitty. На рисунке пример с демонстрационными данными. При установленной переменной `NO_COLOR` Fastfetch может вывести ASCII. Фактические имя, ОС, оконный менеджер и время работы определяются Fastfetch.
+
+![Fastfetch в Kitty](docs/screens/fastfetch.png)
+
+Nivra создаёт стандартный `~/.config/fastfetch/config.jsonc`, если он отсутствует. При смене темы обновляется только профиль с первой строкой `// Nivra managed Fastfetch profile`. Удали эту строку для самостоятельной настройки. Существующий пользовательский профиль имеет приоритет. Fish не меняется. Логотип выводится по протоколу kitty-direct. [Прозрачные PNG и SVG](assets/marks/).
 
 **Super + Shift + T** или листок на панели переключает темы. Для каждой сохраняется свой фон. [Рабочий стол без меню](docs/screens/base.png).
 
@@ -47,10 +55,10 @@ cd NirVa-Lr
 Для Arch Linux с установленным Hyprland, PipeWire и WirePlumber нужны Rust stable, системные библиотеки и утилиты. Если Rust уже установлен через rustup, пропусти пакет `rust`.
 
 ```fish
-sudo pacman -S --needed base-devel rust pkgconf libxkbcommon fontconfig ttf-dejavu kitty fish glib2 xdg-utils hyprlock hypridle hyprpolkitagent brightnessctl playerctl grim slurp wl-clipboard pavucontrol blueman libpulse
+sudo pacman -S --needed base-devel rust pkgconf libxkbcommon fontconfig ttf-dejavu kitty fish fastfetch glib2 xdg-utils hyprlock hypridle hyprpolkitagent brightnessctl playerctl grim slurp wl-clipboard pavucontrol blueman libpulse
 cargo install --locked --path . --root ~/.local
 ~/.local/bin/nivra doctor
-~/.local/bin/nivra theme yume
+~/.local/bin/nivra theme sumire
 ```
 
 Для кнопки сети нужен NetworkManager с nmtui. На другой системе используй пакетный менеджер своего дистрибутива.
@@ -90,7 +98,7 @@ cargo install --locked --path . --root ~/.local
 | Super + A | Поиск приложений. Префикс `>` открывает команды, `=` включает калькулятор |
 | Super + Tab | Поиск по заголовкам и классам окон Hyprland |
 | Super + Shift + W | Галерея обоев |
-| Super + Shift + T | Переключить Yume и Sumi |
+| Super + Shift + T | Перейти к следующей теме |
 | Super + H / Super + Ctrl + P | Видимость HUD / запуск или отмена таймера фокуса |
 | Super + Shift + C / Super + N | Календарь / журнал уведомлений |
 | Super + E | Домашняя папка |
@@ -119,7 +127,7 @@ cargo install --locked --path . --root ~/.local
 
 ## Обои и настройки
 
-В галерее нажми **+ Добавить**, открой папку и выбери файл. Оригинал сохранится на месте. Стрелки перемещают выделение, Enter открывает папку или применяет фон. Backspace ведёт наверх, Page Up и Page Down листают страницы. Сброс возвращает фоновое изображение из конфига либо однотонную заливку.
+В галерее нажми **+ Добавить**, открой папку и выбери файл. Оригинал сохранится на месте. Стрелки перемещают выделение, Enter открывает папку или применяет фон. Backspace ведёт наверх, Page Up и Page Down листают страницы. Сброс возвращает фон темы, затем пробует фон из конфига и в конце однотонную заливку.
 
 ```fish
 ~/.local/bin/nivra wallpaper add ~/Pictures/city.jpg ~/Pictures/night.webp
@@ -127,9 +135,9 @@ cargo install --locked --path . --root ~/.local
 ~/.local/bin/nivra wallpaper reset
 ```
 
-Галерея хранится в `~/.local/share/nivra/wallpapers`. Учитывается XDG_DATA_HOME. Yume и Sumi используют фиксированные палитры. Встроенных обоев нет. Цвет рамок Hyprland и Hyprlock задаётся отдельно.
+Галерея хранится в `~/.local/share/nivra/wallpapers`. Учитывается XDG_DATA_HOME. В галерее можно задать свой фон каждой из пяти тем. При отсутствии выбора используются файлы Sumire.jpg, Momiji.jpg, Sakura.jpg, Momo.jpg и Asa.jpg из галереи, если они есть. Встроенных обоев нет. Цвет рамок Hyprland и Hyprlock задаётся отдельно.
 
-Команды `nivra theme yume` и `nivra theme sumi` включают боковую панель и отключают HUD. Чтобы вернуть настройки из `~/.config/hypr/nivra.toml`, выполни `nivra theme config`. В [профиле](profile/nivra.toml) доступны панели rail, split, line и dock.
+Команды `nivra theme sumire`, `nivra theme momiji`, `nivra theme sakura`, `nivra theme momo` и `nivra theme asa` включают боковую панель и отключают HUD. Чтобы вернуть настройки из `~/.config/hypr/nivra.toml`, выполни `nivra theme config`. В [профиле](profile/nivra.toml) доступны панели rail, split, line и dock.
 
 ## Обновление
 

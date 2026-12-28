@@ -14,6 +14,11 @@ pub fn base() -> Result<PathBuf> {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
+    Sumire,
+    Momiji,
+    Sakura,
+    Momo,
+    Asa,
     Yume,
     Sumi,
     Ember,
@@ -21,8 +26,52 @@ pub enum Theme {
     Iris,
 }
 impl Theme {
+    pub const STYLES: [Self; 5] = [
+        Self::Sumire,
+        Self::Momiji,
+        Self::Sakura,
+        Self::Momo,
+        Self::Asa,
+    ];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Sumire => "Sumire",
+            Self::Momiji => "Momiji",
+            Self::Sakura => "Sakura",
+            Self::Momo => "Momo",
+            Self::Asa => "Asa",
+            Self::Sumi => "Sumi",
+            Self::Yume => "Yume",
+            Self::Mint => "Mint",
+            Self::Iris => "Iris",
+            Self::Ember => "Ember",
+        }
+    }
+    pub fn named(s: &str) -> Option<Self> {
+        Self::STYLES
+            .into_iter()
+            .chain([Self::Sumi, Self::Yume])
+            .find(|t| t.name().eq_ignore_ascii_case(s))
+    }
+    // Surface, raised surface, text, secondary text, on-accent, separator.
+    pub fn colors(self) -> [u32; 6] {
+        match self {
+            Self::Sumire => [0x241933, 0x38264c, 0xf7ebff, 0xcab4dc, 0x251733, 0x543d67],
+            Self::Momiji => [0xf5ebd9, 0xe9dcc6, 0x332925, 0x705548, 0xfff8ea, 0xd4c0aa],
+            Self::Sakura => [0xfff4f8, 0xf3dfea, 0x422a40, 0x76546b, 0xfff7fa, 0xe4c6d6],
+            Self::Momo => [0x312426, 0x493237, 0xffede4, 0xe0bfb4, 0x311e23, 0x64484a],
+            Self::Asa => [0xefeaf1, 0xe1d9e8, 0x352e40, 0x685870, 0xfff9ff, 0xcbbcd2],
+            _ => unreachable!("only named tour styles have swatches"),
+        }
+    }
+
     pub fn accent(self) -> u32 {
         match self {
+            Self::Sumire => 0xdaa6ff,
+            Self::Momiji => 0xad3f25,
+            Self::Sakura => 0xa33164,
+            Self::Momo => 0xffb397,
+            Self::Asa => 0x765887,
             Self::Yume => 0xf2bcda,
             Self::Sumi => 0x9d4736,
             Self::Ember => 0xffb18c,

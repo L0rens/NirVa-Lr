@@ -1,0 +1,64 @@
+use crate::config::{self, Theme};
+use anyhow::Result;
+use serde_json::json;
+use std::{fs, io::Write, path::Path};
+
+pub fn logo(t: Theme) -> &'static [u8] {
+    match t {
+        Theme::Momiji => include_bytes!("../assets/marks/Momiji.png"),
+        Theme::Sakura => include_bytes!("../assets/marks/Sakura.png"),
+        Theme::Momo => include_bytes!("../assets/marks/Momo.png"),
+        Theme::Asa => include_bytes!("../assets/marks/Asa.png"),
+        _ => include_bytes!("../assets/marks/Sumire.png"),
+    }
+}
+fn write(dir: &Path, t: Theme) -> Result<()> {
+    let config = dir.join("config.jsonc");
+    let marker = "// Nivra managed Fastfetch profile\n";
+    let exists = config.symlink_metadata().is_ok();
+    if exists && (config.is_symlink() || !fs::read_to_string(&config)?.starts_with(marker)) {
+        return Ok(());
+    }
+    fs::create_dir_all(dir)?;
+    let path = dir.join(format!("nivra-{}.png", t.name()));
+    let color = t.accent();
+    let title = format!(
+        "{{#1;38;2;{};{};{}}}{{user-name}}{{#}}",
+        color >> 16,
+        (color >> 8) & 255,
+        color & 255
+    );
+    let settings = json!({
+ "logo":{"type":"kitty-direct","source":path,"width":22,"height":10,"padding":{"right":3}},
+ "modules":["break","break",{"type":"title","format":title},"break",
+ {"type":"os","key":" ","format":"{name}"},{"type":"wm","key":" ","format":"{pretty-name}"},{"type":"uptime","key":" ","format":"{?days}{days}d {?}{hours}h {minutes}m"}]});
+    let mut image = tempfile::NamedTempFile::new_in(dir)?;
+    image.write_all(logo(t))?;
+    image.persist(path)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    write!(tmp, "{marker}{}", serde_json::to_string_pretty(&settings)?)?;
+    if exists {
+        tmp.persist(config)?;
+    } else {
+        tmp.persist_noclobber(config)?;
+    }
+    Ok(())
+}
+pub fn sync(t: Theme) -> Result<()> {
+    write(&config::base()?.join("fastfetch"), t)
+}
+#[test]
+fn profiles() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path().join("config.jsonc");
+
+    for t in Theme::STYLES {
+        write(tmp.path(), t).unwrap();
+        assert!(fs::read_to_string(&p).unwrap().contains(t.name()));
+        let image = tiny_skia::Pixmap::decode_png(logo(t)).unwrap();
+        assert_eq!(image.pixels()[0].alpha(), 0);
+    }
+    fs::write(&p, "custom").unwrap();
+    assert!(write(tmp.path(), Theme::Momo).is_ok());
+    assert_eq!(fs::read_to_string(&p).unwrap(), "custom");
+}
