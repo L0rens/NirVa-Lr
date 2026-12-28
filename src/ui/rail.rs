@@ -75,7 +75,7 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
     }
     for (i, (s, a)) in [
         (if m.dnd { "" } else { "" }, Toggle(Page::History)),
-        ("", Theme),
+        ("", Toggle(Page::Themes)),
         ("", Toggle(Page::Power)),
     ]
     .into_iter()

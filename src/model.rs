@@ -74,6 +74,7 @@ pub enum Page {
     PanelSettings,
     Player,
     Tour,
+    Themes,
     Dash,
     Windows,
     Gallery,

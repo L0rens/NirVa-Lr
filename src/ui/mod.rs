@@ -48,7 +48,7 @@ pub fn size(page: Page) -> (i32, i32) {
     match page {
         Page::Settings => (632, 540),
         Page::PanelSettings => (414, 390),
-        Page::Tour => (626, 488),
+        Page::Tour | Page::Themes => (626, 488),
         Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
         Page::Launcher | Page::Windows => (466, 365),
@@ -93,6 +93,7 @@ impl View<'_> {
                 Some(Page::Player) => hud::media(&mut c, m, true),
                 Some(Page::Settings) => settings::draw(&mut c, m),
                 Some(Page::PanelSettings) => rail::settings(&mut c, m),
+                Some(Page::Themes) => tour::themes(&mut c, m, self.photo.is_some()),
                 Some(Page::Tour) => tour::draw(&mut c, m, self.photo),
                 Some(Page::Dash) => hud::dashboard(&mut c, m),
                 Some(Page::Gallery) => gallery::draw(&mut c, m),

@@ -183,7 +183,7 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                 TEXT,
             );
             c.image(641, 93, 40, 40, tour::mark(m.config.theme));
-            c.hot(Hit(630, 86, 202, 54, Lesson(0)));
+            c.hot(Hit(630, 86, 202, 54, Toggle(Page::Themes)));
             c.label(695, 113, 134, m.config.theme.name(), 19, true, c.accent);
             for (i, (a, name, icon)) in [
                 (Toggle(Page::Gallery), "Обои", ""),
@@ -215,7 +215,7 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                     let (action, glyph, text) = if i == 0 {
                         (Mixer, "", "Открыть микшер")
                     } else {
-                        (Lesson(2), "", "Сочетания клавиш")
+                        (Lesson(tour::HELP), "", "Сочетания клавиш")
                     };
                     let hot = c.hot(Hit(412, y - 19, 410, 38, action));
                     c.center(432, y, glyph, 17, c.accent);

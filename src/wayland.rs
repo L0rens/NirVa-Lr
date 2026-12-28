@@ -283,8 +283,10 @@ impl Shell {
                         (
                             Some(Page::Dash | Page::Player | Page::Calendar),
                             Kind::Island
-                        ) | (Some(Page::Tour | Page::Dash | Page::Gallery), Kind::Clock)
-                            | (Some(Page::Control | Page::Gallery), Kind::Graph)
+                        ) | (
+                            Some(Page::Tour | Page::Themes | Page::Dash | Page::Gallery),
+                            Kind::Clock
+                        ) | (Some(Page::Control | Page::Gallery), Kind::Graph)
                     );
                 if (kind == Kind::Island
                     && (!r.clock || self.app.m.config.panel != crate::config::Panel::Rail))
@@ -519,15 +521,15 @@ impl Shell {
             return;
         }
         match key.keysym {
-            _ if p == Page::Tour
-                && matches!(m.lesson, 0 | 2)
+            Keysym::Return | Keysym::KP_Enter if p == Page::Themes => self.app.act(Action::Close),
+            _ if (p == Page::Themes || (p == Page::Tour && matches!(m.lesson, 0 | 2)))
                 && key
                     .utf8
                     .as_deref()
                     .is_some_and(|s| matches!(s, "1" | "2" | "3" | "4" | "5")) =>
             {
                 let i = (key.utf8.unwrap().as_bytes()[0] - b'1') as usize;
-                if m.lesson == 0 {
+                if p == Page::Tour && m.lesson == 0 {
                     if i < 4 {
                         let rail = m.config.rail;
                         self.app.act(Action::RailSettings(crate::config::Rail {
@@ -861,7 +863,7 @@ impl PointerHandler for Shell {
                         self.app.act(Action::Close)
                     }
                 }
-                Press { button: 273, .. } if a == Some(Action::Theme) => {
+                Press { button: 273, .. } if a == Some(Action::Toggle(Page::Themes)) => {
                     self.app.act(Action::Toggle(Page::PanelSettings))
                 }
                 Press { button: 273, .. } if w.kind == Kind::Bar => {

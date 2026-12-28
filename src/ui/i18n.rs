@@ -3,6 +3,7 @@ pub fn tr(language: u8, s: &str) -> &str {
         return s;
     }
     let variants = match s {
+        "Готово" => ["Готово", "Done", "Kész"],
         "Добро пожаловать в Nivra" => {
             ["Вітаємо в Nivra", "Welcome to Nivra", "Üdv a Nivrában!"]
         }

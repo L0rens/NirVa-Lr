@@ -346,3 +346,14 @@ fn finish_follows_theme() {
         }
     }
 }
+
+pub(super) fn themes(c: &mut Canvas, m: &Model, photo: bool) {
+    c.language = m.config.rail.language;
+    c.rect(0, 0, c.w, c.h, 20, BG);
+    c.label(34, 38, 510, "Оформление", 24, true, TEXT);
+    link(c, Hit(565, 13, 44, 44, Close), "×");
+    appearance(c, m, photo);
+    c.rect(30, 423, 566, 1, 0, LINE);
+    c.label(34, 456, 340, "1–5   ·   Esc", 14, false, MUTED);
+    c.button(Hit(460, 436, 136, 40, Close), "Готово", true);
+}

@@ -37,6 +37,7 @@ fn toggle(c: &mut Canvas, y: i32, title: &str, on: bool, next: Desktop) {
 pub fn draw(c: &mut Canvas, m: &Model) {
     let d = m.draft;
     c.label(30, 34, 300, "Настройки", 23, true, TEXT);
+    c.button(Hit(430, 14, 132, 38, Toggle(Page::Themes)), "Темы", false);
     let hot = c.hot(Hit(575, 12, 42, 42, Close));
     c.center(596, 33, "×", 24, if hot { TEXT } else { MUTED });
     c.rect(29, 102, 574, 1, 0, LINE);
@@ -161,9 +162,9 @@ pub fn draw(c: &mut Canvas, m: &Model) {
             for (i, (s, a)) in [
                 ("Панель и часы", Toggle(Page::PanelSettings)),
                 ("Рабочие столы и мониторы", Tab(3)),
-                ("Темы", Lesson(0)),
+                ("Темы", Toggle(Page::Themes)),
                 ("Обои", Toggle(Page::Gallery)),
-                ("Сочетания клавиш", Lesson(2)),
+                ("Сочетания клавиш", Lesson(tour::HELP)),
             ]
             .into_iter()
             .enumerate()

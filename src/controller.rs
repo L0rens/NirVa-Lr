@@ -256,6 +256,7 @@ impl Controller {
                 "calendar" => self.m.toggle(Page::Calendar),
                 "power" => self.m.toggle(Page::Power),
                 "close" => self.m.page = None,
+                "themes" => self.act(Action::Toggle(Page::Themes)),
                 "theme" => self.act(Action::Theme),
                 "dnd" => self.act(Action::Dnd),
                 "reload" => match self.reload() {
@@ -396,7 +397,7 @@ impl Controller {
             }
             Toggle(p) => {
                 self.m.toggle(p);
-                if self.m.page == Some(Page::Gallery) {
+                if matches!(self.m.page, Some(Page::Gallery | Page::Themes)) {
                     self.act(Browse(0))
                 }
                 return;
