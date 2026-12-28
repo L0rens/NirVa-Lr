@@ -282,7 +282,11 @@ impl Controller {
         use Action::*;
         self.dirty = true;
         let c = &self.m.config;
-        if crate::dev::active() && matches!(a, Power(_) | Network | Bluetooth | Mixer) {
+        if crate::dev::isolated() && matches!(a, Mixer) {
+            self.toast("Для микшера запусти nivra dev --devices");
+            return;
+        }
+        if crate::dev::active() && matches!(a, Power(_) | Network | Bluetooth) {
             self.toast("В режиме разработки это действие отключено");
             return;
         }

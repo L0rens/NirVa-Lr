@@ -2,7 +2,7 @@ use super::{Event, Tx, walls};
 use std::{
     io::Read,
     path::Path,
-    process::{Command, Stdio},
+    process::Stdio,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -44,7 +44,7 @@ fn decode_path(uri: &str) -> Option<String> {
 }
 fn current(cache: &mut (String, Option<Arc<Pixmap>>)) -> Option<Track> {
     let fmt = "{{title}}\t{{artist}}\t{{playerName}}\t{{status}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}";
-    let out = Command::new("playerctl")
+    let out = crate::dev::device_command("playerctl")
         .args(["metadata", "--format", fmt])
         .output()
         .ok()?;
@@ -100,7 +100,7 @@ pub fn start(tx: Tx) -> Monitor {
                 continue;
             }
             // Only the output monitor is selected. Never fall back to the default input.
-            if let Ok(mut child) = Command::new("parec")
+            if let Ok(mut child) = crate::dev::device_command("parec")
                 .args([
                     "--device=@DEFAULT_MONITOR@",
                     "--raw",

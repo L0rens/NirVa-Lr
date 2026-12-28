@@ -170,7 +170,7 @@ fn watch(tx: Tx) {
     }
 }
 fn read(cmd: &str, args: &[&str]) -> Option<String> {
-    let out = Command::new(cmd)
+    let out = crate::dev::device_command(cmd)
         .args(args)
         .env("LC_NUMERIC", "C")
         .output()
@@ -287,9 +287,9 @@ pub fn start(tx: Tx) -> mpsc::Sender<String> {
         let _ = tx.send(Event::Stats(stats()));
         loop {
             match recv.recv_timeout(Duration::from_secs(5)) {
-                Ok(_) if crate::dev::active() => {
+                Ok(key) if crate::dev::isolated() && !playback(&key) => {
                     let _ = tx.send(Event::Cmd(
-                        "osd Управление устройствами отключено в dev".into(),
+                        "osd Для устройств запусти nivra dev --devices".into(),
                     ));
                     continue;
                 }
@@ -418,4 +418,21 @@ pub fn scratch() -> anyhow::Result<()> {
 fn focused_title_in_sway_tree() {
     let tree = serde_json::json!({"nodes":[{"nodes":[{"type":"con","name":"Other","focused":false}],"floating_nodes":[{"type":"floating_con","focused":true,"name":"Fish"}]}]});
     assert_eq!(focused(&tree), Some("Fish"));
+}
+
+fn playback(key: &str) -> bool {
+    matches!(key, "play" | "prev" | "next")
+}
+
+#[test]
+fn isolated_session_allows_only_local_playback() {
+    for k in ["play", "prev", "next"] {
+        assert!(playback(k));
+        assert_eq!(adjust(k).unwrap().0, "playerctl");
+    }
+    for k in [
+        "vol90", "lux40", "mute", "mic", "brighter", "louder", "poweroff",
+    ] {
+        assert!(!playback(k));
+    }
 }

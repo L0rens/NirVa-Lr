@@ -64,7 +64,7 @@ pub fn listen(tx: Tx) -> Result<fs::File> {
 }
 pub fn run(argv: &[String], tx: Tx) {
     let Some(bin) = argv.first() else { return };
-    let mut cmd = Command::new(bin);
+    let mut cmd = crate::dev::device_command(bin);
     cmd.args(&argv[1..]);
     if bin == "xdg-open"
         && let Some(home) = env::var_os("HOME")
@@ -73,9 +73,16 @@ pub fn run(argv: &[String], tx: Tx) {
     }
     let name = bin.clone();
     thread::spawn(move || {
-        if !cmd.status().is_ok_and(|s| s.success()) {
-            let _ = tx.send(Event::Cmd(format!("osd Ошибка запуска: {name}")));
-        }
+        let reason = match cmd.status() {
+            Ok(status) if status.success() => return,
+            Ok(status) => format!("{name}: {status}"),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                format!("Не найдена программа {name}")
+            }
+            Err(e) => format!("{name}: {e}"),
+        };
+        eprintln!("{reason}");
+        let _ = tx.send(Event::Cmd(format!("osd {reason}")));
     });
 }
 pub fn screenshot(area: bool) -> Result<()> {

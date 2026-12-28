@@ -53,6 +53,10 @@ fn check() -> Result<bool> {
         "grim",
         "slurp",
         "wl-copy",
+        "dbus-run-session",
+        "wdisplays",
+        "parec",
+        "fastfetch",
     ] {
         let ok = found(cmd);
         println!("{}  {cmd}", if ok { "[+]" } else { "[-]" });

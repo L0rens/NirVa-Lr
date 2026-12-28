@@ -100,13 +100,15 @@ fn profile(lua: bool, size: &str) -> String {
 pub fn run() -> Result<()> {
     let mut size = "1920x1080";
     let mut sway = false;
+    let mut devices = false;
     for arg in env::args().skip(2) {
         match arg.as_str() {
             "--sway" => sway = true,
+            "--devices" => devices = true,
             "--2k" | "2560x1440" => size = "2560x1440",
             "1280x720" => size = "1280x720",
             "1920x1080" => size = "1920x1080",
-            _ => anyhow::bail!("nivra dev [1280x720 | 1920x1080 | --2k] [--sway]"),
+            _ => anyhow::bail!("nivra dev [1280x720 | 1920x1080 | --2k] [--sway] [--devices]"),
         }
     }
     ensure!(!active(), "Окно разработки уже открыто");
@@ -210,6 +212,15 @@ pub fn run() -> Result<()> {
     ] {
         cmd.env_remove(k);
     }
+    cmd.env_remove("NIVRA_DEVICE_RUNTIME")
+        .env_remove("NIVRA_PLAYER_BUS");
+    if devices {
+        cmd.env("NIVRA_DEVICE_RUNTIME", &runtime);
+        if let Some(bus) = env::var_os("DBUS_SESSION_BUS_ADDRESS") {
+            cmd.env("NIVRA_PLAYER_BUS", bus);
+        }
+        eprintln!("Управление звуком, микрофоном, яркостью и плеером основной сессии включено");
+    }
     let log = state.join("session.log");
     let out = fs::File::create(&log)?;
     println!(
@@ -272,6 +283,77 @@ fn nested_profiles() {
         }
         for required in ["2560x1440", "F3", "F4", "F7", "F5", "nivra", "CTRL", "ALT"] {
             assert!(p.contains(required));
+        }
+    }
+}
+
+pub fn isolated() -> bool {
+    active() && env::var_os("NIVRA_DEVICE_RUNTIME").is_none()
+}
+
+pub fn device_command(bin: &str) -> Command {
+    let mut cmd = Command::new(bin);
+    if active()
+        && let Some(runtime) = env::var_os("NIVRA_DEVICE_RUNTIME")
+    {
+        route(&mut cmd, bin, runtime, env::var_os("NIVRA_PLAYER_BUS"));
+    }
+    cmd
+}
+
+fn route(
+    cmd: &mut Command,
+    bin: &str,
+    runtime: std::ffi::OsString,
+    bus: Option<std::ffi::OsString>,
+) {
+    match bin {
+        "playerctl" => {
+            if let Some(bus) = bus {
+                cmd.env("DBUS_SESSION_BUS_ADDRESS", bus);
+            }
+        }
+        "wpctl" | "parec" | "pavucontrol" => {
+            cmd.env("PIPEWIRE_RUNTIME_DIR", &runtime)
+                .env("PULSE_SERVER", PathBuf::from(runtime).join("pulse/native"));
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn route_only_selected_clients() {
+    for bin in [
+        "playerctl",
+        "wpctl",
+        "parec",
+        "pavucontrol",
+        "kitty",
+        "gio",
+        "hyprctl",
+    ] {
+        let mut cmd = Command::new(bin);
+        route(
+            &mut cmd,
+            bin,
+            "/run/test".into(),
+            Some("unix:path=/test".into()),
+        );
+        let vars: std::collections::BTreeMap<_, _> = cmd
+            .get_envs()
+            .map(|(k, v)| (k.to_str().unwrap(), v.unwrap().to_str().unwrap()))
+            .collect();
+        match bin {
+            "playerctl" => {
+                assert_eq!(vars.len(), 1);
+                assert_eq!(vars["DBUS_SESSION_BUS_ADDRESS"], "unix:path=/test");
+            }
+            "wpctl" | "parec" | "pavucontrol" => {
+                assert_eq!(vars.len(), 2);
+                assert_eq!(vars["PULSE_SERVER"], "/run/test/pulse/native");
+                assert_eq!(vars["PIPEWIRE_RUNTIME_DIR"], "/run/test");
+            }
+            _ => assert!(vars.is_empty()),
         }
     }
 }
