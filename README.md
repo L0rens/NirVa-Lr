@@ -20,6 +20,8 @@
 
 [Календарь](docs/screens/calendar.png) · [Уведомления](docs/screens/notice.png) · [История](docs/screens/history.png) · [Меню питания](docs/screens/power.png) · [Все снимки](docs/screens/) · [Обои Nocturne](assets/Nocturne.png)
 
+[Сравнить три раскладки панели](panels.png) на одном фоне. Это демонстрация с условными данными. По умолчанию выбрана B, три островка сверху.
+
 ## Сборка
 
 Склонируй проект либо выполни `git pull --ff-only` в уже существующей копии.
