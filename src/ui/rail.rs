@@ -36,7 +36,7 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
         c.center(x, y, icon, icon_size, if hot { c.accent } else { TEXT });
     }
     let active = m.desktops.active.get(output).copied().unwrap_or(1);
-    let n = m.config.workspaces.max(active.clamp(1, 10) as usize) as i32;
+    let n = m.desktops.visible_count(m.config.workspaces) as i32;
     let top = gap * 6 + 24;
     let bottom = c.h - 3 * gap - 24;
     let step = ((bottom - top) / n).clamp(12, c.w * 4 / 5);

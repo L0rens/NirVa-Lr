@@ -170,7 +170,7 @@ pub fn run() -> Result<()> {
         fs::write(
             &cfg,
             format!(
-                "output * mode {size}\ninclude nivra-sway.conf\nbindsym F2 exec nivra settings\n{keys}exec nivra run\nbindsym F3 exec nivra workspaces\nbindsym F4 exec nivra panel\nbindsym F6 exec nivra terminal\nbindsym F7 exec nivra tour\nbindsym F8 exec nivra launcher\nbindsym F9 exec nivra dashboard\nbindsym F5 exit\n"
+                "output * mode {size}\ninclude nivra-sway.conf\nfloating_modifier Ctrl\nbindsym Ctrl+w floating toggle\nbindsym F2 exec nivra settings\n{keys}exec nivra run\nbindsym F3 exec nivra workspaces\nbindsym F4 exec nivra panel\nbindsym F6 exec nivra terminal\nbindsym F7 exec nivra tour\nbindsym F8 exec nivra launcher\nbindsym F9 exec nivra dashboard\nbindsym F5 exit\n"
             ),
         )?;
         cmd.args(["sway", "-c"])
@@ -272,6 +272,24 @@ pub fn watch(tx: Tx) -> Result<()> {
 fn nested_profiles() {
     for lua in [false, true] {
         let p = profile(lua, "2560x1440");
+        let bindings = if lua {
+            [
+                "CTRL + W",
+                "CTRL + mouse:272",
+                "CTRL + mouse:273",
+                "CTRL + ALT + W",
+            ]
+        } else {
+            [
+                "CTRL, W, togglefloating",
+                "CTRL, mouse:272",
+                "CTRL, mouse:273",
+                "CTRL ALT, W, sendshortcut",
+            ]
+        };
+        for binding in bindings {
+            assert!(p.contains(binding), "{binding}");
+        }
         for bad in [
             "hypridle",
             "hyprlock",

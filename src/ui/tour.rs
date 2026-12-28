@@ -105,7 +105,7 @@ pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
                 "",
                 "Открой Kitty",
                 if dev { "F6" } else { "Super + T" },
-                "Введи fastfetch, чтобы увидеть эмблему выбранной темы.",
+                "Ctrl + Shift + → / ↓ делит окно. Ctrl + Shift + 3 даёт три панели.",
             ),
             (
                 "",
@@ -131,7 +131,7 @@ pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
         }
     } else {
         for (j, (key, desc)) in GROUPS[i - 2].1.iter().enumerate() {
-            let compact = crate::dev::active() && i == 4;
+            let compact = crate::dev::active() && GROUPS[i - 2].0 == "Рабочие столы";
             if compact && j == 0 {
                 c.label(
                     30,

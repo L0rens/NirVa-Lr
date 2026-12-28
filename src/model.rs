@@ -12,6 +12,30 @@ pub struct Desktops {
     pub used: HashSet<i64>,
     pub layout: String,
 }
+impl Desktops {
+    pub fn visible_count(&self, minimum: usize) -> usize {
+        (self
+            .used
+            .iter()
+            .chain(self.active.values())
+            .copied()
+            .filter(|n| (1..=10).contains(n))
+            .max()
+            .unwrap_or(1) as usize)
+            .max(minimum)
+    }
+}
+#[test]
+fn keep_occupied_workspaces_visible() {
+    let mut d = Desktops::default();
+    d.used.extend([1, 8, -99, 35]);
+    assert_eq!(d.visible_count(5), 8);
+    d.active.insert("DP-1".into(), 10);
+    assert_eq!(d.visible_count(5), 10);
+    d.used.clear();
+    d.active.clear();
+    assert_eq!(d.visible_count(5), 5);
+}
 #[derive(Default, Debug, PartialEq, Eq)]
 pub struct Stats {
     pub disk: u16,

@@ -846,9 +846,8 @@ impl PointerHandler for Shell {
                         let count = self
                             .app
                             .m
-                            .config
-                            .workspaces
-                            .max(current.clamp(1, 10) as usize)
+                            .desktops
+                            .visible_count(self.app.m.config.workspaces)
                             as i64;
                         self.app.act(Action::Workspace(
                             (current - 1 + i64::from(delta)).rem_euclid(count) + 1,

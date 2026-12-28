@@ -78,7 +78,10 @@ impl Controller {
         self.fonts = fonts;
         self.photo = photo;
         self.background = true;
-        self.m.index(services::apps::index());
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(Event::Apps(services::apps::index()));
+        });
         Ok(())
     }
     fn close(&mut self, id: u32, reason: u32) {

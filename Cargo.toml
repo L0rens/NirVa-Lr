@@ -18,3 +18,4 @@ wayland-client = "0.31"
 zbus = "5"
 
 tempfile = "3"
+resvg = { version = "0.45.1", default-features = false }

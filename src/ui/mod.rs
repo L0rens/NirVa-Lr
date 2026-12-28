@@ -50,7 +50,7 @@ pub fn size(page: Page) -> (i32, i32) {
         Page::Tour => (626, 488),
         Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
-        Page::Launcher | Page::Windows => (548, 444),
+        Page::Launcher | Page::Windows => (466, 365),
         Page::Player => (520, 178),
         Page::Control => (447, 574),
         Page::Calendar => (364, 346),
@@ -131,109 +131,95 @@ impl View<'_> {
     }
 }
 fn launcher(c: &mut Canvas, m: &Model) {
-    c.image(19, 13, 40, 40, tour::mark(m.config.theme));
-    c.label(
-        68,
-        33,
-        160,
-        if m.page == Some(Page::Windows) {
-            "Окна"
-        } else {
-            "Приложения"
-        },
-        17,
-        true,
-        TEXT,
-    );
-    c.label(c.w - 132, 33, 120, "Esc    Закрыть", 12, false, MUTED);
-    c.rect(18, 58, c.w - 36, 53, 14, TILE);
-    c.center(42, 84, "", 16, c.accent);
-    let empty = m.query.is_empty();
     let windows = m.page == Some(Page::Windows);
+    let quick = !windows && m.query.starts_with('>');
+    let empty = m.query.is_empty();
+    c.rect(0, 0, c.w, c.h, 18, BG);
+    c.rect(23, 21, 15, 15, 8, c.accent);
+    c.rect(25, 23, 11, 11, 6, BG);
+    c.spoke(30.5, 28.5, std::f32::consts::FRAC_PI_4, 7., 6., 2.);
+    let prompt = if windows {
+        "Найти окно"
+    } else {
+        "Найти приложение"
+    };
     c.label(
-        64,
-        84,
-        c.w - 105,
-        if empty && windows {
-            "Поиск по окнам…"
-        } else if empty {
-            "Найти приложение…"
-        } else {
-            &m.query
-        },
-        18,
+        55,
+        30,
+        c.w - 120,
+        if empty { prompt } else { &m.query },
+        17,
         false,
         if empty { MUTED } else { TEXT },
     );
+    c.button(Hit(c.w - 46, 14, 31, 31, Close), "×", false);
+    c.rect(18, 58, c.w - 36, 1, 0, LINE);
     if !windows && m.query.starts_with('=') {
         let val = crate::calc::eval(&m.query);
-        c.label(29, 164, 470, "Результат", 14, true, c.accent);
+        c.label(29, 121, c.w - 58, "Результат", 14, true, c.accent);
         c.label(
             29,
-            232,
-            485,
+            188,
+            c.w - 58,
             val.as_deref().unwrap_or("..."),
             33,
             true,
             TEXT,
         );
         if val.is_some() {
-            c.button(Hit(29, 350, 490, 55, Copy), "Копировать", true)
+            c.button(Hit(24, 288, c.w - 48, 48, Copy), "Копировать", true)
         }
         return;
     }
     let matches = m.matches();
     if matches.is_empty() {
-        c.center(c.w / 2, 215, "Ничего не найдено", 16, MUTED)
+        c.center(
+            c.w / 2,
+            179,
+            if windows && empty {
+                "Нет открытых окон"
+            } else {
+                "Ничего не найдено"
+            },
+            16,
+            MUTED,
+        );
+        return;
     }
-    for (i, &id) in matches
-        .iter()
-        .enumerate()
-        .skip(m.selected.saturating_sub(4))
-        .take(5)
-    {
+    let start = m
+        .selected
+        .saturating_sub(3)
+        .min(matches.len().saturating_sub(7));
+    for (row, &id) in matches.iter().skip(start).take(7).enumerate() {
         let app = &m.catalog()[id];
-        let y = 124 + 55 * (i - m.selected.saturating_sub(4)) as i32;
-        let on = i == m.selected;
-        let hot = c.hot(Hit(18, y, c.w - 36, 51, App(id)));
+        let y = 66 + row as i32 * 41;
+        let on = start + row == m.selected;
+        let hot = c.hot(Hit(10, y, c.w - 20, 40, App(id)));
         if on || hot {
-            c.rect(18, y, c.w - 36, 51, 13, TILE);
-            if on {
-                c.rect(18, y + 12, 3, 27, 1, c.accent);
-            }
+            c.surface(10, y, c.w - 20, 40, 10, c.accent, if on { 38 } else { 17 });
         }
-        let ink = if on { c.accent } else { TEXT };
-        c.rect(29, y + 8, 35, 35, 11, if on { BG } else { TILE });
-        let icon = if id == 0 && !windows && !m.query.starts_with('>') {
-            "".into()
+        if let Some(img) = &app.icon {
+            c.image(22, y + 8, 24, 24, img);
         } else {
-            app.name.chars().take(1).collect::<String>().to_uppercase()
-        };
-        c.center(46, y + 25, &icon, 15, if on { c.accent } else { MUTED });
-        c.label(78, y + 24, c.w - 153, &app.name, 16, true, ink);
+            let glyph = if windows {
+                ""
+            } else if quick {
+                ""
+            } else {
+                match id {
+                    0 => "",
+                    1 => "",
+                    2 => "",
+                    _ => "",
+                }
+            };
+            c.center(34, y + 20, glyph, 16, if on { c.accent } else { MUTED });
+        }
+        c.label(59, y + 20, c.w - 113, &app.name, 15, on, TEXT);
         if on {
-            c.label(c.w - 89, y + 25, 64, "Enter", 13, true, c.accent)
+            c.center(c.w - 34, y + 20, "›", 20, c.accent);
         }
     }
-    c.rect(25, 404, c.w - 50, 1, 0, LINE);
-    c.label(
-        29,
-        423,
-        c.w - 120,
-        "↑ ↓    Выбор      ·      Enter    Запустить",
-        12,
-        false,
-        MUTED,
-    );
-    c.label(
-        c.w - 75,
-        423,
-        65,
-        &matches.len().to_string(),
-        12,
-        true,
-        c.accent,
-    );
 }
 fn header(c: &mut Canvas, s: &str) {
     c.label(20, 31, c.w - 68, s, 20, true, TEXT);

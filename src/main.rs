@@ -21,6 +21,7 @@ fn main() -> Result<()> {
             let _ = services::send("reload");
             Ok(())
         }
+        "shell" => terminal::shell(),
         "terminal" => terminal::launch(),
         "scratch" => services::system::scratch(),
         "wallpaper" => services::walls::cli(),

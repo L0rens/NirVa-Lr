@@ -85,12 +85,37 @@ pub fn command(dropdown: bool) -> Result<Command> {
     for opt in options(Config::load()?.theme) {
         cmd.arg("-o").arg(opt);
     }
+    let exe = std::env::current_exe()?;
+    let path = exe
+        .to_string_lossy()
+        .replace('\\', r"\\")
+        .replace('"', r#"\""#);
+    let split = |dir: &str| format!(r#"launch --cwd=current --location={dir} "{path}" shell"#);
+    let right = split("vsplit");
+    let below = split("hsplit");
+    for opt in [
+        "enabled_layouts=splits,stack".to_string(),
+        "window_border_width=1pt".into(),
+        format!("map=ctrl+shift+right combine : goto_layout splits : {right}"),
+        format!("map=ctrl+shift+down combine : goto_layout splits : {below}"),
+        format!("map=ctrl+shift+3 combine : goto_layout splits : {right} : {below}"),
+        "map=ctrl+shift+z toggle_layout stack".into(),
+        format!(
+            "map=ctrl+shift+enter combine : goto_layout splits : {}",
+            split("split")
+        ),
+    ] {
+        cmd.arg("-o").arg(opt);
+    }
     cmd.args(["fish", "-C", include_str!("../profile/prompt.fish")]);
     Ok(cmd)
 }
 pub fn launch() -> Result<()> {
     use std::os::unix::process::CommandExt;
-    Err(command(false)?.exec().into())
+    let mut kitty = command(false)?;
+    // An exclusive layer-shell popup would keep receiving the new terminal's input.
+    let _ = crate::services::send("close");
+    Err(kitty.exec().into())
 }
 #[test]
 fn palettes() {
@@ -106,4 +131,12 @@ fn palettes() {
             );
         }
     }
+}
+
+pub fn shell() -> Result<()> {
+    use std::os::unix::process::CommandExt;
+    Err(Command::new("fish")
+        .args(["-C", include_str!("../profile/prompt.fish")])
+        .exec()
+        .into())
 }

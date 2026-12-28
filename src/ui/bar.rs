@@ -5,7 +5,7 @@ pub(super) const NUM: [&str; 10] = ["I", "II", "III", "IV", "V", "VI", "VII", "V
 pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
     let h = c.h / 2;
     let active = *m.desktops.active.get(output).unwrap_or(&1);
-    let count = m.config.workspaces.max(active.clamp(1, 10) as usize) as i32;
+    let count = m.desktops.visible_count(m.config.workspaces) as i32;
     let dock = m.config.panel == Panel::Dock;
     let split = m.config.panel == Panel::Split && c.w > 960;
     let width = if dock { c.w.min(880) } else { c.w };
