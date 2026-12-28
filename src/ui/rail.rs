@@ -1,9 +1,8 @@
 use super::*;
 pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
     let x = c.w / 2;
-    let gap = (c.h / 20).clamp(23, 43);
-    c.surface(5, 8, 42, 6 * gap + 6, 21, BG, 234);
-    c.surface(5, c.h - 3 * gap - 14, 42, 3 * gap + 6, 21, BG, 234);
+    let gap = (c.h / 24).clamp(22, 34);
+    c.surface(0, 0, c.w, c.h, 0, BG, 220);
     for (i, (icon, act)) in [
         ("", Toggle(Page::Launcher)),
         ("", Terminal),
@@ -18,49 +17,41 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
         let y = 11 + gap / 2 + i as i32 * gap;
         let hot = c.hot(Hit(2, y - gap / 2, c.w - 4, gap, act));
         if hot {
-            c.rect(9, y - gap / 2 + 2, 34, gap - 4, 17, TILE)
+            c.rect(4, y - gap / 2 + 2, 26, gap - 4, 7, TILE)
         }
         if i == 0 {
-            let d = gap.min(34);
+            let d = gap.min(25);
             c.image(x - d / 2, y - d / 2, d, d, tour::mark(m.config.theme));
             continue;
         }
-        c.center(x, y, icon, 16, if hot || i == 0 { c.accent } else { TEXT });
+        c.center(x, y, icon, 13, if hot { c.accent } else { TEXT });
     }
     let active = m.desktops.active.get(output).copied().unwrap_or(1);
     let n = m.config.workspaces.max(active.clamp(1, 10) as usize) as i32;
     let top = gap * 6 + 24;
     let bottom = c.h - 3 * gap - 24;
-    let step = ((bottom - top) / n).clamp(12, 36);
-    c.surface(
-        5,
-        (top + bottom - n * step) / 2 - 5,
-        42,
-        n * step + 10,
-        21,
-        BG,
-        234,
-    );
+    let step = ((bottom - top) / n).clamp(12, 28);
+    let mid = (c.h / 2).clamp(top.min(bottom), bottom);
+    let first = (mid - (n - 1) * step / 2)
+        .max(top + step / 2)
+        .min(bottom - n * step + step / 2);
     for i in 0..n {
-        let y = (top + bottom - (n - 1) * step) / 2 + i * step;
-        let on = active == i as i64 + 1;
-        let hot = c.hot(Hit(3, y - step / 2, 52, step, Workspace(i as i64 + 1)));
-        if hot || on {
-            c.rect(
-                10,
-                y - step / 2 + 1,
-                32,
-                step - 2,
-                16,
-                if on { c.accent } else { TILE },
-            )
+        let y = first + i * step;
+        let id = i as i64 + 1;
+        let on = active == id;
+        let hot = c.hot(Hit(0, y - step / 2, c.w, step, Workspace(id)));
+        if on {
+            c.rect(0, y - 8, 3, 16, 1, c.accent);
         }
-        c.center(x, y, bar::NUM[i as usize], 13, if on { INK } else { TEXT });
-        if m.desktops.used.contains(&(i as i64 + 1)) && !on {
-            c.rect(8, y - 2, 4, 4, 2, c.accent)
-        }
+        let ink = if on || hot {
+            c.accent
+        } else if m.desktops.used.contains(&id) {
+            TEXT
+        } else {
+            MUTED
+        };
+        c.center(x, y, bar::NUM[i as usize], 12, ink);
     }
-
     for (i, (s, a)) in [
         (if m.dnd { "" } else { "" }, Toggle(Page::History)),
         ("", Theme),
@@ -71,36 +62,36 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
     {
         let y = c.h - 11 - gap * (3 - i as i32) + gap / 2;
         let hot = c.hot(Hit(0, y - gap / 2, c.w, gap, a));
-        c.center(x, y, s, 17, if hot || i == 1 { c.accent } else { TEXT });
+        c.center(x, y, s, 13, if hot || i == 1 { c.accent } else { TEXT });
     }
 }
 pub fn island(c: &mut Canvas, m: &Model) {
-    c.surface(0, 0, c.w, 38, 19, BG, 236);
-    let hot = c.hot(Hit(0, 0, 42, 38, Toggle(Page::Player)));
-    c.center(22, 19, "", 15, if hot { TEXT } else { c.accent });
-    let hot = c.hot(Hit(42, 0, 157, 38, Tab(0)));
+    c.surface(0, 0, c.w, c.h, 10, BG, 220);
+    let hot = c.hot(Hit(0, 0, 30, 27, Toggle(Page::Player)));
+    c.center(15, 13, "", 12, if hot { TEXT } else { c.accent });
+    let hot = c.hot(Hit(30, 0, 87, 27, Tab(0)));
     let date = format!(
-        "{}, {}",
+        "{}  {}",
         DAYS[m.clock.weekday().num_days_from_monday() as usize],
         m.clock.format("%d.%m")
     );
     let song = m.stats.music.trim_matches([' ', '·']);
     c.label(
-        45,
-        19,
-        148,
+        33,
+        13,
+        80,
         if song.is_empty() { &date } else { song },
-        14,
-        true,
+        12,
+        false,
         if hot { c.accent } else { TEXT },
     );
-    c.rect(199, 11, 1, 16, 0, LINE);
-    let hot = c.hot(Hit(200, 0, 76, 38, Toggle(Page::Calendar)));
+    c.rect(117, 7, 1, 13, 0, LINE);
+    let hot = c.hot(Hit(118, 0, 57, 27, Toggle(Page::Calendar)));
     c.center(
-        236,
-        19,
+        146,
+        13,
         &m.clock.format("%H:%M").to_string(),
-        15,
+        12,
         if hot { c.accent } else { TEXT },
     );
 }

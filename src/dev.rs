@@ -62,6 +62,8 @@ fn profile(lua: bool, size: &str) -> String {
         .collect::<Vec<_>>()
         .join("\n")
         .replace("preferred", size)
+        .replace(",auto,auto", ",auto,1")
+        .replace("scale = \"auto\"", "scale = 1")
         .replace("~/.local/bin/nivra", "nivra");
     for (key, cmd) in [
         ("F6", "kitty fish"),

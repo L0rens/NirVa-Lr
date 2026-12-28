@@ -171,7 +171,7 @@ impl Shell {
             }
             Kind::Island => {
                 layer.set_anchor(Anchor::TOP);
-                layer.set_size(276, 38);
+                layer.set_size(175, 27);
                 layer.set_margin(9, 0, 0, 0);
             }
             Kind::Wallpaper => {
@@ -181,8 +181,8 @@ impl Shell {
             }
             Kind::Bar if self.app.m.config.panel == crate::config::Panel::Rail => {
                 layer.set_anchor(Anchor::LEFT | Anchor::TOP | Anchor::BOTTOM);
-                layer.set_size(52, 0);
-                layer.set_exclusive_zone(52);
+                layer.set_size(34, 0);
+                layer.set_exclusive_zone(34);
             }
             Kind::Bar => {
                 let dock = self.app.m.config.panel == crate::config::Panel::Dock;

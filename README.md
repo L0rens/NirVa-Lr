@@ -7,10 +7,10 @@
 Открой терминал в текущем сеансе Wayland. Из каталога исходников можно запустить вложенный Hyprland без установки профиля и без изменения PATH.
 
 ```fish
-cargo run --release --locked -- dev 1280x720
+cargo run --release --locked -- dev --2k
 ```
 
-Нужны Rust с Cargo, компилятор и линковщик, pkgconf, libxkbcommon, fontconfig, шрифт DejaVu Sans, dbus-run-session и Hyprland. При первом запуске Cargo скачает и соберёт зависимости. Для версии 1920×1080 опусти размер, для 2560×1440 укажи `--2k`. Фактический размер окна зависит от размещения в основном композиторе. Если установлен Sway, есть запасной режим `cargo run --release --locked -- dev --sway 1280x720` для проверки самой оболочки без IPC Hyprland.
+Нужны Rust с Cargo, компилятор и линковщик, pkgconf, libxkbcommon, fontconfig, шрифт DejaVu Sans, dbus-run-session и Hyprland. При первом запуске Cargo скачает и соберёт зависимости. Для версии 1920×1080 опусти размер, для 2560×1440 укажи `--2k`. Фактический размер окна зависит от размещения в основном композиторе. Если установлен Sway, есть запасной режим `cargo run --release --locked -- dev --sway --2k` для проверки самой оболочки без IPC Hyprland.
 
 [![Тестовый сеанс внутри Sway](docs/screens/dev.png)](docs/screens/dev.png)
 
