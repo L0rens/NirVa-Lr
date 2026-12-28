@@ -78,7 +78,7 @@ fn options(theme: Theme) -> Vec<String> {
     opts
 }
 pub fn command(dropdown: bool) -> Result<Command> {
-    let mut cmd = Command::new("kitty");
+    let mut cmd = crate::dev::device_command("kitty");
     if dropdown {
         cmd.args(["--class", "nivra-drop"]);
     }
