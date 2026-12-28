@@ -1,6 +1,6 @@
 use super::*;
 use crate::services::metrics::Sample;
-use chrono::Timelike;
+
 use std::f32::consts::TAU;
 
 fn ring(c: &mut Canvas, x: i32, y: i32, r: i32, percent: f32, ink: u32) {
@@ -23,81 +23,40 @@ fn ring(c: &mut Canvas, x: i32, y: i32, r: i32, percent: f32, ink: u32) {
         }
     }
 }
-fn back(c: &mut Canvas) {
-    c.rect(0, 0, c.w, c.h, 0, 0x080f19);
-    for px in c.pix.data_mut().as_chunks_mut::<4>().0 {
-        px[3] = 211;
-    }
-    c.rect(0, 0, 3, 28, 0, c.accent);
-    c.rect(0, 0, 29, 2, 0, c.accent);
-    c.rect(c.w - 22, c.h - 2, 22, 2, 0, c.accent);
-    c.rect(c.w - 2, c.h - 18, 2, 18, 0, c.accent);
-}
 pub fn clock(c: &mut Canvas, m: &Model) {
-    back(c);
-    c.label(20, 25, 240, "N I V R A   //   LOCAL", 12, true, c.accent);
-    for i in 0..9 {
-        c.rect(
-            259 + i * 5,
-            18,
-            if i % 3 == 0 { 3 } else { 1 },
-            13,
-            0,
-            MUTED,
-        )
+    let day = [
+        "Понедельник",
+        "Вторник",
+        "Среда",
+        "Четверг",
+        "Пятница",
+        "Суббота",
+        "Воскресенье",
+    ][m.clock.weekday().num_days_from_monday() as usize];
+    let month = [
+        "января",
+        "февраля",
+        "марта",
+        "апреля",
+        "мая",
+        "июня",
+        "июля",
+        "августа",
+        "сентября",
+        "октября",
+        "ноября",
+        "декабря",
+    ][m.clock.month0() as usize];
+    let date = format!("{day}, {} {month}", m.clock.day());
+    let time = m.clock.format("%H:%M").to_string();
+    for (offset, color) in [(2, INK), (0, TEXT)] {
+        c.label(12, 65 + offset, 315, &time, 99, false, color);
+        c.label(22, 144 + offset, 300, &date, 19, true, color);
     }
-    c.label(
-        15,
-        76,
-        250,
-        &m.clock.format("%H:%M").to_string(),
-        71,
-        true,
-        TEXT,
-    );
-    c.label(
-        240,
-        88,
-        68,
-        &m.clock.format("%S").to_string(),
-        32,
-        true,
-        c.accent,
-    );
-    for i in 0..60 {
-        c.rect(
-            18 + 5 * i,
-            126,
-            3,
-            if i % 5 == 0 { 11 } else { 6 },
-            0,
-            if i <= m.clock.second() as i32 {
-                c.accent
-            } else {
-                LINE
-            },
-        )
+    c.rect(23, 116, 43, 3, 1, c.accent);
+    if let Some(t) = m.remaining() {
+        c.label(24, 173, 290, &format!("Фокус   {t}"), 15, true, c.accent);
     }
-    let day = DAYS[m.clock.weekday().num_days_from_monday() as usize];
-    c.label(
-        18,
-        161,
-        185,
-        &format!("{}  {}", day, m.clock.format("%d.%m.%Y")),
-        15,
-        true,
-        TEXT,
-    );
-    c.label(
-        207,
-        161,
-        110,
-        &m.remaining()
-            .map_or_else(|| "ONLINE".into(), |v| format!("F  {v}")),
-        14,
-        true,
-        c.accent,
-    );
 }
 fn spark(
     c: &mut Canvas,
@@ -120,58 +79,32 @@ fn spark(
     }
 }
 fn uptime(s: &Sample) -> String {
-    format!("UP  {:02}h {:02}m", s.uptime / 3600, s.uptime / 60 % 60)
+    format!(
+        "Запущен  {:02}h {:02}m",
+        s.uptime / 3600,
+        s.uptime / 60 % 60
+    )
 }
 pub fn graph(c: &mut Canvas, m: &Model) {
-    back(c);
     let s = m.samples.back().copied().unwrap_or_default();
-    c.label(17, 21, 160, "SYS  /  METRICS", 13, true, c.accent);
-    c.label(208, 21, 130, &uptime(&s), 12, false, MUTED);
-    c.label(
-        17,
-        55,
-        139,
-        &format!("CPU  {:>3.0}%", s.cpu),
-        15,
-        true,
-        TEXT,
-    );
-    c.label(
-        182,
-        55,
-        140,
-        &format!("RAM  {:>3.0}%", s.ram),
-        15,
-        true,
-        TEXT,
-    );
-    spark(c, m, (17, 76, 132, 35), |s| s.cpu, 100., c.accent);
-    spark(c, m, (182, 76, 132, 35), |s| s.ram, 100., 0xb697ff);
-    c.label(
-        17,
-        134,
-        168,
-        &format!("NET  {:.0} KB/s", s.rx + s.tx),
-        13,
-        true,
-        c.accent,
-    );
-    if let Some(t) = s.temp {
-        c.label(212, 134, 111, &format!("CPU {t:.0} °C"), 13, true, TEXT)
-    } else {
-        c.label(
-            212,
-            134,
-            111,
-            &format!("SSD  {}%", m.stats.disk),
-            13,
-            true,
-            MUTED,
-        )
+    c.rect(0, 0, 334, 50, 16, BG);
+    for (i, (name, v)) in [
+        ("CPU", s.cpu),
+        ("RAM", s.ram),
+        ("Диск", m.stats.disk as f32),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = 18 + 108 * i as i32;
+        c.label(x, 20, 45, name, 12, true, MUTED);
+        c.label(x + 46, 20, 45, &format!("{v:.0}%"), 13, true, TEXT);
+        c.rect(x, 35, 78, 3, 1, LINE);
+        c.rect(x, 35, (v * 0.78) as i32, 3, 1, c.accent);
     }
 }
 pub fn dashboard(c: &mut Canvas, m: &Model) {
-    for (i, name) in ["01  Обзор", "02  Музыка", "03  Система", "04  Столы"]
+    for (i, name) in ["Обзор", "Музыка", "Система", "Столы"]
         .into_iter()
         .enumerate()
     {
@@ -179,7 +112,7 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
         let hot = c.hot(Hit(x, 12, 190, 49, Tab(i)));
         let on = m.tab == i;
         if hot || on {
-            c.rect(x, 12, 190, 49, 0, TILE)
+            c.rect(x, 12, 190, 49, 12, TILE)
         }
         c.center(x + 95, 36, name, 15, if on { c.accent } else { TEXT });
         c.rect(
@@ -195,7 +128,7 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
     let s = m.samples.back().copied().unwrap_or_default();
     match m.tab {
         0 => {
-            c.label(32, 115, 365, "SESSION   //   NIVRA", 15, true, c.accent);
+            c.label(32, 115, 365, "Сегодня", 15, true, c.accent);
             c.label(
                 28,
                 186,
@@ -261,7 +194,7 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                         format!("{:.0} KB/s", s.rx + s.tx),
                         |p| p.rx + p.tx,
                         rate,
-                        0x76ffc4,
+                        0xa5c7bf,
                     ),
                     _ if s.temp.is_some() => (
                         "THERMAL",
@@ -339,14 +272,14 @@ fn media(c: &mut Canvas, m: &Model) {
         for (i, n) in [13, 26, 38, 19, 51, 39, 17, 28, 13].iter().enumerate() {
             c.rect(117 + i as i32 * 8, 220 - n / 2, 5, *n, 0, c.accent)
         }
-        c.center(153, 263, "N I V R A", 11, TEXT);
+        c.center(153, 263, "Nivra", 11, TEXT);
     }
     c.label(
         305,
         118,
         269,
         if t.player.is_empty() {
-            "MPRIS   //   OFFLINE"
+            "Музыка"
         } else {
             &t.player
         },
@@ -403,7 +336,7 @@ fn media(c: &mut Canvas, m: &Model) {
             i == 1,
         )
     }
-    c.label(635, 118, 203, "SPEC   //   OUT", 13, true, c.accent);
+    c.label(635, 118, 203, "Спектр", 13, true, c.accent);
     for j in 0..7 {
         c.rect(634, 155 + j * 23, 192, 1, 0, LINE)
     }
@@ -416,8 +349,8 @@ fn media(c: &mut Canvas, m: &Model) {
 pub fn control(c: &mut Canvas, m: &Model) {
     let sample = m.samples.back().copied().unwrap_or_default();
     let s = &m.stats;
-    c.rect(17, 18, 62, 62, 0, TILE);
-    c.center(48, 49, "N/", 24, c.accent);
+    c.rect(17, 18, 62, 62, 20, TILE);
+    c.center(48, 49, "N", 24, c.accent);
     c.label(
         94,
         32,
@@ -428,7 +361,7 @@ pub fn control(c: &mut Canvas, m: &Model) {
         TEXT,
     );
     c.label(94, 63, 200, &uptime(&sample), 13, false, MUTED);
-    c.button(Hit(308, 20, 71, 48, Toggle(Page::Power)), "PWR", false);
+    c.button(Hit(308, 20, 71, 48, Toggle(Page::Power)), "Сеанс", false);
     c.button(Hit(388, 20, 40, 48, Close), "×", false);
     c.rect(18, 96, 411, 1, 0, LINE);
     if s.battery.is_some() {
@@ -439,7 +372,7 @@ pub fn control(c: &mut Canvas, m: &Model) {
             &format!("BAT   {}", percent(s.battery)),
             14,
             true,
-            0x76ffc4,
+            0xa5c7bf,
         );
         c.label(
             201,
@@ -451,7 +384,7 @@ pub fn control(c: &mut Canvas, m: &Model) {
             TEXT,
         )
     } else {
-        c.label(21, 120, 170, "SYS  /  LOCAL", 13, true, c.accent);
+        c.label(21, 120, 170, "Устройство", 13, true, c.accent);
         c.label(
             227,
             120,
@@ -463,9 +396,9 @@ pub fn control(c: &mut Canvas, m: &Model) {
         )
     }
     for (i, (key, val, col)) in [
-        ("CPU", sample.cpu, 0xff777b),
-        ("RAM", sample.ram, 0x80baff),
-        ("DISK", s.disk as f32, 0x76ffc4),
+        ("CPU", sample.cpu, c.accent),
+        ("RAM", sample.ram, 0xbfa4da),
+        ("DISK", s.disk as f32, 0xa5c7bf),
     ]
     .into_iter()
     .enumerate()
@@ -552,7 +485,7 @@ pub fn control(c: &mut Canvas, m: &Model) {
             20,
             494,
             300,
-            &format!("CORE   /   {t:.0} °C"),
+            &format!("Процессор   {t:.0} °C"),
             14,
             true,
             c.accent,
@@ -569,9 +502,9 @@ pub fn control(c: &mut Canvas, m: &Model) {
     } else {
         487
     };
-    c.rect(18, y, 412, 60, 0, TILE);
+    c.rect(18, y, 412, 60, 14, TILE);
     c.hot(Hit(18, y, 238, 60, Tab(1)));
-    c.label(30, y + 18, 200, "MEDIA  /  OPEN", 11, true, c.accent);
+    c.label(30, y + 18, 200, "Музыка", 11, true, c.accent);
     c.label(
         30,
         y + 39,

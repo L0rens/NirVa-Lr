@@ -3,7 +3,7 @@ focus_minutes = 25
 panel = "split"
 # Цвета: ember, mint, iris. Обои PNG, JPEG, WebP имеют приоритет над пейзажем.
 theme = "mint"
-font = "DejaVu Sans Mono"
+font = "DejaVu Sans"
 workspaces = 10
 # wallpaper = "/home/user/Pictures/wall.png"
 # Значения — программа и её аргументы. Никаких sh -c.

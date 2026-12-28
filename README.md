@@ -18,7 +18,7 @@
 | **Столы I–X** | **Калькулятор в поиске** |
 | [![Рабочие столы](docs/screens/workspaces.png)](docs/screens/workspaces.png) | [![Арифметика](docs/screens/calc.png)](docs/screens/calc.png) |
 
-[Календарь](docs/screens/calendar.png) · [Уведомления](docs/screens/notice.png) · [История](docs/screens/history.png) · [Меню питания](docs/screens/power.png) · [Все снимки](docs/screens/) · [Обои Nocturne](assets/Nocturne.png)
+[Календарь](docs/screens/calendar.png) · [Уведомления](docs/screens/notice.png) · [История](docs/screens/history.png) · [Меню питания](docs/screens/power.png) · [Все снимки](docs/screens/) · [Обои Dusk](assets/Dusk.png) · [Обои Nocturne](assets/Nocturne.png)
 
 [Сравнить три раскладки панели](panels.png) на одном фоне. Это демонстрация с условными данными. По умолчанию выбрана B, три островка сверху.
 
@@ -37,7 +37,7 @@ cd NirVa-Lr
 sudo pacman -S --needed base-devel rust pkgconf libxkbcommon fontconfig ttf-dejavu kitty fish glib2 xdg-utils hyprlock hypridle hyprpolkitagent brightnessctl playerctl grim slurp wl-clipboard pavucontrol blueman libpulse
 cargo install --locked --path . --root ~/.local
 ~/.local/bin/nivra doctor
-~/.local/bin/nivra wallpaper add assets/Nocturne.png
+~/.local/bin/nivra wallpaper add assets/Nocturne.png assets/Dusk.png
 ```
 
 Для кнопки сети нужен NetworkManager с nmtui. На другой системе используй пакетный менеджер своего дистрибутива.
@@ -86,7 +86,7 @@ cargo install --locked --path . --root ~/.local
 | Super + Ctrl + R | Запустить оболочку, если она завершилась |
 | Alt + Shift | Переключение US/RU |
 
-На панели нажми **NIVRA** для запуска приложений, **>_** для терминала или **//** для галереи. Правый клик по панели открывает шторку. Колесо над панелью меняет громкость. Escape закрывает меню.
+На панели нажми **Nivra** для запуска приложений, **>_** для терминала или значок картинки для галереи. Правый клик по панели открывает шторку. Колесо над панелью меняет громкость. Escape закрывает меню.
 
 ## Обои и настройки
 
@@ -98,7 +98,7 @@ cargo install --locked --path . --root ~/.local
 ~/.local/bin/nivra wallpaper reset
 ```
 
-Галерея хранится в `~/.local/share/nivra/wallpapers`. Учитывается XDG_DATA_HOME. Цвет интерфейса подбирается автоматически. Рамки окон Hyprland и Hyprlock задаются отдельно в профиле. Обои Nocturne сгенерированы для проекта и подключаются командой из инструкции по сборке.
+Галерея хранится в `~/.local/share/nivra/wallpapers`. Учитывается XDG_DATA_HOME. Цвет интерфейса подбирается автоматически. Рамки окон Hyprland и Hyprlock задаются отдельно в профиле. Обои Dusk и Nocturne сгенерированы для проекта и подключаются командой из инструкции по сборке.
 
 В [nivra.toml](profile/nivra.toml) можно изменить вид панели (`split`, `line` или `dock`), шрифт, количество рабочих столов на панели, HUD, длительность фокуса и программы. После установки редактируй `~/.config/hypr/nivra.toml`. Super + T меняет палитру процедурного пейзажа, когда нет выбранной картинки.
 
@@ -107,3 +107,7 @@ cargo install --locked --path . --root ~/.local
 В каталоге проекта выполни `git pull --ff-only`, затем `cargo install --locked --path . --root ~/.local --force` и перезайди в сеанс. Обновление бинарника оставляет пользовательские настройки на месте. Новые бинды из [profile](profile/) можно перенести вручную. Повторно запускать установку профиля не нужно.
 
 [Архитектура, обработка данных, ограничения и тесты](docs/architecture.md)
+
+### Переход на оформление Dusk
+
+После обновления бинарника выполни из корня проекта `~/.local/bin/nivra wallpaper add assets/Dusk.png`. Для новой типографики установи `font = "DejaVu Sans"` в `~/.config/hypr/nivra.toml` и нажми Super + Shift + R. Для окон в профиле Hyprland использованы радиус 10 и цвет активной рамки `rgba(ffab90ff)`. Старые настройки не перезаписываются.

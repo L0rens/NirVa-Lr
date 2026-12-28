@@ -16,15 +16,7 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
     let start = if dock { left + 108 } else { (c.w - work) / 2 };
     let animated = 1. - (1. - phase).powi(3);
     let mut block = |x: i32, w: i32| {
-        c.rect(x, 0, w, c.h, 0, LINE);
-        c.rect(x + 1, 1, w - 2, c.h - 2, 0, BG);
-        c.rect(x, 0, 16, 2, 0, c.accent);
-        if phase < 1. {
-            let beam = ((w - 36) as f32 * animated) as i32;
-            c.rect(x + beam, 1, 36, 2, 0, c.accent);
-            c.rect(x + w - 36 - beam, c.h - 3, 36, 2, 0, c.accent)
-        }
-        c.rect(x + c.w.min(w) - 16, c.h - 2, 16, 2, 0, c.accent);
+        c.rect(x, 1, w, c.h - 2, 17, BG);
     };
     if split {
         let extra = if m.stats.battery.is_some() && width > 1350 {
@@ -53,7 +45,7 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
     }
     c.logo(left + 13, h, c.accent);
     if tile > 60 {
-        c.label(left + 44, h, 75, "NIVRA", 16, true, TEXT)
+        c.label(left + 44, h, 75, "Nivra", 16, true, TEXT)
     }
     if width > 700 {
         let x = left + tile;
@@ -62,7 +54,10 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
         c.center(x + 25, h, ">_", 15, c.accent);
         if !dock && width > 960 {
             c.hot(Hit(x + 43, 1, 36, 40, Toggle(Page::Gallery)));
-            c.center(x + 59, h, "//", 13, MUTED)
+            c.rect(x + 50, h - 7, 18, 14, 4, MUTED);
+            c.rect(x + 52, h - 5, 14, 10, 2, BG);
+            c.rect(x + 54, h - 3, 4, 4, 2, c.accent);
+            c.rect(x + 59, h, 6, 4, 2, MUTED)
         }
     }
     if split {
@@ -83,7 +78,7 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
                 7 + padding,
                 step - 4,
                 30 - padding * 2,
-                0,
+                11,
                 if on { c.accent } else { TILE },
             )
         }
@@ -109,7 +104,11 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
     c.center(
         right - 43,
         h,
-        &m.clock.format("%H:%M").to_string(),
+        &if m.config.hud {
+            m.clock.format("%d.%m").to_string()
+        } else {
+            m.clock.format("%H:%M").to_string()
+        },
         16,
         TEXT,
     );
@@ -124,7 +123,11 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
         &if m.dnd {
             "--".into()
         } else {
-            format!("{:02}", m.notices.len())
+            if m.notices.is_empty() {
+                "○".into()
+            } else {
+                m.notices.len().to_string()
+            }
         },
         13,
         c.accent,

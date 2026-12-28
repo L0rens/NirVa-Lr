@@ -4,11 +4,11 @@ use fontdue::Font;
 use std::{fs, process::Command};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
-pub const BG: u32 = 0x0b1018;
-pub const LINE: u32 = 0x344352;
-pub const TILE: u32 = 0x19232e;
+pub const BG: u32 = 0x1b1823;
+pub const LINE: u32 = 0x494150;
+pub const TILE: u32 = 0x2d2936;
 pub const TEXT: u32 = 0xf5f2ee;
-pub const MUTED: u32 = 0xb6b8ca;
+pub const MUTED: u32 = 0xbfb8c8;
 pub const INK: u32 = 0x1b1821;
 pub struct Fonts([Font; 2]);
 impl Fonts {
@@ -80,7 +80,7 @@ impl<'a> Canvas<'a> {
             y as f32,
             w as f32,
             h as f32,
-            r.min(1).min(w / 2).min(h / 2) as f32,
+            r.min(w / 2).min(h / 2) as f32,
         );
         let mut b = PathBuilder::new();
         b.move_to(x + r, y);
@@ -106,17 +106,7 @@ impl<'a> Canvas<'a> {
     }
     pub fn card(&mut self) {
         self.rect(0, 0, self.w, self.h, 20, LINE);
-        self.rect(1, 1, self.w - 2, self.h - 2, 0, BG);
-        for x in (4..self.w).step_by(16) {
-            for y in (4..self.h).step_by(16) {
-                self.rect(x, y, 1, 1, 0, 0x253241)
-            }
-        }
-        for (x, y) in [(0, 0), (self.w - 24, self.h - 2)] {
-            self.rect(x, y, 24, 2, 0, self.accent)
-        }
-        self.rect(0, 0, 2, 17, 0, self.accent);
-        self.rect(self.w - 2, self.h - 17, 2, 17, 0, self.accent);
+        self.rect(1, 1, self.w - 2, self.h - 2, 19, BG);
     }
     fn measure(&self, s: &str, size: i32, bold: bool) -> i32 {
         let px = (size * self.scale) as f32;
@@ -201,9 +191,9 @@ impl<'a> Canvas<'a> {
         self.center(x + w / 2, y + h / 2, s, 14, if active { INK } else { TEXT });
     }
     pub fn logo(&mut self, x: i32, y: i32, c: u32) {
-        for (i, h) in [9, 16, 11, 17, 8].into_iter().enumerate() {
-            self.rect(x + i as i32 * 4, y - h / 2, 3, h, 1, c);
-        }
+        self.rect(x, y - 8, 17, 17, 8, c);
+        self.rect(x - 1, y + 1, 19, 2, 0, BG);
+        self.rect(x - 1, y + 5, 19, 2, 0, BG);
     }
 }
 impl Canvas<'_> {

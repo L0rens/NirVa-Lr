@@ -108,7 +108,7 @@ impl View<'_> {
 }
 fn launcher(c: &mut Canvas, m: &Model) {
     c.logo(24, 33, c.accent);
-    c.label(54, 33, 160, "N I V R A", 13, true, TEXT);
+    c.label(54, 33, 160, "Поиск", 13, true, TEXT);
     c.label(c.w - 132, 33, 120, "Esc    Закрыть", 12, false, MUTED);
     c.rect(18, 58, c.w - 36, 53, 14, TILE);
     c.center(42, 84, ">", 26, c.accent);
@@ -121,7 +121,7 @@ fn launcher(c: &mut Canvas, m: &Model) {
         if empty && windows {
             "Поиск по окнам…"
         } else if empty {
-            "Приложения   /   > команды   /   = счёт"
+            "Найти приложение…"
         } else {
             &m.query
         },
@@ -131,7 +131,7 @@ fn launcher(c: &mut Canvas, m: &Model) {
     );
     if !windows && m.query.starts_with('=') {
         let val = crate::calc::eval(&m.query);
-        c.label(29, 164, 470, "CALC   /   Результат", 14, true, c.accent);
+        c.label(29, 164, 470, "Результат", 14, true, c.accent);
         c.label(
             29,
             232,
@@ -142,7 +142,7 @@ fn launcher(c: &mut Canvas, m: &Model) {
             TEXT,
         );
         if val.is_some() {
-            c.button(Hit(29, 350, 490, 55, Copy), "Enter   /   Копировать", true)
+            c.button(Hit(29, 350, 490, 55, Copy), "Копировать", true)
         }
         return;
     }

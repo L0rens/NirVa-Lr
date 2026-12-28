@@ -6,9 +6,9 @@ pub(super) fn draw(c: &mut Canvas, m: &Model) {
     header(
         c,
         if lib {
-            "NIVRA   /   Обои"
+            "Обои"
         } else {
-            "NIVRA   /   Добавить обои"
+            "Добавить обои"
         },
     );
     c.button(Hit(18, 60, 158, 36, Browse(0)), "Коллекция", lib);

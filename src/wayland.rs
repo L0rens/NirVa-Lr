@@ -144,9 +144,9 @@ impl Shell {
                     layer.set_anchor(Anchor::TOP | Anchor::LEFT);
                     layer.set_margin(46, 0, 0, 32);
                 } else {
-                    layer.set_size(334, 159);
-                    layer.set_anchor(Anchor::BOTTOM | Anchor::RIGHT);
-                    layer.set_margin(0, 32, 32, 0);
+                    layer.set_size(334, 50);
+                    layer.set_anchor(Anchor::BOTTOM | Anchor::LEFT);
+                    layer.set_margin(0, 0, 32, 32);
                 }
                 if let Ok(region) =
                     smithay_client_toolkit::compositor::Region::new(&self.compositor)

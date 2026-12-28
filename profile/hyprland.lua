@@ -4,10 +4,10 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 hl.config({
   general = {
     gaps_in = 5, gaps_out = 12, border_size = 2, layout = "dwindle",
-    col = { active_border = "rgba(87e3c9ff)", inactive_border = "rgba(383947aa)" },
+    col = { active_border = "rgba(ffab90ff)", inactive_border = "rgba(383947aa)" },
   },
   decoration = {
-    rounding = 2,
+    rounding = 10,
     blur = { enabled = true, size = 5, passes = 2 },
     shadow = { enabled = true, range = 16, render_power = 3, color = 0x66000000 },
   },
