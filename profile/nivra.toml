@@ -8,7 +8,7 @@ workspaces = 5
 # wallpaper = "/home/user/Pictures/wall.png"
 # Значения — программа и её аргументы. Никаких sh -c.
 terminal = ["kitty", "fish"]
-files = ["xdg-open", "."]
+files = ["auto"]
 browser = ["xdg-open", "https://duckduckgo.com"]
 network = ["kitty", "nmtui"]
 bluetooth = ["blueman-manager"]

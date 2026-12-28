@@ -128,6 +128,8 @@ cargo install --locked --path . --root ~/.local
 ~/.local/bin/nivra theme sumire
 ```
 
+Значок папки, пункт «Файлы» и Super + E в новом профиле запускают файловый менеджер. Для `files = ["auto"]` и прежнего `files = ["xdg-open", "."]` порядок поиска такой — Dolphin, Thunar, Nautilus, Nemo, PCManFM-Qt, PCManFM, Caja. Если ничего нет, установи `sudo pacman -S --needed thunar`. Выбрать вручную можно через `files = ["thunar", "."]` в nivra.toml. В dev открывается домашняя папка тестового профиля.
+
 Для кнопки сети нужен NetworkManager с nmtui. На другой системе используй пакетный менеджер своего дистрибутива.
 
 Команда `nivra doctor` показывает найденные программы. Знак `[-]` около необязательной программы означает, что соответствующая функция недоступна. Для спектра нужен `parec` и сервер PulseAudio или PipeWire-Pulse. Для аудиовыхода используется `wpctl`.

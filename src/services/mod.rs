@@ -68,8 +68,8 @@ pub fn run(argv: &[String], tx: Tx) {
     let args = argv[1..].to_vec();
     thread::spawn(move || {
         let mut cmd = media::command(&name);
-        cmd.args(args);
-        if name == "xdg-open"
+        cmd.args(&args);
+        if (name == "xdg-open" || args == ["."])
             && let Some(home) = env::var_os("HOME")
         {
             cmd.current_dir(home);

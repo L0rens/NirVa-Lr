@@ -28,7 +28,7 @@ local function exec(key, cmd)
   hl.bind(key, hl.dsp.exec_cmd(cmd))
 end
 exec("SUPER + Return", nivra .. "terminal")
-exec("SUPER + E", "xdg-open ~")
+exec("SUPER + E", nivra .. "files")
 exec("SUPER + L", "hyprlock")
 exec("SUPER + SHIFT + R", nivra .. "reload")
 exec("SUPER + CTRL + R", nivra .. "run")

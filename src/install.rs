@@ -13,7 +13,7 @@ const ACTIVE: &str = "hypr";
 fn present(path: &Path) -> bool {
     path.symlink_metadata().is_ok()
 }
-fn found(name: &str) -> bool {
+pub(crate) fn found(name: &str) -> bool {
     env::split_paths(&env::var_os("PATH").unwrap_or_default()).any(|p| {
         p.join(name)
             .metadata()

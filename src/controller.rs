@@ -201,6 +201,7 @@ impl Controller {
             }
             Event::Close(id) => self.close(id, 3),
             Event::Cmd(key) => match key.as_str() {
+                "files" => self.act(Action::Files),
                 "windows" => {
                     self.m.toggle(Page::Windows);
                     self.m.windows.clear();

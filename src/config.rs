@@ -125,6 +125,7 @@ impl Config {
     }
     pub fn load() -> Result<Self> {
         let mut c = Self::read_config()?;
+        resolve_files(&mut c.files, crate::install::found);
         if c.terminal == ["kitty", "fish"] {
             c.terminal = vec![
                 env::current_exe()?.to_string_lossy().into_owned(),
@@ -213,4 +214,38 @@ impl Rail {
         file.persist(path)?;
         Ok(())
     }
+}
+
+// Older profiles delegated directories to MIME associations, sometimes an editor.
+fn resolve_files(files: &mut Vec<String>, found: impl Fn(&str) -> bool) {
+    if files.as_slice() != ["auto"] && files.as_slice() != ["xdg-open", "."] {
+        return;
+    }
+    let manager = [
+        "dolphin",
+        "thunar",
+        "nautilus",
+        "nemo",
+        "pcmanfm-qt",
+        "pcmanfm",
+        "caja",
+    ]
+    .into_iter()
+    .find(|name| found(name))
+    .unwrap_or("thunar");
+    *files = vec![manager.into(), ".".into()];
+}
+
+#[test]
+fn files_avoid_editor_associations() {
+    for mut args in [
+        Config::parse(DEFAULT).unwrap().files,
+        vec!["xdg-open".into(), ".".into()],
+    ] {
+        resolve_files(&mut args, |name| matches!(name, "codium" | "nemo"));
+        assert_eq!(args, ["nemo", "."]);
+    }
+    let mut custom = vec!["kitty".into(), "yazi".into()];
+    resolve_files(&mut custom, |_| true);
+    assert_eq!(custom, ["kitty", "yazi"]);
 }
