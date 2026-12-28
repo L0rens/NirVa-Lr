@@ -34,7 +34,7 @@ cargo run --locked -- dev 1280x720
 
 ![Палитры и эмблемы](docs/screens/marks.png)
 
-Установи пакет `fastfetch`. Запусти Nivra и набери **`fastfetch`** в Kitty. На рисунке пример с демонстрационными данными. При установленной переменной `NO_COLOR` Fastfetch может вывести ASCII. Fastfetch сам определяет данные GENERAL, ENVIRONMENT и HARDWARE. STORAGE показывает раздел `/`. Для рамки и эмблемы оставь минимум 76 столбцов и 33 строки. Длинные названия сокращаются. Внизу указана версия установленной Nivra.
+Установи пакет `fastfetch`. Запусти Nivra и набери **`fastfetch`** в Kitty. На рисунке пример с демонстрационными данными. При установленной переменной `NO_COLOR` Fastfetch может вывести ASCII. Fastfetch сам определяет данные GENERAL, ENVIRONMENT и HARDWARE. STORAGE показывает раздел `/`. Для рамки и эмблемы оставь минимум 136 столбцов и 43 строки. В узком окне используй `fastfetch --logo-width 20 --logo-height 10`. Длинные названия сокращаются. Внизу указана версия установленной Nivra.
 
 ![Fastfetch в Kitty](docs/screens/fastfetch.png)
 

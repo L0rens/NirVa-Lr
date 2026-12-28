@@ -87,7 +87,8 @@ fn profile(path: &Path, color: u32) -> serde_json::Value {
     )));
     modules.push(blank());
     modules.push(custom(format!("{muted}╰{}╯{reset}", "─".repeat(INNER + 6))));
-    json!({"logo":{"type":"kitty-direct","source":path,"width":20,"height":10,"padding":{"right":3,"top":11}},"modules":modules})
+    modules.splice(0..0, (0..5).map(|_| custom(String::new())));
+    json!({"logo":{"type":"kitty-direct","source":path,"width":80,"height":40,"padding":{"right":3,"top":0}},"modules":modules})
 }
 
 fn write(dir: &Path, t: Theme) -> Result<()> {
