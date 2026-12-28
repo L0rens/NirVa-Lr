@@ -43,6 +43,9 @@ impl Controller {
         let mut m = Model::new(c);
         walls::apply(&mut m, photo.as_ref());
         m.index(vec![]);
+        if first_visit(&walls::library().with_file_name("tour-seen")) {
+            m.toggle(Page::Tour);
+        }
         services::metrics::start(tx.clone());
         Ok(Self {
             scan: Instant::now(),
@@ -214,6 +217,7 @@ impl Controller {
                     }
                 }
                 "wallpapers" => self.act(Action::Toggle(Page::Gallery)),
+                "tour" => self.act(Action::Lesson(0)),
                 "keys" => self.m.toggle(Page::Help),
                 "calc" => {
                     self.m.page = Some(Page::Launcher);
@@ -262,6 +266,15 @@ impl Controller {
         let cmd = match a {
             Set(k, n) => {
                 let _ = self.adjust.send(format!("{k}{n}"));
+                return;
+            }
+            Lesson(i) => {
+                if i < crate::ui::tour::STEPS.len() {
+                    self.m.lesson = i;
+                    self.m.page = Some(Page::Tour);
+                } else {
+                    self.act(Toggle(Page::Gallery));
+                }
                 return;
             }
             Tab(n) => {
@@ -443,4 +456,18 @@ impl Controller {
         self.m.page = None;
         services::run(&cmd, self.tx.clone());
     }
+}
+
+fn first_visit(marker: &std::path::Path) -> bool {
+    marker
+        .parent()
+        .is_some_and(|p| std::fs::create_dir_all(p).is_ok())
+        && std::fs::File::create_new(marker).is_ok()
+}
+#[test]
+fn tour_only_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("nivra/tour-seen");
+    assert!(first_visit(&marker));
+    assert!(!first_visit(&marker));
 }

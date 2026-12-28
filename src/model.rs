@@ -48,6 +48,7 @@ pub struct Notice {
 pub enum Page {
     Player,
     Help,
+    Tour,
     Dash,
     Windows,
     Gallery,
@@ -62,6 +63,7 @@ pub enum Page {
 pub enum Action {
     Set(&'static str, u8),
     Tab(usize),
+    Lesson(usize),
     Focus,
     Hud,
     Seek(u8),
@@ -93,6 +95,7 @@ pub const POWER: [&str; 5] = [
     "Выключить",
 ];
 pub struct Model {
+    pub lesson: usize,
     pub tab: usize,
     pub samples: VecDeque<crate::services::metrics::Sample>,
     pub focus: Option<Instant>,
@@ -119,6 +122,7 @@ pub struct Model {
 impl Model {
     pub fn new(config: Config) -> Self {
         Self {
+            lesson: 0,
             tab: 0,
             samples: VecDeque::new(),
             focus: None,
@@ -157,6 +161,7 @@ impl Model {
             .into_owned();
         self.quick = [
             ("Обои", "wallpapers"),
+            ("Обучение", "tour"),
             ("Таймер фокуса", "focus"),
             ("Системная панель", "dashboard"),
             ("Окна", "windows"),

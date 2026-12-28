@@ -5,11 +5,11 @@ Rectangle {
     id: root
     width: 1920
     height: 1080
-    color: "#29212c"
+    color: light ? "#e5d8c7" : "#231b2a"
     property bool busy: false
     property bool failed: false
     property date now: new Date()
-    readonly property bool light: config.Background === "Sumi.png"
+    readonly property bool light: config.Palette === "Sumi"
     readonly property color ink: light ? "#42332f" : "#fff3f6"
     readonly property color accent: light ? "#9d4736" : "#f2bcda"
     readonly property color field: light ? "#e9dbcc" : "#49394d"
@@ -31,7 +31,7 @@ Rectangle {
     Timer { interval: 1000; repeat: true; running: true; onTriggered: root.now = new Date() }
     Image {
         anchors.fill: parent
-        source: config.Background
+        source: config.Background || ""
         fillMode: Image.PreserveAspectCrop
     }
     Rectangle {

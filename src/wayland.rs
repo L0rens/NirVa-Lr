@@ -353,6 +353,11 @@ impl Shell {
         let Some(p) = m.page else { return };
         self.app.dirty = true;
         match key.keysym {
+            Keysym::Left if p == Page::Tour => m.lesson = m.lesson.saturating_sub(1),
+            Keysym::Right | Keysym::Tab | Keysym::Return | Keysym::KP_Enter if p == Page::Tour => {
+                let next = m.lesson + 1;
+                self.app.act(Action::Lesson(next));
+            }
             Keysym::Tab | Keysym::Right if p == Page::Dash => m.tab = (m.tab + 1) % 4,
             Keysym::Left if p == Page::Dash => m.tab = (m.tab + 3) % 4,
             Keysym::BackSpace if p == Page::Gallery => self.app.act(Action::Browse(2)),

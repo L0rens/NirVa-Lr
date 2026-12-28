@@ -2,7 +2,15 @@
 
 **Nivra** — оболочка для Hyprland на Rust. Слева узкая панель с приложениями и рабочими столами, справа открывается управление, сверху — мини-плеер. Kitty и Fish сохраняют свои настройки.
 
-| Yume · сумерки на станции | Sumi · тушь и бумага |
+## Первые шаги
+
+При первом запуске откроется обучение. Повторить его можно через `nivra tour` или в поиске по командам через `>Обучение`. Стрелки переключают шаги, Enter ведёт дальше, Esc закрывает окно. В последнем шаге открой галерею и нажми **+ Добавить**.
+
+| [Запуск приложений](docs/screens/tour.png) | [Окна](docs/screens/lesson2.png) | [Музыка](docs/screens/lesson3.png) | [Обои](docs/screens/lesson4.png) |
+|---|---|---|---|
+| ![Начало](docs/screens/tour.png) | ![Окна](docs/screens/lesson2.png) | ![Управление](docs/screens/lesson3.png) | ![Обои](docs/screens/lesson4.png) |
+
+| Yume · тёмная тема | Sumi · светлая тема |
 |---|---|
 | [![Yume](docs/screens/yume.png)](docs/screens/yume.png) | [![Sumi](docs/screens/sumi.png)](docs/screens/sumi.png) |
 
@@ -24,7 +32,7 @@
 | **Столы I–X** | **Калькулятор в поиске** |
 | [![Рабочие столы](docs/screens/workspaces.png)](docs/screens/workspaces.png) | [![Арифметика](docs/screens/calc.png)](docs/screens/calc.png) |
 
-[Календарь](docs/screens/calendar.png) · [Уведомления](docs/screens/notice.png) · [История](docs/screens/history.png) · [Меню питания](docs/screens/power.png) · [Все снимки](docs/screens/) · [Обои Dusk](assets/Dusk.png) · [Обои Nocturne](assets/Nocturne.png)
+[Календарь](docs/screens/calendar.png) · [Уведомления](docs/screens/notice.png) · [История](docs/screens/history.png) · [Меню питания](docs/screens/power.png) · [Все снимки](docs/screens/)
 
 
 ## Сборка
@@ -111,7 +119,7 @@ cargo install --locked --path . --root ~/.local
 
 ## Обои и настройки
 
-В галерее нажми **+ Добавить**, открой папку и выбери файл. Оригинал сохранится на месте. Стрелки перемещают выделение, Enter открывает папку или применяет фон. Backspace ведёт наверх, Page Up и Page Down листают страницы. Сброс возвращает фоновое изображение из конфига либо встроенный пейзаж.
+В галерее нажми **+ Добавить**, открой папку и выбери файл. Оригинал сохранится на месте. Стрелки перемещают выделение, Enter открывает папку или применяет фон. Backspace ведёт наверх, Page Up и Page Down листают страницы. Сброс возвращает фоновое изображение из конфига либо однотонную заливку.
 
 ```fish
 ~/.local/bin/nivra wallpaper add ~/Pictures/city.jpg ~/Pictures/night.webp
@@ -119,7 +127,7 @@ cargo install --locked --path . --root ~/.local
 ~/.local/bin/nivra wallpaper reset
 ```
 
-Галерея хранится в `~/.local/share/nivra/wallpapers`. Учитывается XDG_DATA_HOME. Yume и Sumi используют фиксированные палитры и встроенные иллюстрации. Цвет рамок Hyprland и Hyprlock задаётся отдельно.
+Галерея хранится в `~/.local/share/nivra/wallpapers`. Учитывается XDG_DATA_HOME. Yume и Sumi используют фиксированные палитры. Встроенных обоев нет. Цвет рамок Hyprland и Hyprlock задаётся отдельно.
 
 Команды `nivra theme yume` и `nivra theme sumi` включают боковую панель и отключают HUD. Чтобы вернуть настройки из `~/.config/hypr/nivra.toml`, выполни `nivra theme config`. В [профиле](profile/nivra.toml) доступны панели rail, split, line и dock.
 

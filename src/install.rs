@@ -125,7 +125,6 @@ fn restore(base: &Path) -> Result<PathBuf> {
     Ok(dest)
 }
 fn stage(dir: &Path, lua: bool) -> Result<PathBuf> {
-    crate::services::walls::lock_background(dir, config::Theme::Yume)?;
     fs::write(dir.join("nivra.toml"), config::DEFAULT)?;
     fs::write(
         dir.join("hypridle.conf"),

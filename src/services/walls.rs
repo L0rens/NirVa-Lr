@@ -258,56 +258,12 @@ impl Gallery {
     }
 }
 pub fn apply(m: &mut crate::model::Model, photo: Option<&Pixmap>) {
-    if let Ok(base) = config::base() {
-        let dir = base.join("hypr");
-        if fs::read_to_string(dir.join("hyprlock.conf"))
-            .is_ok_and(|s| s.contains("path = ~/.config/hypr/nivra-lock.png"))
-            && let Err(e) = lock_background(&dir, m.config.theme)
-        {
-            eprintln!("Hyprlock: {e}");
-        }
-    }
     m.accent = match m.config.theme {
         config::Theme::Yume | config::Theme::Sumi => m.config.theme.accent(),
         t => photo.map(accent).unwrap_or(t.accent()),
     };
 }
-pub fn lock_background(dir: &Path, theme: config::Theme) -> Result<()> {
-    // Only bundled illustrations belong on an unauthenticated screen.
-    let bytes: &[u8] = match theme {
-        config::Theme::Sumi => include_bytes!("../../assets/Sumi.png"),
-        _ => include_bytes!("../../assets/Yume.png"),
-    };
-    let path = dir.join("nivra-lock.png");
-    if fs::read(&path).is_ok_and(|old| old == bytes) {
-        return Ok(());
-    }
-    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-    tmp.write_all(bytes)?;
-    tmp.persist(path)?;
-    Ok(())
-}
-#[test]
-fn lock_follows_theme() {
-    let dir = tempfile::tempdir().unwrap();
-    for theme in [config::Theme::Yume, config::Theme::Sumi] {
-        lock_background(dir.path(), theme).unwrap();
-        let data = fs::read(dir.path().join("nivra-lock.png")).unwrap();
-        assert_eq!(
-            data == include_bytes!("../../assets/Sumi.png").as_slice(),
-            theme == config::Theme::Sumi
-        );
-    }
-}
 pub fn from_config(c: &config::Config) -> Result<Option<Pixmap>> {
-    if active().is_none() && c.wallpaper.is_none() {
-        let bytes: &[u8] = match c.theme {
-            config::Theme::Sumi => include_bytes!("../../assets/Sumi.png"),
-            config::Theme::Yume => include_bytes!("../../assets/Yume.png"),
-            _ => return Ok(None),
-        };
-        return Ok(Some(Pixmap::decode_png(bytes)?));
-    }
     active()
         .as_ref()
         .or(c.wallpaper.as_ref())

@@ -1,7 +1,7 @@
 hud = false
 focus_minutes = 25
 panel = "rail"
-# Темы: yume, sumi, ember, mint, iris. Обои PNG, JPEG, WebP имеют приоритет над пейзажем.
+# Темы: yume, sumi, ember, mint, iris. Поддерживаются PNG, JPEG и WebP.
 theme = "yume"
 font = "DejaVu Sans"
 workspaces = 5
