@@ -46,6 +46,7 @@ pub struct Notice {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
+    Player,
     Help,
     Dash,
     Windows,
@@ -72,6 +73,7 @@ pub enum Action {
     Workspace(i64),
     App(usize),
     Adjust(&'static str),
+    Files,
     Terminal,
     Network,
     Bluetooth,

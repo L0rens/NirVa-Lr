@@ -85,8 +85,32 @@ pub fn accent(pix: &Pixmap) -> u32 {
     }
     ((c[0] << 16) | (c[1] << 8) | c[2]) as u32
 }
+pub fn preset() -> Option<config::Theme> {
+    match fs::read_to_string(library().with_file_name("preset"))
+        .ok()?
+        .trim()
+    {
+        "sumi" => Some(config::Theme::Sumi),
+        "yume" => Some(config::Theme::Yume),
+        _ => None,
+    }
+}
+pub fn select(name: &str) -> Result<()> {
+    ensure!(
+        matches!(name, "sumi" | "yume" | "config"),
+        "nivra theme sumi | yume | config"
+    );
+    fs::create_dir_all(library())?;
+    fs::write(library().with_file_name("preset"), name)?;
+    Ok(())
+}
 fn active_path() -> PathBuf {
-    library().with_file_name("active")
+    let theme = preset().or_else(|| config::Config::read_config().ok().map(|c| c.theme));
+    library().with_file_name(match theme {
+        Some(config::Theme::Yume) => "active-yume",
+        Some(config::Theme::Sumi) => "active-sumi",
+        _ => "active",
+    })
 }
 pub fn active() -> Option<PathBuf> {
     let s = fs::read_to_string(active_path()).ok()?;
@@ -234,9 +258,20 @@ impl Gallery {
     }
 }
 pub fn apply(m: &mut crate::model::Model, photo: Option<&Pixmap>) {
-    m.accent = photo.map(accent).unwrap_or(m.config.theme.accent());
+    m.accent = match m.config.theme {
+        config::Theme::Yume | config::Theme::Sumi => m.config.theme.accent(),
+        t => photo.map(accent).unwrap_or(t.accent()),
+    };
 }
 pub fn from_config(c: &config::Config) -> Result<Option<Pixmap>> {
+    if active().is_none() && c.wallpaper.is_none() {
+        let bytes: &[u8] = match c.theme {
+            config::Theme::Sumi => include_bytes!("../../assets/Sumi.png"),
+            config::Theme::Yume => include_bytes!("../../assets/Yume.png"),
+            _ => return Ok(None),
+        };
+        return Ok(Some(Pixmap::decode_png(bytes)?));
+    }
     active()
         .as_ref()
         .or(c.wallpaper.as_ref())

@@ -1,8 +1,12 @@
 # NirVa-Lr
 
-**Nivra** — оболочка для Hyprland на Rust. Три островка, рабочие столы I–X, HUD, галерея с подбором акцента, лаунчер, шторка и центр управления. Kitty запускается с Fish. Их конфиги остаются на месте.
+**Nivra** — оболочка для Hyprland на Rust. Слева узкая панель с приложениями и рабочими столами, справа открывается управление, сверху — мини-плеер. Kitty и Fish сохраняют свои настройки.
 
-[![Рабочий стол Nivra с тремя островками, часами и телеметрией](docs/screens/base.png)](docs/screens/base.png)
+| Yume · сумерки на станции | Sumi · тушь и бумага |
+|---|---|
+| [![Yume](docs/screens/yume.png)](docs/screens/yume.png) | [![Sumi](docs/screens/sumi.png)](docs/screens/sumi.png) |
+
+**Super + Shift + T** или листок на панели переключает темы. Для каждой сохраняется свой фон. [Рабочий стол без меню](docs/screens/base.png).
 
 [![Kitty с Fish в Nivra](docs/screens/live.png)](docs/screens/live.png)
 
@@ -22,7 +26,6 @@
 
 [Календарь](docs/screens/calendar.png) · [Уведомления](docs/screens/notice.png) · [История](docs/screens/history.png) · [Меню питания](docs/screens/power.png) · [Все снимки](docs/screens/) · [Обои Dusk](assets/Dusk.png) · [Обои Nocturne](assets/Nocturne.png)
 
-[Сравнить три раскладки панели](panels.png) на одном фоне. Это демонстрация с условными данными. По умолчанию выбрана B, три островка сверху.
 
 ## Сборка
 
@@ -39,7 +42,7 @@ cd NirVa-Lr
 sudo pacman -S --needed base-devel rust pkgconf libxkbcommon fontconfig ttf-dejavu kitty fish glib2 xdg-utils hyprlock hypridle hyprpolkitagent brightnessctl playerctl grim slurp wl-clipboard pavucontrol blueman libpulse
 cargo install --locked --path . --root ~/.local
 ~/.local/bin/nivra doctor
-~/.local/bin/nivra wallpaper add assets/Nocturne.png assets/Dusk.png
+~/.local/bin/nivra theme yume
 ```
 
 Для кнопки сети нужен NetworkManager с nmtui. На другой системе используй пакетный менеджер своего дистрибутива.
@@ -79,6 +82,7 @@ cargo install --locked --path . --root ~/.local
 | Super + A | Поиск приложений. Префикс `>` открывает команды, `=` включает калькулятор |
 | Super + Tab | Поиск по заголовкам и классам окон Hyprland |
 | Super + Shift + W | Галерея обоев |
+| Super + Shift + T | Переключить Yume и Sumi |
 | Super + H / Super + Ctrl + P | Видимость HUD / запуск или отмена таймера фокуса |
 | Super + Shift + C / Super + N | Календарь / журнал уведомлений |
 | Super + E | Домашняя папка |
@@ -103,7 +107,7 @@ cargo install --locked --path . --root ~/.local
 | Ctrl + Alt + Delete | Меню сеанса |
 | Alt + Shift | Переключение US/RU |
 
-Слева кнопка запуска приложений и заголовок активного окна. Клик по заголовку открывает терминал. Справа видны доступные показатели и кнопка уведомлений. Правый клик по панели открывает шторку. Колесо над панелью меняет громкость. Escape закрывает меню.
+Клик по часам открывает календарь. Правый клик по панели открывает шторку. Колесо над панелью меняет громкость. Escape закрывает меню.
 
 ## Обои и настройки
 
@@ -115,16 +119,12 @@ cargo install --locked --path . --root ~/.local
 ~/.local/bin/nivra wallpaper reset
 ```
 
-Галерея хранится в `~/.local/share/nivra/wallpapers`. Учитывается XDG_DATA_HOME. Цвет интерфейса подбирается автоматически. Рамки окон Hyprland и Hyprlock задаются отдельно в профиле. Обои Dusk и Nocturne сгенерированы для проекта и подключаются командой из инструкции по сборке.
+Галерея хранится в `~/.local/share/nivra/wallpapers`. Учитывается XDG_DATA_HOME. Yume и Sumi используют фиксированные палитры и встроенные иллюстрации. Цвет рамок Hyprland и Hyprlock задаётся отдельно.
 
-В [nivra.toml](profile/nivra.toml) можно изменить вид панели (`split`, `line` или `dock`), шрифт, количество рабочих столов на панели, HUD, длительность фокуса и программы. После установки редактируй `~/.config/hypr/nivra.toml`. Super + Shift + T меняет палитру процедурного пейзажа, когда нет выбранной картинки.
+Команды `nivra theme yume` и `nivra theme sumi` включают боковую панель и отключают HUD. Чтобы вернуть настройки из `~/.config/hypr/nivra.toml`, выполни `nivra theme config`. В [профиле](profile/nivra.toml) доступны панели rail, split, line и dock.
 
 ## Обновление
 
 В каталоге проекта выполни `git pull --ff-only`, затем `cargo install --locked --path . --root ~/.local --force` и перезайди в сеанс. Обновление бинарника оставляет пользовательские настройки на месте. Чтобы получить новые сочетания, перенеси блок клавиш из [profile](profile/) в соответствующий файл ~/.config/hypr/hyprland.lua или hyprland.conf с заменой старых конфликтующих сочетаний. Для редактора и пипетки нужны nano и hyprpicker. Повторно запускать установку профиля не нужно.
 
 [Архитектура, обработка данных, ограничения и тесты](docs/architecture.md)
-
-### Переход на оформление Dusk
-
-После обновления бинарника выполни из корня проекта `~/.local/bin/nivra wallpaper add assets/Dusk.png`. Для новой типографики установи `font = "DejaVu Sans"` в `~/.config/hypr/nivra.toml` и нажми Super + Shift + R. Для окон в профиле Hyprland использованы радиус 10 и цвет активной рамки `rgba(ffab90ff)`. Старые настройки не перезаписываются.

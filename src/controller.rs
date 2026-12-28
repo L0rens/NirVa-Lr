@@ -98,8 +98,10 @@ impl Controller {
             self.hud_dirty = true;
             self.dash_dirty = true;
         }
-        self.media
-            .set(self.m.page == Some(Page::Dash) && self.m.tab == 1);
+        self.media.set(
+            self.m.page == Some(Page::Player) || self.m.page == Some(Page::Dash) && self.m.tab == 1,
+            self.m.page == Some(Page::Control) && self.m.config.panel == crate::config::Panel::Rail,
+        );
         if self.m.clock.minute() != clock.minute() || self.m.clock.hour() != clock.hour() {
             self.dirty = true
         }
@@ -195,6 +197,9 @@ impl Controller {
                 }
                 "hud" => self.act(Action::Hud),
                 "focus" => self.act(Action::Focus),
+                "media" if self.m.config.panel == crate::config::Panel::Rail => {
+                    self.m.toggle(Page::Player)
+                }
                 "dashboard" | "media" | "performance" | "workspaces" => {
                     let n = match key.as_str() {
                         "media" => 1,
@@ -263,7 +268,7 @@ impl Controller {
                 self.m.page = Some(Page::Dash);
                 self.m.tab = n % 4;
                 self.m.selected = 0;
-                self.media.set(self.m.tab == 1);
+                self.media.set(self.m.tab == 1, false);
                 return;
             }
             Focus => {
@@ -378,7 +383,14 @@ impl Controller {
                 return;
             }
             Theme => {
-                self.m.config.theme = c.theme.next();
+                let name = if c.theme == crate::config::Theme::Yume {
+                    "sumi"
+                } else {
+                    "yume"
+                };
+                if let Err(e) = walls::select(name).and_then(|_| self.reload()) {
+                    self.toast(&e.to_string());
+                }
                 walls::apply(&mut self.m, self.photo.as_ref());
                 self.background = true;
                 return;
@@ -419,6 +431,7 @@ impl Controller {
             Bluetooth => c.bluetooth.clone(),
             Mixer => c.mixer.clone(),
             Workspace(n) => system::dispatch(n),
+            Files => c.files.clone(),
             Terminal => c.terminal.clone(),
             App(i) => {
                 let Some(app) = self.m.catalog().get(i) else {

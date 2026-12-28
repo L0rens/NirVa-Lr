@@ -14,20 +14,17 @@ pub fn base() -> Result<PathBuf> {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
+    Yume,
+    Sumi,
     Ember,
     Mint,
     Iris,
 }
 impl Theme {
-    pub fn next(self) -> Self {
-        match self {
-            Self::Ember => Self::Mint,
-            Self::Mint => Self::Iris,
-            Self::Iris => Self::Ember,
-        }
-    }
     pub fn accent(self) -> u32 {
         match self {
+            Self::Yume => 0xf2bcda,
+            Self::Sumi => 0x9d4736,
             Self::Ember => 0xffb18c,
             Self::Mint => 0x87e3c9,
             Self::Iris => 0xc2afff,
@@ -76,6 +73,15 @@ impl Config {
         Ok(c)
     }
     pub fn load() -> Result<Self> {
+        let mut c = Self::read_config()?;
+        if let Some(t) = crate::services::walls::preset() {
+            c.theme = t;
+            c.panel = Panel::Rail;
+            c.hud = false;
+        }
+        Ok(c)
+    }
+    pub fn read_config() -> Result<Self> {
         let path = base()?.join("hypr/nivra.toml");
         match fs::read_to_string(&path) {
             Ok(s) => Self::parse(&s).with_context(|| path.display().to_string()),
@@ -93,7 +99,7 @@ fn validate() {
         "workspaces = 11",
         "workspaces = 3\nbad = true",
     ] {
-        assert!(Config::parse(&DEFAULT.replace("workspaces = 10", bad)).is_err())
+        assert!(Config::parse(&DEFAULT.replace("workspaces = 5", bad)).is_err())
     }
     assert!(Config::parse(&DEFAULT.replace("[\"kitty\", \"fish\"]", "[]")).is_err());
 }
@@ -101,6 +107,7 @@ fn validate() {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Panel {
+    Rail,
     Line,
     Split,
     Dock,

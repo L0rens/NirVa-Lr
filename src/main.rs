@@ -10,6 +10,11 @@ use anyhow::{Result, bail};
 fn main() -> Result<()> {
     let key = std::env::args().nth(1).unwrap_or_default();
     match key.as_str() {
+        "theme" if std::env::args().nth(2).is_some() => {
+            services::walls::select(&std::env::args().nth(2).unwrap())?;
+            let _ = services::send("reload");
+            Ok(())
+        }
         "scratch" => services::system::scratch(),
         "wallpaper" => services::walls::cli(),
         "doctor" | "install" | "restore" => install::command(&key),

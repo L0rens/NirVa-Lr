@@ -102,6 +102,7 @@ impl<'a> Canvas<'a> {
         b.quad_to(x, y, x + r, y);
         b.close();
         let mut p = Paint::default();
+        let color = self.color(color);
         p.set_color_rgba8((color >> 16) as u8, (color >> 8) as u8, color as u8, 255);
         let s = self.scale as f32;
         self.pix.fill_path(
@@ -112,11 +113,27 @@ impl<'a> Canvas<'a> {
             None,
         );
     }
+    fn color(&self, v: u32) -> u32 {
+        match (self.accent, v) {
+            (0x9d4736, BG) => 0xf8efdf,
+            (0x9d4736, TILE) => 0xeee0ca,
+            (0x9d4736, TEXT) => 0x403330,
+            (0x9d4736, MUTED) => 0x725e53,
+            (0x9d4736, INK) => 0xfff8ec,
+            (0x9d4736, LINE) => 0xd8c6ae,
+            (0xf2bcda, BG) => 0x302535,
+            (0xf2bcda, TILE) => 0x47374d,
+            (0xf2bcda, TEXT) => 0xffedf5,
+            (0xf2bcda, LINE) => 0x68516c,
+            (0xf2bcda, MUTED) => 0xd9bfd9,
+            _ => v,
+        }
+    }
     pub fn card(&mut self) {
         self.rect(0, 0, self.w, self.h, 20, LINE);
         self.rect(1, 1, self.w - 2, self.h - 2, 19, BG);
     }
-    fn measure(&self, s: &str, size: i32, bold: bool) -> i32 {
+    pub(super) fn measure(&self, s: &str, size: i32, bold: bool) -> i32 {
         let px = (size * self.scale) as f32;
         (s.chars()
             .map(|c| {
@@ -144,6 +161,7 @@ impl<'a> Canvas<'a> {
         let mut pen = (x * self.scale) as f32;
         let end = ((x + max) * self.scale) as f32;
         let base = y * self.scale + (px * 0.35).round() as i32;
+        let color = self.color(color);
         let ink = [(color >> 16) as u8, (color >> 8) as u8, color as u8];
         let (w, h) = (self.w * self.scale, self.h * self.scale);
         let data = self.pix.data_mut();

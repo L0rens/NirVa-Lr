@@ -71,7 +71,7 @@ pub fn draw(width: u32, height: u32, theme: Theme, photo: Option<&Pixmap>) -> Pi
     }
     let mut seed = 987654321;
     let (top, mid, glow, sun, hills) = match theme {
-        Theme::Ember => (
+        Theme::Sumi | Theme::Yume | Theme::Ember => (
             0x10162e,
             0x96658c,
             0xff965f,

@@ -64,7 +64,7 @@ struct Shell {
     keyboard: Option<wl_keyboard::WlKeyboard>,
     pointer: Option<ThemedPointer>,
     dragging: Option<&'static str>,
-    dock: bool,
+    panel: crate::config::Panel,
     app: Controller,
     shown: Option<(Page, WlOutput)>,
     toast: Option<(bool, WlOutput)>,
@@ -100,7 +100,7 @@ pub fn run() -> Result<()> {
         windows: vec![],
         keyboard: None,
         pointer: None,
-        dock: crate::config::Config::load().is_ok_and(|c| c.panel == crate::config::Panel::Dock),
+        panel: crate::config::Config::load().map_or(crate::config::Panel::Rail, |c| c.panel),
         app: Controller::new(tx)?,
         shown: None,
         toast: None,
@@ -163,6 +163,11 @@ impl Shell {
                 layer.set_exclusive_zone(-1);
                 layer.set_size(0, 0);
             }
+            Kind::Bar if self.app.m.config.panel == crate::config::Panel::Rail => {
+                layer.set_anchor(Anchor::LEFT | Anchor::TOP | Anchor::BOTTOM);
+                layer.set_size(58, 0);
+                layer.set_exclusive_zone(58);
+            }
             Kind::Bar => {
                 let dock = self.app.m.config.panel == crate::config::Panel::Dock;
                 let edge = if dock { Anchor::BOTTOM } else { Anchor::TOP };
@@ -177,8 +182,11 @@ impl Shell {
             }
             Kind::Popup => {
                 let page = self.app.m.page.unwrap();
-                let (w, h) = ui::size(page);
+                let narrow =
+                    page == Page::Control && self.app.m.config.panel == crate::config::Panel::Rail;
+                let (w, h) = if narrow { (300, 606) } else { ui::size(page) };
                 let h = if page == Page::Control
+                    && !narrow
                     && self.app.m.samples.back().is_some_and(|s| s.temp.is_some())
                 {
                     h + 78
@@ -192,7 +200,7 @@ impl Shell {
                         layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
                         layer.set_margin(5, 12, 0, 0)
                     }
-                    Page::Calendar | Page::Dash => {
+                    Page::Player | Page::Calendar | Page::Dash => {
                         layer.set_anchor(Anchor::TOP);
                         layer.set_margin(5, 0, 0, 0)
                     }
@@ -235,13 +243,12 @@ impl Shell {
             .filter(|w| w.kind == Kind::Wallpaper)
             .map(|w| w.output.clone())
             .collect::<Vec<_>>();
-        let dock = self.app.m.config.panel == crate::config::Panel::Dock;
-        if self.dock != dock {
+        if self.panel != self.app.m.config.panel {
             self.windows.retain(|w| w.kind != Kind::Bar);
             for output in &outputs {
                 self.add(qh, output.clone(), Kind::Bar);
             }
-            self.dock = dock;
+            self.panel = self.app.m.config.panel;
         }
         for output in outputs {
             for kind in [Kind::Clock, Kind::Graph] {
@@ -251,7 +258,11 @@ impl Shell {
                         (Some(Page::Help | Page::Dash | Page::Gallery), Kind::Clock)
                             | (Some(Page::Control | Page::Gallery), Kind::Graph)
                     );
-                if !self.app.m.config.hud || covered {
+                if !self.app.m.config.hud
+                    || (self.app.m.config.panel == crate::config::Panel::Rail
+                        && kind == Kind::Graph)
+                    || covered
+                {
                     self.windows
                         .retain(|w| w.kind != kind || w.output != output);
                 } else if !self
@@ -289,8 +300,13 @@ impl Shell {
             }
             let dirty = match win.kind {
                 Kind::Wallpaper => self.app.background,
-                Kind::Graph | Kind::Clock => self.app.dirty || self.app.hud_dirty,
-                Kind::Popup if matches!(self.app.m.page, Some(Page::Dash | Page::Control)) => {
+                Kind::Graph | Kind::Clock | Kind::Bar => self.app.dirty || self.app.hud_dirty,
+                Kind::Popup
+                    if matches!(
+                        self.app.m.page,
+                        Some(Page::Dash | Page::Player | Page::Control)
+                    ) =>
+                {
                     self.app.dirty || self.app.dash_dirty
                 }
                 _ => self.app.dirty,

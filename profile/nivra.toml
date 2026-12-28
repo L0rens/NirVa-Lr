@@ -1,10 +1,10 @@
-hud = true
+hud = false
 focus_minutes = 25
-panel = "split"
-# Цвета: ember, mint, iris. Обои PNG, JPEG, WebP имеют приоритет над пейзажем.
-theme = "mint"
+panel = "rail"
+# Темы: yume, sumi, ember, mint, iris. Обои PNG, JPEG, WebP имеют приоритет над пейзажем.
+theme = "yume"
 font = "DejaVu Sans"
-workspaces = 10
+workspaces = 5
 # wallpaper = "/home/user/Pictures/wall.png"
 # Значения — программа и её аргументы. Никаких sh -c.
 terminal = ["kitty", "fish"]

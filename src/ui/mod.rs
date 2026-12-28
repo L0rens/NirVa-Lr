@@ -4,6 +4,7 @@ mod gallery;
 mod hud;
 pub mod landscape;
 mod paint;
+mod rail;
 use crate::model::{
     Action::{self, *},
     Model, POWER, Page, percent,
@@ -43,6 +44,7 @@ pub fn size(page: Page) -> (i32, i32) {
         Page::Help | Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
         Page::Launcher | Page::Windows => (548, 444),
+        Page::Player => (520, 178),
         Page::Control => (447, 574),
         Page::Calendar => (364, 346),
         Page::History => (412, 436),
@@ -73,12 +75,19 @@ impl View<'_> {
         match kind {
             Kind::Clock => hud::clock(&mut c, m),
             Kind::Graph => hud::graph(&mut c, m),
+            Kind::Bar if m.config.panel == crate::config::Panel::Rail => {
+                rail::draw(&mut c, m, output)
+            }
             Kind::Bar => bar::bar(&mut c, m, output, self.phase),
             Kind::Popup => match m.page {
+                Some(Page::Player) => rail::player(&mut c, m, self.photo),
                 Some(Page::Help) => hud::help(&mut c),
                 Some(Page::Dash) => hud::dashboard(&mut c, m),
                 Some(Page::Gallery) => gallery::draw(&mut c, m),
                 Some(Page::Launcher | Page::Windows) => launcher(&mut c, m),
+                Some(Page::Control) if m.config.panel == crate::config::Panel::Rail => {
+                    rail::control(&mut c, m, self.photo)
+                }
                 Some(Page::Control) => hud::control(&mut c, m),
                 Some(Page::Calendar) => calendar(&mut c, m),
                 Some(Page::Power) => power(&mut c, m),

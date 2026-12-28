@@ -3,7 +3,7 @@ use crate::services::metrics::Sample;
 
 use std::f32::consts::TAU;
 
-fn ring(c: &mut Canvas, x: i32, y: i32, r: i32, percent: f32, ink: u32) {
+pub(super) fn ring(c: &mut Canvas, x: i32, y: i32, r: i32, percent: f32, ink: u32) {
     let steps = if r > 60 { 112 } else { 48 };
     for k in 0..steps {
         let a = k as f32 / steps as f32;

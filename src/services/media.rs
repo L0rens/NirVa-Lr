@@ -22,9 +22,10 @@ pub struct Track {
     pub duration: f32,
     pub art: Option<Arc<Pixmap>>,
 }
-pub struct Monitor(Arc<AtomicBool>);
+pub struct Monitor(Arc<AtomicBool>, Arc<AtomicBool>);
 impl Monitor {
-    pub fn set(&self, v: bool) {
+    pub fn set(&self, v: bool, metadata: bool) {
+        self.1.store(v || metadata, Ordering::Relaxed);
         self.0.store(v, Ordering::Relaxed)
     }
 }
@@ -135,7 +136,8 @@ pub fn start(tx: Tx) -> Monitor {
             }
         }
     });
-    let enabled = flag.clone();
+    let metadata = Arc::new(AtomicBool::new(false));
+    let enabled = metadata.clone();
     thread::spawn(move || {
         let mut cache = Default::default();
         loop {
@@ -152,7 +154,7 @@ pub fn start(tx: Tx) -> Monitor {
             }
         }
     });
-    Monitor(flag)
+    Monitor(flag, metadata)
 }
 #[test]
 fn silent() {
