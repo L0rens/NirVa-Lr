@@ -46,6 +46,7 @@ pub struct Notice {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
+    Settings,
     PanelSettings,
     Player,
     Tour,
@@ -61,6 +62,9 @@ pub enum Page {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    Section(usize),
+    EditDesktop(crate::desktop::Desktop),
+    ApplyDesktop,
     RailSettings(crate::config::Rail),
     Displays,
     Set(&'static str, u8),
@@ -98,6 +102,9 @@ pub const POWER: [&str; 5] = [
     "Выключить",
 ];
 pub struct Model {
+    pub desktop: crate::desktop::Desktop,
+    pub draft: crate::desktop::Desktop,
+    pub section: usize,
     pub lesson: usize,
     pub tab: usize,
     pub samples: VecDeque<crate::services::metrics::Sample>,
@@ -125,6 +132,9 @@ pub struct Model {
 impl Model {
     pub fn new(config: Config) -> Self {
         Self {
+            desktop: Default::default(),
+            draft: Default::default(),
+            section: 0,
             lesson: 0,
             tab: 0,
             samples: VecDeque::new(),
@@ -151,6 +161,10 @@ impl Model {
         }
     }
     pub fn toggle(&mut self, p: Page) {
+        if p == Page::Settings {
+            self.draft = self.desktop;
+            self.section = 0;
+        }
         self.page = (self.page != Some(p)).then_some(p);
         self.query.clear();
         self.selected = 0;
@@ -163,6 +177,7 @@ impl Model {
             .to_string_lossy()
             .into_owned();
         self.quick = [
+            ("Настройки", "settings"),
             ("Панель и расположение", "panel"),
             ("Рабочие столы", "workspaces"),
             ("Обои", "wallpapers"),

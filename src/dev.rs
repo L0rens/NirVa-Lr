@@ -66,6 +66,7 @@ fn profile(lua: bool, size: &str) -> String {
         .replace("scale = \"auto\"", "scale = 1")
         .replace("~/.local/bin/nivra", "nivra");
     for (key, cmd) in [
+        ("F2", "nivra settings"),
         ("F3", "nivra workspaces"),
         ("F4", "nivra panel"),
         ("F6", "kitty fish"),
@@ -156,7 +157,9 @@ pub fn run() -> Result<()> {
     paths.extend(env::split_paths(&env::var_os("PATH").unwrap_or_default()));
     let mut cmd = Command::new("dbus-run-session");
     cmd.arg("--");
+    let desktop = crate::desktop::Desktop::load(&conf);
     if sway {
+        fs::write(dir.join("nivra-sway.conf"), desktop.sway())?;
         let cfg = dir.join("sway.conf");
         let keys = (1..=10)
             .map(|i| format!("bindsym Ctrl+Mod1+{} workspace number {i}\n", i % 10))
@@ -164,7 +167,7 @@ pub fn run() -> Result<()> {
         fs::write(
             &cfg,
             format!(
-                "output * mode {size}\n{keys}exec nivra run\nbindsym F3 exec nivra workspaces\nbindsym F4 exec nivra panel\nbindsym F6 exec kitty fish\nbindsym F7 exec nivra tour\nbindsym F8 exec nivra launcher\nbindsym F9 exec nivra dashboard\nbindsym F5 exit\n"
+                "output * mode {size}\ninclude nivra-sway.conf\nbindsym F2 exec nivra settings\n{keys}exec nivra run\nbindsym F3 exec nivra workspaces\nbindsym F4 exec nivra panel\nbindsym F6 exec kitty fish\nbindsym F7 exec nivra tour\nbindsym F8 exec nivra launcher\nbindsym F9 exec nivra dashboard\nbindsym F5 exit\n"
             ),
         )?;
         cmd.args(["sway", "-c"])
@@ -179,6 +182,7 @@ pub fn run() -> Result<()> {
         let lua = install::modern(&String::from_utf8_lossy(&version.stdout))?;
         cmd.env("NIVRA_LUA", if lua { "1" } else { "0" });
         let cfg = dir.join(if lua { "hyprland.lua" } else { "hyprland.conf" });
+        desktop.write_hypr(dir, lua)?;
         fs::write(&cfg, profile(lua, size))?;
         cmd.args(["Hyprland", "--config"])
             .arg(cfg)
@@ -208,7 +212,7 @@ pub fn run() -> Result<()> {
     let log = state.join("session.log");
     let out = fs::File::create(&log)?;
     println!(
-        "Nivra dev · {size}   F3 Столы   F4 Панель   F6 Kitty   F7 Обучение   F8 Поиск   F9 Обзор\nНастройки: {}\nЛог: {}\nВыйти: F5 внутри окна",
+        "Nivra dev · {size}   F2 Настройки   F3 Столы   F4 Панель   F6 Kitty   F7 Обучение   F8 Поиск   F9 Обзор\nНастройки: {}\nЛог: {}\nВыйти: F5 внутри окна",
         toml.display(),
         log.display()
     );

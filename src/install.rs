@@ -125,6 +125,7 @@ fn restore(base: &Path) -> Result<PathBuf> {
     Ok(dest)
 }
 fn stage(dir: &Path, lua: bool) -> Result<PathBuf> {
+    crate::desktop::Desktop::default().write_hypr(dir, lua)?;
     fs::write(dir.join("nivra.toml"), config::DEFAULT)?;
     fs::write(
         dir.join("hypridle.conf"),

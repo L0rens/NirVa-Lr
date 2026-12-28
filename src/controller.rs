@@ -44,6 +44,9 @@ impl Controller {
             eprintln!("Fastfetch: {e}");
         }
         let mut m = Model::new(c);
+        m.desktop = crate::desktop::Desktop::load(&crate::config::base()?.join("hypr"));
+        m.draft = m.desktop;
+        m.dnd = m.desktop.quiet;
         walls::apply(&mut m, photo.as_ref());
         m.index(vec![]);
         if first_visit(&walls::library().with_file_name("tour-seen")) {
@@ -104,9 +107,13 @@ impl Controller {
             self.hud_dirty = true;
             self.dash_dirty = true;
         }
+        let playing =
+            self.m.page == Some(Page::Player) || self.m.page == Some(Page::Dash) && self.m.tab == 1;
         self.media.set(
-            self.m.page == Some(Page::Player) || self.m.page == Some(Page::Dash) && self.m.tab == 1,
-            self.m.page == Some(Page::Control) && self.m.config.panel == crate::config::Panel::Rail,
+            playing && self.m.desktop.spectrum,
+            playing
+                || self.m.page == Some(Page::Control)
+                    && self.m.config.panel == crate::config::Panel::Rail,
         );
         if self.m.clock.minute() != clock.minute() || self.m.clock.hour() != clock.hour() {
             self.dirty = true
@@ -234,6 +241,7 @@ impl Controller {
                     self.m.selected = 0;
                 }
                 "launcher" => self.m.toggle(Page::Launcher),
+                "settings" => self.m.toggle(Page::Settings),
                 "panel" => self.m.toggle(Page::PanelSettings),
                 "control" => self.m.toggle(Page::Control),
                 "history" => self.m.toggle(Page::History),
@@ -278,6 +286,32 @@ impl Controller {
             return;
         }
         let cmd = match a {
+            Section(i) => {
+                self.m.section = i % 4;
+                return;
+            }
+            EditDesktop(d) => {
+                self.m.draft = d;
+                return;
+            }
+            ApplyDesktop => {
+                match self.m.draft.save() {
+                    Ok(backend) => {
+                        self.m.desktop = self.m.draft;
+                        if !self.m.desktop.spectrum {
+                            self.m.spectrum = [0.; 32];
+                        }
+                        if let Some(bin) = backend {
+                            services::run(&[bin.into(), "reload".into()], self.tx.clone());
+                            self.toast("Настройки сохранены");
+                        } else {
+                            self.toast("Сохранено. Для окон нужен профиль Nivra");
+                        }
+                    }
+                    Err(e) => self.toast(&format!("Не удалось сохранить: {e}")),
+                }
+                return;
+            }
             RailSettings(r) => {
                 match r.save() {
                     Ok(()) => self.m.config.rail = r,
@@ -302,7 +336,8 @@ impl Controller {
                 self.m.page = Some(Page::Dash);
                 self.m.tab = n % 4;
                 self.m.selected = 0;
-                self.media.set(self.m.tab == 1, false);
+                self.media
+                    .set(self.m.tab == 1 && self.m.desktop.spectrum, self.m.tab == 1);
                 return;
             }
             Focus => {

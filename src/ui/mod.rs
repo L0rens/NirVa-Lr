@@ -5,6 +5,7 @@ mod hud;
 pub mod landscape;
 mod paint;
 mod rail;
+mod settings;
 mod shortcuts;
 pub mod tour;
 use crate::model::{
@@ -44,6 +45,7 @@ pub enum Kind {
 }
 pub fn size(page: Page) -> (i32, i32) {
     match page {
+        Page::Settings => (632, 540),
         Page::PanelSettings => (414, 390),
         Page::Tour => (626, 488),
         Page::Dash => (866, 386),
@@ -87,6 +89,7 @@ impl View<'_> {
             Kind::Bar => bar::bar(&mut c, m, output, self.phase),
             Kind::Popup => match m.page {
                 Some(Page::Player) => hud::media(&mut c, m, true),
+                Some(Page::Settings) => settings::draw(&mut c, m),
                 Some(Page::PanelSettings) => rail::settings(&mut c, m),
                 Some(Page::Tour) => tour::draw(&mut c, m, self.photo),
                 Some(Page::Dash) => hud::dashboard(&mut c, m),
@@ -113,8 +116,12 @@ impl View<'_> {
                 } else if let Some(n) = m.current() {
                     c.hot(Hit(0, 0, w, h, Dismiss(n.id)));
                     c.label(18, 20, w - 55, &n.app, 12, true, c.accent);
-                    c.label(18, 43, w - 36, &n.title, 15, true, TEXT);
-                    c.label(18, 67, w - 36, &n.body, 13, false, MUTED);
+                    if m.desktop.previews {
+                        c.label(18, 43, w - 36, &n.title, 15, true, TEXT);
+                        c.label(18, 67, w - 36, &n.body, 13, false, MUTED);
+                    } else {
+                        c.label(18, 51, w - 36, "Новое уведомление", 15, true, TEXT);
+                    }
                     c.center(w - 22, 20, "×", 18, MUTED);
                 }
             }

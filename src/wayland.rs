@@ -51,6 +51,7 @@ struct Window {
     hits: Vec<Hit>,
     hover: Option<Action>,
     dirty: bool,
+    cached: Option<tiny_skia::Pixmap>,
     entrance: Option<std::time::Instant>,
     section: Option<usize>,
 }
@@ -114,7 +115,9 @@ pub fn run() -> Result<()> {
         toast: None,
     };
     loop {
-        let animating = shell.app.scan.elapsed().as_millis() < 240;
+        let animating = shell.panel != crate::config::Panel::Rail
+            && shell.app.m.desktop.motion != 0
+            && shell.app.scan.elapsed().as_millis() < 240;
         ev.dispatch(
             Duration::from_millis(
                 if animating || shell.windows.iter().any(|w| w.entrance.is_some()) {
@@ -264,6 +267,7 @@ impl Shell {
             hits: vec![],
             hover: None,
             dirty: true,
+            cached: None,
             entrance: None,
             section: None,
         });
@@ -354,9 +358,9 @@ impl Shell {
             }
             let dirty = match win.kind {
                 Kind::Wallpaper => self.app.background,
-                Kind::Island | Kind::Graph | Kind::Clock | Kind::Bar => {
-                    self.app.dirty || self.app.hud_dirty
-                }
+                Kind::Island => self.app.dirty,
+                Kind::Bar if self.panel == crate::config::Panel::Rail => self.app.dirty,
+                Kind::Graph | Kind::Clock | Kind::Bar => self.app.dirty || self.app.hud_dirty,
                 Kind::Popup
                     if matches!(
                         self.app.m.page,
@@ -369,13 +373,16 @@ impl Shell {
             };
             if win.kind == Kind::Popup {
                 let section = match self.app.m.page {
+                    Some(Page::Settings) => self.app.m.section,
                     Some(Page::Tour) => self.app.m.lesson,
                     Some(Page::Dash) => self.app.m.tab,
                     _ => 0,
                 };
                 if win.section != Some(section) {
                     win.section = Some(section);
-                    win.entrance = Some(std::time::Instant::now());
+                    win.entrance = (self.app.m.desktop.motion != 0).then(std::time::Instant::now);
+                    win.cached = None;
+                    win.dirty = true;
                 }
             }
             if !dirty && !win.dirty && win.entrance.is_none() {
@@ -388,8 +395,16 @@ impl Shell {
                 hover: win.hover,
                 phase: (self.app.scan.elapsed().as_secs_f32() / 0.23).min(1.),
             };
-            let (pix, hits) = v.render(win.kind, &win.name, win.width, win.height, win.scale);
-            win.hits = hits;
+            let pix = if !dirty
+                && !win.dirty
+                && let Some(pix) = win.cached.take()
+            {
+                pix
+            } else {
+                let (pix, hits) = v.render(win.kind, &win.name, win.width, win.height, win.scale);
+                win.hits = hits;
+                pix
+            };
             let (w, h) = (pix.width() as i32, pix.height() as i32);
             let (buf, canvas) = self
                 .pool
@@ -397,7 +412,8 @@ impl Shell {
             let mut offset = 0;
             let mut alpha = 255;
             if let Some(start) = win.entrance {
-                let t = (start.elapsed().as_secs_f32() / 0.18).min(1.);
+                let t = (start.elapsed().as_secs_f32() / self.app.m.desktop.seconds().max(0.001))
+                    .min(1.);
                 let remaining = (1. - t).powi(3);
                 let direction = if matches!(
                     self.app.m.page,
@@ -433,6 +449,7 @@ impl Shell {
                     dst.copy_from_slice(&bgra.map(|v| (u16::from(v) * alpha / 255) as u8))
                 }
             }
+            win.cached = win.entrance.map(|_| pix);
             let surface = win.layer.wl_surface();
             surface.set_buffer_scale(win.scale);
             surface.damage_buffer(0, 0, w, h);
@@ -450,6 +467,23 @@ impl Shell {
         let m = &mut self.app.m;
         let Some(p) = m.page else { return };
         self.app.dirty = true;
+        if p == Page::Settings {
+            match key.keysym {
+                Keysym::Right | Keysym::Tab => {
+                    m.section = (m.section + 1) % 4;
+                    return;
+                }
+                Keysym::Left => {
+                    m.section = (m.section + 3) % 4;
+                    return;
+                }
+                Keysym::Return | Keysym::KP_Enter => {
+                    self.app.act(Action::ApplyDesktop);
+                    return;
+                }
+                _ => {}
+            }
+        }
         if p == Page::PanelSettings {
             let mut r = m.config.rail;
             match key.keysym {

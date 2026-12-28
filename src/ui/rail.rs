@@ -271,7 +271,15 @@ pub fn control(c: &mut Canvas, m: &Model) {
 pub fn settings(c: &mut Canvas, m: &Model) {
     use crate::config::Rail;
     let r = m.config.rail;
-    c.label(24, 30, 300, "Панель", 22, true, TEXT);
+    c.label(24, 30, 130, "Панель", 22, true, TEXT);
+    let hot = c.hot(Hit(169, 9, 180, 42, Toggle(Page::Settings)));
+    c.center(
+        259,
+        30,
+        "Все настройки  →",
+        15,
+        if hot { c.accent } else { MUTED },
+    );
     let hot = c.hot(Hit(360, 9, 42, 42, Close));
     c.center(381, 30, "×", 21, if hot { TEXT } else { MUTED });
     for (y, name, value, lo, hi) in [
