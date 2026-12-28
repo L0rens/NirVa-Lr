@@ -18,6 +18,34 @@ pub fn active() -> bool {
     env::var_os("NIVRA_DEV").is_some()
 }
 
+fn seed_walls(src: &std::path::Path, dst: &std::path::Path) -> Result<()> {
+    for theme in config::Theme::STYLES {
+        let name = format!("{}.jpg", theme.name());
+        let file = src.join(&name);
+        let target = dst.join(name);
+        if target.symlink_metadata().is_ok() || !file.is_file() {
+            continue;
+        }
+        fs::create_dir_all(dst)?;
+        let mut tmp = tempfile::NamedTempFile::new_in(dst)?;
+        std::io::copy(&mut fs::File::open(file)?, &mut tmp)?;
+        tmp.persist_noclobber(target)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn seed_preserves_existing_wall() {
+    let d = tempfile::tempdir().unwrap();
+    let dst = d.path().join("dev");
+    let file = d.path().join("Sumire.jpg");
+    fs::write(&file, b"one").unwrap();
+    seed_walls(d.path(), &dst).unwrap();
+    fs::write(file, b"two").unwrap();
+    seed_walls(d.path(), &dst).unwrap();
+    assert_eq!(fs::read(dst.join("Sumire.jpg")).unwrap(), b"one");
+}
+
 fn profile(lua: bool, size: &str) -> String {
     let source = if lua {
         include_str!("../profile/hyprland.lua")
@@ -87,6 +115,17 @@ pub fn run() -> Result<()> {
         .open(state.join("lock"))?;
     _lock.try_lock().context("Уже запущен nivra dev")?;
     let home = state.join("home");
+    let walls = home.join(".local/share/nivra/wallpapers");
+    seed_walls(&env::current_dir()?.join("Nivra-Walls"), &walls)?;
+    seed_walls(&crate::services::walls::library(), &walls)?;
+    if !config::Theme::STYLES
+        .iter()
+        .any(|t| walls.join(format!("{}.jpg", t.name())).is_file())
+    {
+        eprintln!(
+            "Нет фоновых изображений тем. Распакуй Nivra-Walls рядом с Cargo.toml и запусти dev заново."
+        );
+    }
     let conf = home.join(".config/hypr");
     fs::create_dir_all(&conf)?;
     let toml = conf.join("nivra.toml");

@@ -51,6 +51,8 @@ struct Window {
     hits: Vec<Hit>,
     hover: Option<Action>,
     dirty: bool,
+    entrance: Option<std::time::Instant>,
+    section: Option<usize>,
 }
 struct Shell {
     registry: RegistryState,
@@ -111,7 +113,13 @@ pub fn run() -> Result<()> {
     loop {
         let animating = shell.app.scan.elapsed().as_millis() < 240;
         ev.dispatch(
-            Duration::from_millis(if animating { 16 } else { 180 }),
+            Duration::from_millis(
+                if animating || shell.windows.iter().any(|w| w.entrance.is_some()) {
+                    16
+                } else {
+                    180
+                },
+            ),
             &mut shell,
         )?;
         if animating {
@@ -194,7 +202,7 @@ impl Shell {
                     page == Page::Control && self.app.m.config.panel == crate::config::Panel::Rail;
                 let picking = page == Page::Tour && self.app.m.lesson == 0;
                 let (w, h) = if picking {
-                    (312, 458)
+                    (538, 194)
                 } else if narrow {
                     (300, 606)
                 } else {
@@ -212,8 +220,8 @@ impl Shell {
                 layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
                 match page {
                     Page::Tour if picking => {
-                        layer.set_anchor(Anchor::LEFT);
-                        layer.set_margin(0, 0, 0, 22)
+                        layer.set_anchor(Anchor::BOTTOM);
+                        layer.set_margin(0, 0, 32, 0)
                     }
                     Page::Control | Page::History => {
                         layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
@@ -244,6 +252,8 @@ impl Shell {
             hits: vec![],
             hover: None,
             dirty: true,
+            entrance: None,
+            section: None,
         });
     }
     fn sync(&mut self, qh: &QueueHandle<Self>) {
@@ -340,7 +350,18 @@ impl Shell {
                 }
                 _ => self.app.dirty,
             };
-            if !dirty && !win.dirty {
+            if win.kind == Kind::Popup {
+                let section = match self.app.m.page {
+                    Some(Page::Tour) => self.app.m.lesson,
+                    Some(Page::Dash) => self.app.m.tab,
+                    _ => 0,
+                };
+                if win.section != Some(section) {
+                    win.section = Some(section);
+                    win.entrance = Some(std::time::Instant::now());
+                }
+            }
+            if !dirty && !win.dirty && win.entrance.is_none() {
                 continue;
             }
             let v = View {
@@ -356,13 +377,44 @@ impl Shell {
             let (buf, canvas) = self
                 .pool
                 .create_buffer(w, h, w * 4, wl_shm::Format::Argb8888)?;
-            for (dst, src) in canvas
+            let mut offset = 0;
+            let mut alpha = 255;
+            if let Some(start) = win.entrance {
+                let t = (start.elapsed().as_secs_f32() / 0.18).min(1.);
+                let remaining = (1. - t).powi(3);
+                let direction = if matches!(
+                    self.app.m.page,
+                    Some(Page::Dash | Page::Player | Page::Calendar)
+                ) {
+                    -1
+                } else {
+                    1
+                };
+                offset = direction * (remaining * 19. * win.scale as f32).round() as i32;
+                alpha = (255. * (1. - remaining)) as u16;
+                if t >= 1. {
+                    win.entrance = None;
+                }
+            }
+            let stride = w as usize * 4;
+            let shift = offset.unsigned_abs() as usize * stride;
+            if shift > 0 {
+                canvas.fill(0);
+            }
+            let start = if offset > 0 { shift } else { 0 };
+            let source = if offset < 0 { shift } else { 0 };
+            for (dst, src) in canvas[start..]
                 .as_chunks_mut::<4>()
                 .0
                 .iter_mut()
-                .zip(pix.data().as_chunks::<4>().0)
+                .zip(pix.data()[source..].as_chunks::<4>().0)
             {
-                dst.copy_from_slice(&[src[2], src[1], src[0], src[3]]);
+                let bgra = [src[2], src[1], src[0], src[3]];
+                if alpha == 255 {
+                    dst.copy_from_slice(&bgra)
+                } else {
+                    dst.copy_from_slice(&bgra.map(|v| (u16::from(v) * alpha / 255) as u8))
+                }
             }
             let surface = win.layer.wl_surface();
             surface.set_buffer_scale(win.scale);

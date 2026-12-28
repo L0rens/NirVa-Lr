@@ -44,7 +44,7 @@ pub enum Kind {
 }
 pub fn size(page: Page) -> (i32, i32) {
     match page {
-        Page::Tour => (842, 548),
+        Page::Tour => (626, 488),
         Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
         Page::Launcher | Page::Windows => (548, 444),
