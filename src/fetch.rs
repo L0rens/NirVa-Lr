@@ -13,8 +13,6 @@ pub fn logo(t: Theme) -> &'static [u8] {
     }
 }
 fn profile(path: &Path, color: u32) -> serde_json::Value {
-    // All lengths here are terminal columns. Fastfetch pads and clips dynamic fields.
-    const INNER: usize = 44;
     let accent = format!(
         "{{#38;2;{};{};{}}}",
         color >> 16,
@@ -23,72 +21,39 @@ fn profile(path: &Path, color: u32) -> serde_json::Value {
     );
     let muted = format!("{accent}{{#2}}");
     let reset = "{#}";
-    let mut modules = Vec::new();
-    let custom = |s: String| json!({"type":"custom","format":s});
-    let line = |s: &str| custom(format!("{muted}│{reset}   {s}   {muted}│{reset}"));
-    let blank = || line(&" ".repeat(INNER));
-    let rule = || line(&format!("{muted}{}{reset}", "─".repeat(INNER)));
-    modules.push(custom(format!("{muted}╭{}╮{reset}", "─".repeat(INNER + 6))));
-    modules.push(blank());
-    modules.push(line(&format!("{accent}{{#1}}{:<38}{reset}SYSTEM", "NIVRA")));
-    modules.push(rule());
-    for (heading, rows) in [
-        (
-            "GENERAL",
-            &[
-                ("USER", "title", "{user-name<-28}"),
-                ("HOST", "title", "{host-name<-28}"),
-                ("OS", "os", "{name<-28}"),
-                ("KERNEL", "kernel", "Linux {release<-22}"),
-                ("UPTIME", "uptime", "{formatted<-28}"),
-            ][..],
-        ),
-        (
-            "ENVIRONMENT",
-            &[
-                ("WM", "wm", "{pretty-name<-28}"),
-                ("SESSION", "wm", "{protocol-name<-28}"),
-                ("SHELL", "shell", "{exe-name<-28}"),
-                ("TERMINAL", "terminal", "{pretty-name<-28}"),
-            ][..],
-        ),
-        (
-            "HARDWARE",
-            &[
-                ("CPU", "cpu", "{name<-28}"),
-                ("GPU", "gpu", "{name<-28}"),
-                ("MEMORY", "memory", "{used<11} / {total<14}"),
-                ("STORAGE", "disk", "{size-used<11} / {size-total<14}"),
-            ][..],
-        ),
+    let mut modules = vec![
+        json!({"type":"title","key":" ","format":format!("{accent}{{#1}}{{user-name:16}}{reset}{muted} @ {reset}{{host-name:18}}")}),
+    ];
+    for rows in [
+        &[
+            ("OS", "os", "{name<-28}"),
+            ("Kernel", "kernel", "Linux {release<-22}"),
+            ("Uptime", "uptime", "{formatted<-28}"),
+        ][..],
+        &[
+            ("WM", "wm", "{pretty-name<-28}"),
+            ("Session", "wm", "{protocol-name<-28}"),
+            ("Shell", "shell", "{exe-name<-28}"),
+            ("Terminal", "terminal", "{pretty-name<-28}"),
+        ],
+        &[
+            ("CPU", "cpu", "{name<-28}"),
+            ("GPU", "gpu", "{name<-28}"),
+            ("Memory", "memory", "{used} / {total}"),
+            ("Storage", "disk", "{size-used} / {size-total}"),
+        ],
     ] {
-        modules.push(blank());
-        let bar = "─".repeat(INNER - heading.len() - 5);
-        modules.push(line(&format!(
-            "{muted}┌─ {reset}{accent}{heading}{reset}{muted} {bar}┐{reset}"
-        )));
+        modules.push(json!({"type":"custom","format":format!("{muted}{}{reset}", "─".repeat(34))}));
         for &(key, kind, value) in rows {
-            let text = format!(
-                "{muted}│{reset}   {muted}│{reset}  {accent}{key:<11}{reset}{value} {muted}│{reset}   {muted}│{reset}"
-            );
+            let text = format!("{accent}{key:<11}{reset}{value}");
             let mut row = json!({"type":kind,"key":" ","format":text});
             if kind == "disk" {
                 row["folders"] = json!("/");
             }
             modules.push(row);
         }
-        modules.push(line(&format!("{muted}└{}┘{reset}", "─".repeat(INNER - 2))));
     }
-    modules.push(blank());
-    modules.push(rule());
-    let version = concat!("NIVRA v", env!("CARGO_PKG_VERSION"));
-    modules.push(line(&format!(
-        "{accent}● SYSTEM ONLINE{reset}{version:>29}"
-    )));
-    modules.push(blank());
-    modules.push(custom(format!("{muted}╰{}╯{reset}", "─".repeat(INNER + 6))));
-    modules.splice(0..0, (0..5).map(|_| custom(String::new())));
-    json!({"logo":{"type":"kitty-direct","source":path,"width":80,"height":40,"padding":{"right":3,"top":0}},"modules":modules})
+    json!({"logo":{"type":"kitty-direct","source":path,"width":32,"height":16,"padding":{"right":4,"top":0}},"modules":modules})
 }
 
 fn write(dir: &Path, t: Theme) -> Result<()> {
