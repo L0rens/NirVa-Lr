@@ -2,6 +2,7 @@ mod bar;
 pub mod examples;
 mod gallery;
 mod hud;
+mod i18n;
 pub mod landscape;
 mod paint;
 mod rail;
@@ -76,6 +77,7 @@ impl View<'_> {
             );
         }
         let mut c = Canvas::new(w, h, s, self.fonts, m.accent, self.hover);
+        c.base_accent = m.config.theme.accent();
         if matches!(kind, Kind::Popup | Kind::Toast) {
             c.card();
         }

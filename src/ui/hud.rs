@@ -357,10 +357,10 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
 }
 pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
     let t = &m.track;
-    let (cx, cy, r, x, y, w) = if compact {
-        (91, 89, 57, 188, 33, 276)
+    let (cx, cy, x, y, w) = if compact {
+        (91, 89, 188, 33, 276)
     } else {
-        (201, 222, 101, 389, 135, 388)
+        (201, 222, 389, 135, 388)
     };
     if compact {
         let hot = c.hot(Hit(477, 5, 39, 39, Close));
@@ -392,19 +392,6 @@ pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
             false,
         );
         return;
-    }
-    if m.desktop.spectrum {
-        for i in 0..64 {
-            let v = m.spectrum[i.min(63 - i)].clamp(0., 1.);
-            c.spoke(
-                cx as f32,
-                cy as f32,
-                i as f32 * std::f32::consts::TAU / 64.,
-                r as f32,
-                3. + v * if compact { 17. } else { 32. },
-                if compact { 2.8 } else { 4.5 },
-            );
-        }
     }
     c.label(x, y, w, &t.title, if compact { 19 } else { 27 }, true, TEXT);
     c.label(

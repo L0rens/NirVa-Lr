@@ -1,7 +1,20 @@
 use super::*;
 use crate::config::Theme as Palette;
 use shortcuts::GROUPS;
-pub const COUNT: usize = 2 + GROUPS.len();
+pub const HELP: usize = 4;
+pub const COUNT: usize = HELP + GROUPS.len();
+pub fn previous(i: usize) -> usize {
+    if i == HELP { 1 } else { i.saturating_sub(1) }
+}
+pub fn next(i: usize) -> usize {
+    if i == 3 {
+        COUNT
+    } else if i + 1 == COUNT {
+        1
+    } else {
+        i + 1
+    }
+}
 
 pub(super) fn mark(t: Palette) -> &'static Pixmap {
     use std::sync::OnceLock;
@@ -20,159 +33,299 @@ fn link(c: &mut Canvas, hit: Hit, text: &str) {
         if hot { c.accent } else { TEXT },
     );
 }
-fn picker(c: &mut Canvas, t: Palette, photo: bool) {
-    c.label(25, 28, 140, "Nivra", 20, true, TEXT);
-    c.label(
-        165,
-        28,
-        315,
-        if photo {
-            "Выбери тему клавишами 1–5"
-        } else {
-            "Обои не добавлены · выбери тему 1–5"
-        },
-        14,
-        false,
-        MUTED,
-    );
-    link(c, Hit(490, 6, 40, 40, Close), "×");
+fn appearance(c: &mut Canvas, m: &Model, photo: bool) {
+    let t = m.config.theme;
+    let r = m.config.rail;
+    let g = &m.gallery;
     for (j, p) in Palette::STYLES.into_iter().enumerate() {
-        let x = 65 + 102 * j as i32;
-        let hot = c.hot(Hit(x - 49, 49, 98, 87, Style(p)));
-        let d = if hot { 58 } else { 52 };
-        c.image(x - d / 2, 77 - d / 2, d, d, mark(p));
-        c.center(
-            x,
-            119,
-            p.name(),
-            14,
-            if t == p || hot { c.accent } else { TEXT },
-        );
+        let x = 89 + 112 * j as i32;
+        let hot = c.hot(Hit(x - 51, 74, 102, 89, Style(p)));
+        if t == p || hot {
+            c.rect(x - 50, 74, 100, 89, 12, TILE);
+        }
+        c.image(x - 24, 82, 48, 48, mark(p));
+        c.center(x, 144, p.name(), 14, if t == p { c.accent } else { TEXT });
         if t == p {
-            c.rect(x - 18, 136, 36, 3, 1, c.accent);
+            c.rect(x - 14, 160, 28, 3, 1, c.accent);
         }
     }
-    c.rect(23, 140, 492, 1, 0, LINE);
+    c.label(34, 193, 192, "Обои", 15, true, TEXT);
+    let status = if !g.status.is_empty() {
+        &g.status
+    } else if photo {
+        "Фон выбран"
+    } else {
+        "Выбери изображение"
+    };
+    c.label(122, 193, 260, status, 13, false, MUTED);
+    let library = g.dir == crate::services::walls::library();
     link(
         c,
-        Hit(10, 145, 151, 43, Toggle(Page::Gallery)),
-        if photo {
-            "Сменить обои"
+        Hit(365, 175, 114, 36, Browse(if library { 1 } else { 0 })),
+        if library {
+            "+ Добавить"
         } else {
-            "Добавить обои"
+            "Коллекция"
         },
     );
-    link(c, Hit(236, 145, 149, 43, Lesson(1)), "Знакомство  →");
-    link(
-        c,
-        Hit(157, 145, 78, 43, Toggle(Page::PanelSettings)),
-        "Панель",
-    );
-    c.button(Hit(396, 148, 121, 37, Close), "Начать", true);
+    if !library {
+        link(c, Hit(480, 175, 54, 36, Browse(2)), "Вверх");
+    }
+    if g.offset > 0 {
+        link(c, Hit(533, 175, 32, 36, Browse(-1)), "‹");
+    }
+    if g.offset + 6 < g.files.len() {
+        link(c, Hit(565, 175, 32, 36, Browse(4)), "›");
+    }
+    if g.files.is_empty() {
+        c.rect(34, 218, 558, 60, 10, TILE);
+        c.center(
+            313,
+            248,
+            if library {
+                "Добавь обои из своей папки"
+            } else {
+                "В этой папке нет изображений"
+            },
+            14,
+            MUTED,
+        );
+    }
+    for (j, p) in g.files.iter().skip(g.offset).take(6).enumerate() {
+        let x = 34 + 94 * j as i32;
+        let hot = c.hot(Hit(x, 213, 88, 79, Choose(j)));
+        c.rect(x, 215, 88, 45, 5, if hot { c.accent } else { TILE });
+        if let Some(img) = g.thumbs.get(j).and_then(Option::as_ref) {
+            c.image(x + 2, 217, 84, 41, img);
+        } else {
+            c.center(x + 44, 237, if p.is_dir() { "" } else { "" }, 17, MUTED);
+        }
+        c.label(
+            x + 2,
+            276,
+            86,
+            &p.file_name().unwrap_or_default().to_string_lossy(),
+            11,
+            false,
+            MUTED,
+        );
+    }
+    c.rect(34, 298, 558, 1, 0, LINE);
+    c.label(34, 331, 168, "Акцент", 15, true, TEXT);
+    for j in 0..5 {
+        let x = 370 + 51 * j;
+        let hot = c.hot(Hit(
+            x - 21,
+            311,
+            42,
+            40,
+            RailSettings(crate::config::Rail { tint: j as u8, ..r }),
+        ));
+        if hot || r.tint == j as u8 {
+            c.rect(x - 17, 314, 34, 34, 17, TEXT);
+            c.rect(x - 15, 316, 30, 30, 15, BG);
+        }
+        c.rect(x - 12, 319, 24, 24, 12, t.tint(j as u8));
+    }
+    c.label(34, 385, 230, "Панель", 15, true, TEXT);
+    for (j, right) in [false, true].into_iter().enumerate() {
+        c.button(
+            Hit(
+                360 + 119 * j as i32,
+                366,
+                112,
+                38,
+                RailSettings(crate::config::Rail { right, ..r }),
+            ),
+            if right { "Справа" } else { "Слева" },
+            right == r.right,
+        );
+    }
 }
+
 pub(super) fn draw(c: &mut Canvas, m: &Model, photo: Option<&Pixmap>) {
     let i = m.lesson;
-    if i == 0 {
-        return picker(c, m.config.theme, photo.is_some());
+    let r = m.config.rail;
+    c.language = r.language;
+    if i == 3 {
+        return finish(c);
     }
-    let title = if i == 1 {
-        "Первые шаги"
-    } else {
-        GROUPS[i - 2].0
-    };
-    c.label(30, 37, 405, title, 24, true, TEXT);
-    c.label(
-        477,
-        38,
-        86,
-        &format!("{}  /  {}", i, COUNT - 1),
-        14,
-        false,
-        MUTED,
-    );
-    link(c, Hit(565, 14, 44, 44, Close), "×");
-    c.rect(29, 69, 568, 1, 0, LINE);
-    if i == 1 {
-        let dev = crate::dev::active();
-        for (j, (icon, heading, key, body)) in [
-            (
-                "",
-                "Найди приложение",
-                if dev { "F8" } else { "Super + A" },
-                "Введи первые буквы названия и нажми Enter.",
-            ),
-            (
-                "",
-                "Открой Kitty",
-                if dev { "F6" } else { "Super + T" },
-                "Ctrl + Shift + → / ↓ делит окно. Ctrl + Shift + 3 даёт три панели.",
-            ),
-            (
-                "",
-                "Открой шторку",
-                if dev { "F9" } else { "Super + Space" },
-                "Включи трек и перейди в «Музыку» клавишей Tab.",
-            ),
-            (
-                "",
-                "Подбери обои",
-                "Super + Shift + W",
-                "Каждая тема запоминает свой фон. Галерея есть и слева.",
-            ),
-        ]
-        .into_iter()
-        .enumerate()
+    c.rect(0, 0, c.w, c.h, 20, BG);
+    link(c, Hit(565, 13, 44, 44, Close), "×");
+    if i == 0 {
+        c.image(253, 42, 120, 120, mark(m.config.theme));
+        c.center(313, 209, "Добро пожаловать в Nivra", 28, TEXT);
+        c.center(
+            313,
+            252,
+            "Освой управление окнами и выбери оформление.",
+            16,
+            MUTED,
+        );
+        for (j, name) in ["Русский", "Українська", "English", "Magyar"]
+            .iter()
+            .enumerate()
         {
-            let y = 106 + 83 * j as i32;
-            c.center(44, y, icon, 17, c.accent);
-            c.label(75, y, 312, heading, 17, true, TEXT);
-            c.label(442, y, 158, key, 14, true, c.accent);
-            c.label(75, y + 29, 515, body, 15, false, MUTED);
+            c.button(
+                Hit(
+                    37 + 140 * j as i32,
+                    305,
+                    132,
+                    42,
+                    RailSettings(crate::config::Rail {
+                        language: j as u8,
+                        ..r
+                    }),
+                ),
+                name,
+                r.language == j as u8,
+            );
         }
+        c.center(
+            313,
+            389,
+            "Вернуться сюда можно командой nivra tour.",
+            14,
+            MUTED,
+        );
     } else {
-        for (j, (key, desc)) in GROUPS[i - 2].1.iter().enumerate() {
-            let compact = crate::dev::active() && GROUPS[i - 2].0 == "Рабочие столы";
-            if compact && j == 0 {
+        let title = match i {
+            1 => "Горячие клавиши",
+            2 => "Оформление",
+            _ => GROUPS[i - HELP].0,
+        };
+        c.label(34, 38, 510, title, 24, true, TEXT);
+        if i == 1 {
+            let dev = crate::dev::active();
+            for (j, (desc, k)) in [
+                ("Открыть терминал", if dev { "F6" } else { "Super + Enter" }),
+                ("Найти приложение", if dev { "F8" } else { "Super + A" }),
+                ("Закрыть окно", "Alt + F4"),
+                (
+                    "Перейти на другой стол",
+                    if dev {
+                        "Ctrl + Alt + 1–0"
+                    } else {
+                        "Super + 1–0"
+                    },
+                ),
+                ("Открепить окно или вернуть в сетку", "Ctrl + W"),
+                ("Разделить Kitty вправо или вниз", "Ctrl + Shift + → / ↓"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let y = 96 + j as i32 * 48;
+                c.label(34, y, 350, desc, 15, false, TEXT);
+                let width = c.measure(k, 14, true) + 26;
+                c.rect(592 - width, y - 16, width, 32, 8, TILE);
+                c.center(592 - width / 2, y, k, 14, c.accent);
+            }
+            link(
+                c,
+                Hit(28, 364, 214, 44, Lesson(HELP)),
+                "Все сочетания клавиш  →",
+            );
+        } else if i == 2 {
+            appearance(c, m, photo.is_some());
+        } else {
+            for (j, (k, desc)) in GROUPS[i - HELP].1.iter().enumerate() {
+                let y = 86 + 27 * j as i32;
+                c.label(32, y, 308, desc, 14, false, TEXT);
                 c.label(
-                    30,
-                    394,
-                    570,
-                    "В dev    F3  Столы     F4  Панель     Ctrl + Alt + 1–0  Перейти",
+                    593 - c.measure(k, 14, true).min(250),
+                    y,
+                    251,
+                    k,
                     14,
                     true,
                     c.accent,
                 );
             }
-            let y = 94 + if compact { 25 } else { 28 } * j as i32;
-            c.label(30, y, 308, desc, 14, false, TEXT);
-            let x = 595 - c.measure(key, 14, true).min(254);
-            c.label(x, y, 254, key, 14, true, c.accent);
         }
     }
-    c.rect(29, 427, 568, 1, 0, LINE);
-    link(c, Hit(12, 435, 118, 44, Lesson(i - 1)), "←  Назад");
-    for j in 1..COUNT {
-        let x = 313 + (j as i32 - 4) * 24;
-        let hot = c.hot(Hit(x - 12, 435, 24, 44, Lesson(j)));
-        let d = if i == j { 14 } else { 5 };
+    c.rect(30, 423, 566, 1, 0, LINE);
+    if i > 0 {
+        link(c, Hit(16, 435, 126, 42, Lesson(previous(i))), "←  Назад");
+    }
+    let (start, end) = if i < HELP { (0, HELP) } else { (HELP, COUNT) };
+    for j in start..end {
+        let x = 313 + ((j - start) as i32 * 2 - (end - start) as i32 + 1) * 12;
+        let hot = c.hot(Hit(x - 12, 436, 24, 40, Lesson(j)));
+        let d = if i == j { 14 } else { 6 };
         c.rect(
             x - d / 2,
-            455,
+            453,
             d,
-            5,
-            2,
+            6,
+            3,
             if hot || i == j { c.accent } else { LINE },
         );
     }
-    link(
-        c,
-        Hit(456, 435, 155, 44, Lesson(i + 1)),
-        if i + 1 == COUNT {
-            "Готово"
-        } else if i == 1 {
-            "Все клавиши  →"
-        } else {
-            "Дальше  →"
-        },
+    let label = match i {
+        0 => "Начать",
+
+        n if n + 1 == COUNT => "К обзору",
+        _ => "Далее  →",
+    };
+    c.button(Hit(460, 436, 136, 40, Lesson(next(i))), label, true);
+}
+
+#[test]
+fn four_steps_without_forced_reference() {
+    assert_eq!([next(0), next(1), next(2), next(3)], [1, 2, 3, COUNT]);
+    assert_eq!(previous(HELP), 1);
+    assert_eq!(next(COUNT - 1), 1);
+    for (_, rows) in GROUPS {
+        assert!(rows.len() <= 13);
+    }
+}
+
+fn finish(c: &mut Canvas) {
+    let ink = 0xe6e4e1;
+    let muted = 0xb6afa7;
+    c.rect(0, 0, c.w, c.h, 20, 0x0e0f12);
+    c.label(28, 33, 420, "NIVRA · ПЕРВЫЙ ЗАПУСК", 13, true, muted);
+    let back = c.hot(Hit(466, 12, 134, 42, Lesson(2)));
+    c.center(536, 33, "←  Назад", 14, if back { ink } else { muted });
+    c.label(28, 95, 570, "Ты на месте.", 28, true, ink);
+    c.label(
+        28,
+        139,
+        570,
+        "Теперь сделай это пространство своим.",
+        18,
+        false,
+        muted,
     );
+    c.rect(28, 165, 570, 1, 0, 0x303135);
+    c.label(
+        28,
+        195,
+        570,
+        "Рабочий стол, рождённый из любопытства и созданный для тех,",
+        16,
+        false,
+        ink,
+    );
+    c.label(
+        28,
+        220,
+        570,
+        "кто предпочитает идти своим путём.",
+        16,
+        false,
+        ink,
+    );
+    c.label(28, 275, 570, "Nivra.", 20, true, ink);
+    c.label(28, 311, 570, "Создано emptyroom", 15, false, muted);
+    let roots = "С гордостью — с украинскими корнями";
+    c.label(28, 342, 520, roots, 15, false, muted);
+    let x = 38 + c.measure(roots, 15, false);
+    c.rect(x, 336, 20, 6, 0, 0x0057b7);
+    c.rect(x, 342, 20, 6, 0, 0xffd700);
+    let hot = c.hot(Hit(28, 390, 570, 48, Lesson(COUNT)));
+    c.rect(28, 390, 570, 48, 12, if hot { 0x393a3d } else { 0x252629 });
+    c.center(313, 414, "Войти в Nivra →", 17, ink);
+    c.center(313, 462, "Спасибо, что ты здесь.", 13, muted);
 }

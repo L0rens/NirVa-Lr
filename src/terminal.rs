@@ -53,7 +53,7 @@ fn options(theme: Theme) -> Vec<String> {
         "active_tab_font_style=bold".into(),
         "inactive_tab_font_style=normal".into(),
         "adjust_line_height=112%".into(),
-        "background_opacity=0.97".into(),
+        "background_opacity=0.92".into(),
     ];
     for (name, v) in [
         ("background", bg),

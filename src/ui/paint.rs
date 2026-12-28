@@ -63,6 +63,8 @@ pub struct Canvas<'a> {
     pub w: i32,
     pub h: i32,
     pub accent: u32,
+    pub base_accent: u32,
+    pub language: u8,
     scale: i32,
     fonts: &'a Fonts,
     hover: Option<Action>,
@@ -84,6 +86,8 @@ impl<'a> Canvas<'a> {
             scale,
             fonts,
             accent,
+            base_accent: accent,
+            language: 0,
             hover,
         }
     }
@@ -128,14 +132,14 @@ impl<'a> Canvas<'a> {
     fn color(&self, v: u32) -> u32 {
         if let Some(t) = crate::config::Theme::STYLES
             .into_iter()
-            .find(|t| t.accent() == self.accent)
+            .find(|t| t.accent() == self.base_accent)
             && let Some(i) = [BG, TILE, TEXT, MUTED, INK, LINE]
                 .iter()
                 .position(|&x| x == v)
         {
             return t.colors()[i];
         }
-        match (self.accent, v) {
+        match (self.base_accent, v) {
             (0x9d4736, BG) => 0xf8efdf,
             (0x9d4736, TILE) => 0xeee0ca,
             (0x9d4736, TEXT) => 0x403330,
@@ -175,6 +179,7 @@ impl<'a> Canvas<'a> {
         self.surface(0, 0, self.w, self.h, 20, BG, 241);
     }
     pub(super) fn measure(&self, s: &str, size: i32, bold: bool) -> i32 {
+        let s = super::i18n::tr(self.language, s);
         let px = (size * self.scale) as f32;
         (s.chars()
             .map(|c| {
@@ -193,6 +198,7 @@ impl<'a> Canvas<'a> {
     // Text positions use the visual centre line, in logical pixels.
     #[allow(clippy::too_many_arguments)]
     pub fn label(&mut self, x: i32, y: i32, max: i32, s: &str, size: i32, bold: bool, color: u32) {
+        let s = super::i18n::tr(self.language, s);
         let px = (size * self.scale) as f32;
         let f = &self.fonts.0[if s.starts_with(|ch: char| (0xf000..0xf300).contains(&(ch as u32))) {
             2

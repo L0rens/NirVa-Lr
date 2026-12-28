@@ -65,6 +65,24 @@ impl Theme {
         }
     }
 
+    pub fn tint(self, index: u8) -> u32 {
+        let dark = matches!(
+            self,
+            Self::Sumire | Self::Momo | Self::Yume | Self::Iris | Self::Mint | Self::Ember
+        );
+        match (index, dark) {
+            (1, true) => 0xffacc8,
+            (1, false) => 0xa4385b,
+            (2, true) => 0x99dbbd,
+            (2, false) => 0x256b55,
+            (3, true) => 0xabc7ff,
+            (3, false) => 0x385c99,
+            (4, true) => 0xffc68c,
+            (4, false) => 0x945020,
+            _ => self.accent(),
+        }
+    }
+
     pub fn accent(self) -> u32 {
         match self {
             Self::Sumire => 0xdaa6ff,
@@ -179,6 +197,10 @@ pub struct Rail {
     pub right: bool,
     pub clock: bool,
     pub numbers: bool,
+    #[serde(default)]
+    pub tint: u8,
+    #[serde(default)]
+    pub language: u8,
 }
 impl Default for Rail {
     fn default() -> Self {
@@ -188,6 +210,8 @@ impl Default for Rail {
             right: false,
             clock: true,
             numbers: true,
+            tint: 0,
+            language: 0,
         }
     }
 }
@@ -200,6 +224,7 @@ impl Rail {
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
+        r.language = r.language.min(3);
         r.width = r.width.clamp(34, 58);
         r.inset = r.inset.clamp(0, 32);
         r

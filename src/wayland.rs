@@ -52,6 +52,9 @@ struct Window {
     hover: Option<Action>,
     dirty: bool,
     cached: Option<tiny_skia::Pixmap>,
+    meter: crate::motion::Meter,
+    pending: bool,
+    animate: bool,
     entrance: Option<std::time::Instant>,
     section: Option<usize>,
 }
@@ -70,7 +73,7 @@ struct Shell {
     rail: crate::config::Rail,
     panel: crate::config::Panel,
     app: Controller,
-    shown: Option<(Page, WlOutput, bool)>,
+    shown: Option<(Page, WlOutput)>,
     toast: Option<(bool, WlOutput)>,
 }
 pub fn run() -> Result<()> {
@@ -115,29 +118,10 @@ pub fn run() -> Result<()> {
         toast: None,
     };
     loop {
-        let animating = shell.panel != crate::config::Panel::Rail
-            && shell.app.m.desktop.motion != 0
-            && shell.app.scan.elapsed().as_millis() < 240;
-        ev.dispatch(
-            Duration::from_millis(
-                if animating || shell.windows.iter().any(|w| w.entrance.is_some()) {
-                    16
-                } else {
-                    180
-                },
-            ),
-            &mut shell,
-        )?;
-        if animating {
-            for w in &mut shell.windows {
-                if w.kind == Kind::Bar {
-                    w.dirty = true
-                }
-            }
-        }
+        ev.dispatch(Duration::from_millis(180), &mut shell)?;
         shell.app.tick();
         shell.sync(&qh);
-        shell.draw()?;
+        shell.draw(&qh)?;
     }
 }
 impl Shell {
@@ -215,14 +199,7 @@ impl Shell {
                 let page = self.app.m.page.unwrap();
                 let narrow =
                     page == Page::Control && self.app.m.config.panel == crate::config::Panel::Rail;
-                let picking = page == Page::Tour && self.app.m.lesson == 0;
-                let (w, h) = if picking {
-                    (538, 194)
-                } else if narrow {
-                    (300, 606)
-                } else {
-                    ui::size(page)
-                };
+                let (w, h) = if narrow { (300, 606) } else { ui::size(page) };
                 let h = if page == Page::Control
                     && !narrow
                     && self.app.m.samples.back().is_some_and(|s| s.temp.is_some())
@@ -234,10 +211,6 @@ impl Shell {
                 layer.set_size(w as u32, h as u32);
                 layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
                 match page {
-                    Page::Tour if picking => {
-                        layer.set_anchor(Anchor::BOTTOM);
-                        layer.set_margin(0, 0, 32, 0)
-                    }
                     Page::Control | Page::History => {
                         layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
                         layer.set_margin(5, 12, 0, 0)
@@ -268,6 +241,9 @@ impl Shell {
             hover: None,
             dirty: true,
             cached: None,
+            meter: Default::default(),
+            pending: false,
+            animate: false,
             entrance: None,
             section: None,
         });
@@ -328,11 +304,7 @@ impl Shell {
                 }
             }
         }
-        let page = self
-            .app
-            .m
-            .page
-            .map(|p| (p, out.clone(), p == Page::Tour && self.app.m.lesson == 0));
+        let page = self.app.m.page.map(|p| (p, out.clone()));
         if page != self.shown {
             self.windows.retain(|w| w.kind != Kind::Popup);
             if page.is_some() {
@@ -351,7 +323,7 @@ impl Shell {
             self.toast = toast;
         }
     }
-    fn draw(&mut self) -> Result<()> {
+    fn draw(&mut self, qh: &QueueHandle<Self>) -> Result<()> {
         for win in &mut self.windows {
             if win.width < 1 || win.height < 1 {
                 continue;
@@ -374,7 +346,7 @@ impl Shell {
             if win.kind == Kind::Popup {
                 let section = match self.app.m.page {
                     Some(Page::Settings) => self.app.m.section,
-                    Some(Page::Tour) => self.app.m.lesson,
+                    Some(Page::Tour) => 0,
                     Some(Page::Dash) => self.app.m.tab,
                     _ => 0,
                 };
@@ -385,23 +357,41 @@ impl Shell {
                     win.dirty = true;
                 }
             }
-            if !dirty && !win.dirty && win.entrance.is_none() {
+            let m = &self.app.m;
+            let meter = win.kind == Kind::Popup
+                && m.desktop.spectrum
+                && (m.page == Some(Page::Player) || (m.page == Some(Page::Dash) && m.tab == 1))
+                && !(m.track.player.is_empty() && m.track.title.is_empty());
+            let bar = win.kind == Kind::Bar && self.panel != crate::config::Panel::Rail;
+            win.dirty |= dirty;
+            win.animate |= meter && self.app.meter_dirty;
+            if win.pending || !(win.dirty || win.animate || win.entrance.is_some()) {
                 continue;
             }
+            win.animate = false;
+            let phase = if m.desktop.motion == 0 {
+                1.
+            } else {
+                (self.app.scan.elapsed().as_secs_f32() / m.desktop.seconds()).min(1.)
+            };
             let v = View {
                 model: &self.app.m,
                 fonts: &self.app.fonts,
                 photo: self.app.photo.as_ref(),
                 hover: win.hover,
-                phase: (self.app.scan.elapsed().as_secs_f32() / 0.23).min(1.),
+                phase,
             };
-            let pix = if !dirty
-                && !win.dirty
+            let pix = if !win.dirty
+                && !bar
                 && let Some(pix) = win.cached.take()
             {
                 pix
             } else {
-                let (pix, hits) = v.render(win.kind, &win.name, win.width, win.height, win.scale);
+                let (mut pix, hits) =
+                    v.render(win.kind, &win.name, win.width, win.height, win.scale);
+                for px in pix.data_mut().as_chunks_mut::<4>().0 {
+                    px.swap(0, 2);
+                }
                 win.hits = hits;
                 pix
             };
@@ -409,6 +399,8 @@ impl Shell {
             let (buf, canvas) = self
                 .pool
                 .create_buffer(w, h, w * 4, wl_shm::Format::Argb8888)?;
+            // wl_shm slots may include alignment padding past the last pixel.
+            let canvas = &mut canvas[..pix.data().len()];
             let mut offset = 0;
             let mut alpha = 255;
             if let Some(start) = win.entrance {
@@ -436,21 +428,36 @@ impl Shell {
             }
             let start = if offset > 0 { shift } else { 0 };
             let source = if offset < 0 { shift } else { 0 };
-            for (dst, src) in canvas[start..]
-                .as_chunks_mut::<4>()
-                .0
-                .iter_mut()
-                .zip(pix.data()[source..].as_chunks::<4>().0)
-            {
-                let bgra = [src[2], src[1], src[0], src[3]];
-                if alpha == 255 {
-                    dst.copy_from_slice(&bgra)
-                } else {
-                    dst.copy_from_slice(&bgra.map(|v| (u16::from(v) * alpha / 255) as u8))
+            let len = canvas.len() - shift;
+            let dst = &mut canvas[start..start + len];
+            let src = &pix.data()[source..source + len];
+            if alpha == 255 {
+                dst.copy_from_slice(src);
+            } else {
+                for (d, s) in dst.iter_mut().zip(src) {
+                    *d = (u16::from(*s) * alpha / 255) as u8;
                 }
             }
-            win.cached = win.entrance.map(|_| pix);
+            let mut next = win.entrance.is_some() || (bar && phase < 1.);
+            if meter {
+                next |= win.meter.advance(&m.spectrum, std::time::Instant::now());
+                win.meter.paint(
+                    tiny_skia::PixmapMut::from_bytes(canvas, w as u32, h as u32).unwrap(),
+                    m.page == Some(Page::Player),
+                    win.scale,
+                    offset,
+                    m.accent,
+                    alpha,
+                );
+            } else {
+                win.meter = Default::default();
+            }
+            win.cached = (meter || win.entrance.is_some()).then_some(pix);
             let surface = win.layer.wl_surface();
+            if next {
+                surface.frame(qh, surface.clone());
+                win.pending = true;
+            }
             surface.set_buffer_scale(win.scale);
             surface.damage_buffer(0, 0, w, h);
             buf.attach_to(surface)?;
@@ -460,6 +467,7 @@ impl Shell {
         self.app.dirty = false;
         self.app.background = false;
         self.app.dash_dirty = false;
+        self.app.meter_dirty = false;
         self.app.hud_dirty = false;
         Ok(())
     }
@@ -512,20 +520,33 @@ impl Shell {
         }
         match key.keysym {
             _ if p == Page::Tour
-                && m.lesson == 0
+                && matches!(m.lesson, 0 | 2)
                 && key
                     .utf8
                     .as_deref()
                     .is_some_and(|s| matches!(s, "1" | "2" | "3" | "4" | "5")) =>
             {
                 let i = (key.utf8.unwrap().as_bytes()[0] - b'1') as usize;
-                self.app.act(Action::Style(crate::config::Theme::STYLES[i]));
+                if m.lesson == 0 {
+                    if i < 4 {
+                        let rail = m.config.rail;
+                        self.app.act(Action::RailSettings(crate::config::Rail {
+                            language: i as u8,
+                            ..rail
+                        }));
+                    }
+                } else {
+                    self.app.act(Action::Style(crate::config::Theme::STYLES[i]));
+                }
             }
-            Keysym::Up | Keysym::Left if p == Page::Tour => m.lesson = m.lesson.saturating_sub(1),
+            Keysym::Up | Keysym::Left if p == Page::Tour => {
+                let prev = ui::tour::previous(m.lesson);
+                self.app.act(Action::Lesson(prev));
+            }
             Keysym::Down | Keysym::Right | Keysym::Tab | Keysym::Return | Keysym::KP_Enter
                 if p == Page::Tour =>
             {
-                let next = m.lesson + 1;
+                let next = ui::tour::next(m.lesson);
                 self.app.act(Action::Lesson(next));
             }
             Keysym::Tab | Keysym::Right if p == Page::Dash => m.tab = (m.tab + 1) % 4,
@@ -609,7 +630,22 @@ impl CompositorHandler for Shell {
         _: wl_output::Transform,
     ) {
     }
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
+    fn frame(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        surface: &wl_surface::WlSurface,
+        _: u32,
+    ) {
+        if let Some(win) = self
+            .windows
+            .iter_mut()
+            .find(|w| w.layer.wl_surface() == surface)
+        {
+            win.pending = false;
+            win.animate = true;
+        }
+    }
     fn surface_enter(
         &mut self,
         _: &Connection,

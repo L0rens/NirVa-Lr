@@ -35,7 +35,7 @@ pub fn load(p: &Path, thumb: bool) -> Result<Pixmap> {
     );
     let img = ImageReader::open(p)?.with_guessed_format()?.decode()?;
     let img = if thumb {
-        img.resize_to_fill(420, 198, FilterType::Nearest)
+        img.resize_to_fill(420, 198, FilterType::Triangle)
     } else {
         img
     };
@@ -264,6 +264,7 @@ impl Gallery {
 }
 pub fn apply(m: &mut crate::model::Model, photo: Option<&Pixmap>) {
     m.accent = match m.config.theme {
+        t if m.config.rail.tint != 0 => t.tint(m.config.rail.tint),
         t if config::Theme::STYLES.contains(&t) => t.accent(),
         config::Theme::Yume | config::Theme::Sumi => m.config.theme.accent(),
         t => photo.map(accent).unwrap_or(t.accent()),

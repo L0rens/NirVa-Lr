@@ -21,6 +21,7 @@ pub struct Controller {
     pub scan: Instant,
     pub hud_dirty: bool,
     pub dash_dirty: bool,
+    pub meter_dirty: bool,
     media: services::media::Monitor,
     tx: Tx,
     adjust: Sender<String>,
@@ -58,6 +59,7 @@ impl Controller {
             scan: Instant::now(),
             hud_dirty: true,
             dash_dirty: true,
+            meter_dirty: false,
             media: services::media::start(tx.clone()),
             m,
             fonts,
@@ -71,11 +73,12 @@ impl Controller {
     }
     fn reload(&mut self) -> Result<()> {
         let c = Config::load()?;
-        let fonts = Fonts::load(&c.font)?;
         let photo = photo(&c)?;
+        if c.font != self.m.config.font {
+            self.fonts = Fonts::load(&c.font)?;
+        }
         self.m.config = c;
         walls::apply(&mut self.m, photo.as_ref());
-        self.fonts = fonts;
         self.photo = photo;
         self.background = true;
         let tx = self.tx.clone();
@@ -153,7 +156,7 @@ impl Controller {
             }
             Event::Spectrum(s) => {
                 self.m.spectrum = s;
-                self.dash_dirty = true;
+                self.meter_dirty = true;
                 return;
             }
             Event::Media(t) => {
@@ -234,10 +237,10 @@ impl Controller {
                 "wallpapers" => self.act(Action::Toggle(Page::Gallery)),
                 "tour" => self.act(Action::Lesson(0)),
                 "keys" => {
-                    if self.m.page == Some(Page::Tour) && self.m.lesson >= 2 {
+                    if self.m.page == Some(Page::Tour) && self.m.lesson >= crate::ui::tour::HELP {
                         self.m.page = None
                     } else {
-                        self.act(Action::Lesson(2))
+                        self.act(Action::Lesson(crate::ui::tour::HELP))
                     }
                 }
                 "calc" => {
@@ -323,7 +326,10 @@ impl Controller {
             }
             RailSettings(r) => {
                 match r.save() {
-                    Ok(()) => self.m.config.rail = r,
+                    Ok(()) => {
+                        self.m.config.rail = r;
+                        walls::apply(&mut self.m, self.photo.as_ref());
+                    }
                     Err(e) => self.toast(&e.to_string()),
                 }
                 return;
@@ -336,6 +342,9 @@ impl Controller {
                 if i < crate::ui::tour::COUNT {
                     self.m.lesson = i;
                     self.m.page = Some(Page::Tour);
+                    if i == 2 {
+                        self.act(Browse(0));
+                    }
                 } else {
                     self.m.page = None;
                 }
@@ -476,6 +485,9 @@ impl Controller {
                 return;
             }
             Style(t) => {
+                if self.m.gallery.busy {
+                    return;
+                }
                 let name = t.name();
                 if let Err(e) = walls::select(name).and_then(|_| self.reload()) {
                     self.toast(&e.to_string());

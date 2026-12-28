@@ -6,6 +6,7 @@ mod dev;
 mod fetch;
 mod install;
 mod model;
+mod motion;
 mod services;
 mod terminal;
 mod ui;

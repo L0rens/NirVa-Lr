@@ -107,7 +107,7 @@ pub fn start(tx: Tx) -> Monitor {
                     "--channels=1",
                     "--format=s16le",
                     "--rate=16000",
-                    "--latency-msec=70",
+                    "--latency-msec=32",
                 ])
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -117,8 +117,19 @@ pub fn start(tx: Tx) -> Monitor {
                 let sender = meter.clone();
                 let reader = thread::spawn(move || {
                     let mut block = [0u8; 2048];
-                    while pipe.read_exact(&mut block).is_ok() {
-                        if sender.send(Event::Spectrum(bands(&block))).is_err() {
+                    // Keep the full 64 ms analysis window, advance it by 20 ms.
+                    let mut last = [0.; 32];
+                    loop {
+                        block.copy_within(640.., 0);
+                        if pipe.read_exact(&mut block[1408..]).is_err() {
+                            break;
+                        }
+                        let next = bands(&block);
+                        if next == last {
+                            continue;
+                        }
+                        last = next;
+                        if sender.send(Event::Spectrum(next)).is_err() {
                             break;
                         }
                     }
@@ -131,8 +142,9 @@ pub fn start(tx: Tx) -> Monitor {
                 let _ = reader.join();
                 let _ = meter.send(Event::Spectrum([0.; 32]));
             }
-            while watch.load(Ordering::Relaxed) {
-                thread::sleep(Duration::from_millis(100))
+            // Recover after a sound server restart without reopening the widget.
+            if watch.load(Ordering::Relaxed) {
+                thread::sleep(Duration::from_secs(1));
             }
         }
     });
