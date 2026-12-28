@@ -256,6 +256,12 @@ pub fn start(tx: Tx) -> mpsc::Sender<String> {
         let _ = tx.send(Event::Stats(stats()));
         loop {
             match recv.recv_timeout(Duration::from_secs(5)) {
+                Ok(_) if crate::dev::active() => {
+                    let _ = tx.send(Event::Cmd(
+                        "osd Управление устройствами отключено в dev".into(),
+                    ));
+                    continue;
+                }
                 Ok(key) => {
                     let result = if let Some(v) =
                         key.strip_prefix("vol").and_then(|v| v.parse::<u8>().ok())

@@ -1,0 +1,215 @@
+// The parent compositor stays reachable only as the Wayland backend.
+// This separates desktop settings, not the user's filesystem permissions.
+use crate::{
+    config, install,
+    services::{Event, Tx},
+};
+use anyhow::{Context, Result, ensure};
+use std::{
+    env, fs,
+    os::unix::fs::{FileTypeExt, symlink},
+    path::PathBuf,
+    process::Command,
+    thread,
+    time::Duration,
+};
+
+pub fn active() -> bool {
+    env::var_os("NIVRA_DEV").is_some()
+}
+
+fn profile(lua: bool, size: &str) -> String {
+    let source = if lua {
+        include_str!("../profile/hyprland.lua")
+    } else {
+        include_str!("../profile/hyprland.conf")
+    };
+    let mut s = source
+        .lines()
+        .filter(|l| {
+            !["hypridle", "hyprlock", "systemctl"]
+                .iter()
+                .any(|x| l.contains(x))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        .replace("preferred", size)
+        .replace("~/.local/bin/nivra", "nivra");
+    for (key, cmd) in [
+        ("F6", "kitty fish"),
+        ("F7", "nivra tour"),
+        ("F8", "nivra launcher"),
+        ("F9", "nivra dashboard"),
+    ] {
+        if lua {
+            s += &format!("\nexec(\"{key}\", \"{cmd}\")");
+        } else {
+            s += &format!("\nbind = , {key}, exec, {cmd}");
+        }
+    }
+    s.push_str(if lua {
+        "\nhl.bind(\"F5\", hl.dsp.exit())\n"
+    } else {
+        "\nbind = , F5, exit,\n"
+    });
+    s
+}
+pub fn run() -> Result<()> {
+    let mut size = "1920x1080";
+    let mut sway = false;
+    for arg in env::args().skip(2) {
+        match arg.as_str() {
+            "--sway" => sway = true,
+            "--2k" | "2560x1440" => size = "2560x1440",
+            "1280x720" => size = "1280x720",
+            "1920x1080" => size = "1920x1080",
+            _ => anyhow::bail!("nivra dev [1280x720 | 1920x1080 | --2k] [--sway]"),
+        }
+    }
+    ensure!(!active(), "Окно разработки уже открыто");
+    let runtime =
+        PathBuf::from(env::var_os("XDG_RUNTIME_DIR").context("Запусти из сеанса Wayland")?);
+    let display = runtime.join(env::var_os("WAYLAND_DISPLAY").context("Открой терминал в HyDE")?);
+    ensure!(
+        display.is_absolute() && display.metadata()?.file_type().is_socket(),
+        "Нет сокета Wayland"
+    );
+    let state = env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or(PathBuf::from(env::var_os("HOME").context("Нет HOME")?).join(".local/state"))
+        .join("nivra/dev");
+    fs::create_dir_all(&state)?;
+    let _lock = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(state.join("lock"))?;
+    _lock.try_lock().context("Уже запущен nivra dev")?;
+    let home = state.join("home");
+    let conf = home.join(".config/hypr");
+    fs::create_dir_all(&conf)?;
+    let toml = conf.join("nivra.toml");
+    if !toml.exists() {
+        fs::write(&toml, config::DEFAULT)?;
+    }
+    let private = tempfile::Builder::new()
+        .prefix("nv-")
+        .tempdir_in(&runtime)?;
+    let dir = private.path();
+    symlink(env::current_exe()?, dir.join("nivra"))?;
+    symlink(&display, dir.join("parent-wayland"))?;
+    let mut paths = vec![dir.to_owned()];
+    paths.extend(env::split_paths(&env::var_os("PATH").unwrap_or_default()));
+    let mut cmd = Command::new("dbus-run-session");
+    cmd.arg("--");
+    if sway {
+        let cfg = dir.join("sway.conf");
+        fs::write(
+            &cfg,
+            format!(
+                "output * mode {size}\nexec nivra run\nbindsym F6 exec kitty fish\nbindsym F7 exec nivra tour\nbindsym F8 exec nivra launcher\nbindsym F9 exec nivra dashboard\nbindsym F5 exit\n"
+            ),
+        )?;
+        cmd.args(["sway", "-c"])
+            .arg(cfg)
+            .env("WLR_BACKENDS", "wayland")
+            .env("WLR_WL_OUTPUTS", "1");
+    } else {
+        let version = Command::new("Hyprland")
+            .arg("--version")
+            .output()
+            .context("Не найден Hyprland. Для Sway есть nivra dev --sway")?;
+        let lua = install::modern(&String::from_utf8_lossy(&version.stdout))?;
+        let cfg = dir.join(if lua { "hyprland.lua" } else { "hyprland.conf" });
+        fs::write(&cfg, profile(lua, size))?;
+        cmd.args(["Hyprland", "--config"])
+            .arg(cfg)
+            .env("AQ_BACKENDS", "wayland")
+            .env("HYPRLAND_NO_SD_VARS", "1")
+            .env("HYPRLAND_NO_SD_NOTIFY", "1");
+    }
+    for k in [
+        "DISPLAY",
+        "HYPRLAND_INSTANCE_SIGNATURE",
+        "SWAYSOCK",
+        "I3SOCK",
+        "WAYLAND_SOCKET",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "DBUS_STARTER_ADDRESS",
+        "XDG_SEAT",
+        "XDG_VTNR",
+        "XDG_SESSION_ID",
+        "NOTIFY_SOCKET",
+        "PULSE_SERVER",
+        "PIPEWIRE_REMOTE",
+        "KITTY_LISTEN_ON",
+        "UWSM_ID",
+    ] {
+        cmd.env_remove(k);
+    }
+    let log = state.join("session.log");
+    let out = fs::File::create(&log)?;
+    println!(
+        "Nivra dev · {size}   F6 Kitty   F7 Обучение   F8 Поиск   F9 Обзор\nНастройки: {}\nЛог: {}\nВыйти: F5 внутри окна",
+        toml.display(),
+        log.display()
+    );
+    let status = cmd
+        .current_dir(&home)
+        .env("NIVRA_DEV", "1")
+        .env("PATH", env::join_paths(paths)?)
+        .env("HOME", &home)
+        .env("XDG_RUNTIME_DIR", dir)
+        .env("WAYLAND_DISPLAY", "parent-wayland")
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .env("XDG_DATA_HOME", home.join(".local/share"))
+        .env("XDG_CACHE_HOME", home.join(".cache"))
+        .env("XDG_STATE_HOME", home.join(".local/state"))
+        .stdout(out.try_clone()?)
+        .stderr(out)
+        .status()
+        .context("Не удалось запустить dbus-run-session")?;
+    ensure!(
+        status.success(),
+        "Ошибка запуска ({status}). Подробности в {}",
+        log.display()
+    );
+    Ok(())
+}
+
+pub fn watch(tx: Tx) -> Result<()> {
+    let file = config::base()?.join("hypr/nivra.toml");
+    thread::spawn(move || {
+        let mut old = fs::read(&file).ok();
+        loop {
+            thread::sleep(Duration::from_millis(650));
+            let new = fs::read(&file).ok();
+            if new.is_some() && old != new {
+                old = new;
+                if tx.send(Event::Cmd("reload".into())).is_err() {
+                    break;
+                }
+            }
+        }
+    });
+    Ok(())
+}
+#[test]
+fn nested_profiles() {
+    for lua in [false, true] {
+        let p = profile(lua, "2560x1440");
+        for bad in [
+            "hypridle",
+            "hyprlock",
+            "systemctl",
+            "~/.local/bin",
+            "preferred",
+        ] {
+            assert!(!p.contains(bad));
+        }
+        for required in ["2560x1440", "F7", "F5", "nivra"] {
+            assert!(p.contains(required));
+        }
+    }
+}

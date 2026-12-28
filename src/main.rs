@@ -1,6 +1,7 @@
 mod calc;
 mod config;
 mod controller;
+mod dev;
 mod fetch;
 mod install;
 mod model;
@@ -11,6 +12,8 @@ use anyhow::{Result, bail};
 fn main() -> Result<()> {
     let key = std::env::args().nth(1).unwrap_or_default();
     match key.as_str() {
+        "dev" => dev::run(),
+        "install" | "restore" if dev::active() => bail!("Установка отключена в режиме dev"),
         "theme" if std::env::args().nth(2).is_some() => {
             services::walls::select(&std::env::args().nth(2).unwrap())?;
             let _ = services::send("reload");
@@ -28,7 +31,7 @@ fn main() -> Result<()> {
         | "mute" | "mic" | "brighter" | "dimmer" | "play" | "prev" | "next" => services::send(&key),
         "" | "--help" | "-h" => {
             println!(
-                "Nivra   {}\nnivra doctor | install | restore\nnivra wallpaper add FILE... | list | reset\nnivra run | wallpapers | launcher | control | calendar | history | power | close\nnivra tour | keys | dashboard | media | performance | workspaces | windows | hud | focus | scratch\nnivra theme | reload | dnd | louder | quieter | mute | mic | brighter | dimmer | play | prev | next | shot | area",
+                "Nivra   {}\nnivra dev [1280x720 | 1920x1080 | --2k] [--sway]\nnivra doctor | install | restore\nnivra wallpaper add FILE... | list | reset\nnivra run | wallpapers | launcher | control | calendar | history | power | close\nnivra tour | keys | dashboard | media | performance | workspaces | windows | hud | focus | scratch\nnivra theme | reload | dnd | louder | quieter | mute | mic | brighter | dimmer | play | prev | next | shot | area",
                 env!("CARGO_PKG_VERSION")
             );
             Ok(())

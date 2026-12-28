@@ -20,7 +20,7 @@ fn found(name: &str) -> bool {
             .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
     })
 }
-fn modern(version: &str) -> Result<bool> {
+pub(crate) fn modern(version: &str) -> Result<bool> {
     for token in version.split_whitespace() {
         let mut parts = token.trim_start_matches('v').split('.');
         if let (Some(a), Some(b)) = (parts.next(), parts.next())

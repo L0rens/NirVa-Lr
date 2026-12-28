@@ -81,6 +81,9 @@ pub fn run() -> Result<()> {
     let shm = Shm::bind(&globals, &qh)?;
     let (tx, rx) = channel::channel();
     let _lock = services::listen(tx.clone())?;
+    if crate::dev::active() {
+        crate::dev::watch(tx.clone())?;
+    }
     handle
         .insert_source(rx, |e, _, s| {
             if let channel::Event::Msg(e) = e {

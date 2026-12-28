@@ -272,6 +272,10 @@ impl Controller {
         use Action::*;
         self.dirty = true;
         let c = &self.m.config;
+        if crate::dev::active() && matches!(a, Power(_) | Network | Bluetooth | Mixer) {
+            self.toast("В режиме разработки это действие отключено");
+            return;
+        }
         let cmd = match a {
             Set(k, n) => {
                 let _ = self.adjust.send(format!("{k}{n}"));
