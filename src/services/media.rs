@@ -44,7 +44,7 @@ fn decode_path(uri: &str) -> Option<String> {
 }
 fn current(cache: &mut (String, Option<Arc<Pixmap>>)) -> Option<Track> {
     let fmt = "{{title}}\t{{artist}}\t{{playerName}}\t{{status}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}";
-    let out = crate::dev::device_command("playerctl")
+    let out = command("playerctl")
         .args(["metadata", "--format", fmt])
         .output()
         .ok()?;
@@ -164,4 +164,57 @@ fn silent() {
         decode_path("file:///tmp/Album%20art.png").as_deref(),
         Some("/tmp/Album art.png")
     );
+}
+
+// Bind reads and transport commands to one explicit MPRIS instance.
+// Otherwise playerctl can skip a browser for Next but use it for metadata.
+fn preferred(players: &str) -> Option<&str> {
+    players
+        .lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .min_by_key(|name| {
+            let base = name.split('.').next().unwrap_or_default();
+            if base.eq_ignore_ascii_case("spotify") {
+                0
+            } else if base.eq_ignore_ascii_case("spotifyd") {
+                1
+            } else {
+                2
+            }
+        })
+}
+
+pub(super) fn command(bin: &str) -> std::process::Command {
+    let mut cmd = crate::dev::device_command(bin);
+    if bin == "playerctl"
+        && let Ok(list) = crate::dev::device_command(bin).arg("--list-all").output()
+        && list.status.success()
+        && let Ok(names) = std::str::from_utf8(&list.stdout)
+        && let Some(player) = preferred(names)
+    {
+        cmd.arg("--player").arg(player);
+    }
+    cmd
+}
+
+#[test]
+fn spotify_wins_over_browser_in_either_order() {
+    for names in [
+        "firefox.instance_1\nspotify\n",
+        "spotify\nchromium.instance42",
+        "spotifyd\nspotify",
+    ] {
+        assert_eq!(preferred(names), Some("spotify"));
+    }
+    assert_eq!(
+        preferred("firefox\nSpotify.instance7"),
+        Some("Spotify.instance7")
+    );
+    assert_eq!(preferred("firefox\nspotifyd"), Some("spotifyd"));
+    assert_eq!(
+        preferred("firefox.instance_1\nchromium"),
+        Some("firefox.instance_1")
+    );
+    assert_eq!(preferred("  \n"), None);
 }

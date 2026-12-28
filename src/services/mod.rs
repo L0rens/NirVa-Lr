@@ -64,15 +64,16 @@ pub fn listen(tx: Tx) -> Result<fs::File> {
 }
 pub fn run(argv: &[String], tx: Tx) {
     let Some(bin) = argv.first() else { return };
-    let mut cmd = crate::dev::device_command(bin);
-    cmd.args(&argv[1..]);
-    if bin == "xdg-open"
-        && let Some(home) = env::var_os("HOME")
-    {
-        cmd.current_dir(home);
-    }
     let name = bin.clone();
+    let args = argv[1..].to_vec();
     thread::spawn(move || {
+        let mut cmd = media::command(&name);
+        cmd.args(args);
+        if name == "xdg-open"
+            && let Some(home) = env::var_os("HOME")
+        {
+            cmd.current_dir(home);
+        }
         let reason = match cmd.status() {
             Ok(status) if status.success() => return,
             Ok(status) => format!("{name}: {status}"),

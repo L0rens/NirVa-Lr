@@ -170,7 +170,7 @@ fn watch(tx: Tx) {
     }
 }
 fn read(cmd: &str, args: &[&str]) -> Option<String> {
-    let out = crate::dev::device_command(cmd)
+    let out = super::media::command(cmd)
         .args(args)
         .env("LC_NUMERIC", "C")
         .output()
