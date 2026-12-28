@@ -1,4 +1,5 @@
 pub mod apps;
+pub mod dj;
 pub mod media;
 pub mod metrics;
 pub mod notify;
@@ -11,6 +12,8 @@ use smithay_client_toolkit::reexports::calloop::channel::Sender;
 use std::{env, fs, os::unix::net::UnixDatagram, path::PathBuf, process::Command, thread};
 
 pub enum Event {
+    Decks(Option<Vec<dj::Stream>>),
+    DjCenter,
     Sample(metrics::Sample),
     Media(media::Track),
     Spectrum([f32; 32]),

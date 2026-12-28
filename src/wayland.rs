@@ -551,6 +551,18 @@ impl Shell {
                 let next = ui::tour::next(m.lesson);
                 self.app.act(Action::Lesson(next));
             }
+            Keysym::Home | Keysym::End | Keysym::Insert
+                if p == Page::Dash
+                    && m.tab == 1
+                    && m.streams.as_ref().is_some_and(|s| s.len() >= 2) =>
+            {
+                let pos = match key.keysym {
+                    Keysym::Home => 0,
+                    Keysym::End => 100,
+                    _ => 50,
+                };
+                self.app.act(Action::Set("fade", pos));
+            }
             Keysym::Tab | Keysym::Right if p == Page::Dash => m.tab = (m.tab + 1) % 4,
             Keysym::Left if p == Page::Dash => m.tab = (m.tab + 3) % 4,
             Keysym::BackSpace if p == Page::Gallery => self.app.act(Action::Browse(2)),

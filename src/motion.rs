@@ -43,7 +43,7 @@ impl Meter {
         let (x, y, r, amp, width) = if compact {
             (91., 89., 57., 17., 2.8)
         } else {
-            (201., 222., 101., 32., 4.5)
+            (201., 202., 99., 27., 4.5)
         };
         let mut b = PathBuilder::new();
         for i in 0..64 {

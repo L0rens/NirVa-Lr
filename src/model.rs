@@ -112,6 +112,7 @@ pub enum Action {
     Network,
     Bluetooth,
     Mixer,
+    Deck(usize),
     Theme,
     Dnd,
     Clear,
@@ -127,6 +128,9 @@ pub const POWER: [&str; 5] = [
     "Выключить",
 ];
 pub struct Model {
+    pub streams: Option<Vec<crate::services::dj::Stream>>,
+    pub decks: [u32; 2],
+    pub fade: u8,
     pub desktop: crate::desktop::Desktop,
     pub draft: crate::desktop::Desktop,
     pub section: usize,
@@ -157,6 +161,9 @@ pub struct Model {
 impl Model {
     pub fn new(config: Config) -> Self {
         Self {
+            streams: None,
+            decks: [u32::MAX; 2],
+            fade: 50,
             desktop: Default::default(),
             draft: Default::default(),
             section: 0,

@@ -331,7 +331,7 @@ fn route(
                 cmd.env("DBUS_SESSION_BUS_ADDRESS", bus);
             }
         }
-        "wpctl" | "parec" | "pavucontrol" | "kitty" | "cava" => {
+        "pactl" | "wpctl" | "parec" | "pavucontrol" | "kitty" | "cava" => {
             cmd.env("PIPEWIRE_RUNTIME_DIR", &runtime)
                 .env("PULSE_SERVER", PathBuf::from(runtime).join("pulse/native"));
         }
@@ -367,7 +367,7 @@ fn route_only_selected_clients() {
                 assert_eq!(vars.len(), 1);
                 assert_eq!(vars["DBUS_SESSION_BUS_ADDRESS"], "unix:path=/test");
             }
-            "wpctl" | "parec" | "pavucontrol" | "kitty" | "cava" => {
+            "pactl" | "wpctl" | "parec" | "pavucontrol" | "kitty" | "cava" => {
                 assert_eq!(vars.len(), 2);
                 assert_eq!(vars["PULSE_SERVER"], "/run/test/pulse/native");
                 assert_eq!(vars["PIPEWIRE_RUNTIME_DIR"], "/run/test");

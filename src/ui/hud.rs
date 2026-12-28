@@ -249,7 +249,10 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                 }
             }
         }
-        1 => media(c, m, false),
+        1 => {
+            media(c, m, false);
+            decks(c, m);
+        }
         2 => {
             let rate = m.samples.iter().map(|s| s.rx + s.tx).fold(1., f32::max);
             for i in 0..4 {
@@ -360,7 +363,7 @@ pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
     let (cx, cy, x, y, w) = if compact {
         (91, 89, 188, 33, 276)
     } else {
-        (201, 222, 389, 135, 388)
+        (201, 202, 389, 135, 388)
     };
     if compact {
         let hot = c.hot(Hit(430, 5, 43, 39, Mixer));
@@ -714,4 +717,62 @@ fn mixer_is_available_in_both_players() {
             }
         }
     }
+}
+
+fn decks(c: &mut Canvas, m: &Model) {
+    c.rect(28, 341, 810, 1, 0, LINE);
+    let Some(list) = &m.streams else {
+        c.center(
+            433,
+            363,
+            if crate::dev::isolated() {
+                "DJ   ·   nivra dev --devices"
+            } else {
+                "DJ   ·   Для сведения нужен pactl и сервер PulseAudio или PipeWire Pulse"
+            },
+            13,
+            MUTED,
+        );
+        return;
+    };
+    if list.len() < 2 {
+        c.center(
+            433,
+            363,
+            "DJ   ·   Запусти звук в двух приложениях для сведения",
+            13,
+            MUTED,
+        );
+        return;
+    }
+    for (i, x) in [36, 612].into_iter().enumerate() {
+        if let Some(s) = list.iter().find(|s| s.id == m.decks[i]) {
+            let hot = list.len() > 2 && c.hot(Hit(x, 344, 215, 38, Deck(i)));
+            c.rect(x, 351, 26, 24, 7, c.accent);
+            c.center(x + 13, 363, if i == 0 { "A" } else { "B" }, 14, INK);
+            c.label(
+                x + 36,
+                363,
+                154,
+                &s.name,
+                14,
+                true,
+                if hot { c.accent } else { TEXT },
+            );
+            if list.len() > 2 {
+                c.center(x + 200, 363, "›", 18, MUTED)
+            }
+        }
+    }
+    c.rect(283, 361, 300, 4, 2, LINE);
+    for i in 0..=20 {
+        let h = if i % 5 == 0 { 17 } else { 9 };
+        c.rect(283 + i * 15, 363 - h / 2, 1, h, 0, MUTED);
+    }
+    for i in 0..=100 {
+        c.hot(Hit(282 + i * 3, 345, 3, 36, Set("fade", i as u8)));
+    }
+    let x = 283 + i32::from(m.fade) * 3;
+    c.rect(x - 8, 350, 16, 26, 4, c.accent);
+    c.rect(x - 1, 354, 2, 18, 1, INK);
 }

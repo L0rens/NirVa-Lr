@@ -1,3 +1,4 @@
+use crate::services::dj::Request;
 use crate::{
     config::Config,
     model::{Action, Model, Page, percent},
@@ -24,6 +25,8 @@ pub struct Controller {
     pub meter_dirty: bool,
     media: services::media::Monitor,
     tx: Tx,
+    dj: Sender<Request>,
+    dj_poll: Option<Instant>,
     adjust: Sender<String>,
     closed: Sender<(u32, u32)>,
 }
@@ -66,6 +69,8 @@ impl Controller {
             photo,
             dirty: true,
             background: false,
+            dj: services::dj::start(tx.clone()),
+            dj_poll: None,
             adjust: system::start(tx.clone()),
             closed: notify::start(tx.clone()),
             tx,
@@ -114,6 +119,14 @@ impl Controller {
             self.hud_dirty = true;
             self.dash_dirty = true;
         }
+        if self.m.page == Some(Page::Dash) && self.m.tab == 1 && !crate::dev::isolated() {
+            if self.dj_poll.is_none_or(|t| now >= t) {
+                self.dj_poll = Some(now + Duration::from_secs(2));
+                let _ = self.dj.send(Request::Scan);
+            }
+        } else if self.dj_poll.take().is_some() {
+            let _ = self.dj.send(Request::Reset);
+        }
         let playing =
             self.m.page == Some(Page::Player) || self.m.page == Some(Page::Dash) && self.m.tab == 1;
         self.media.set(
@@ -141,6 +154,19 @@ impl Controller {
     }
     pub fn event(&mut self, e: Event) {
         match e {
+            Event::DjCenter => self.m.fade = 50,
+            Event::Decks(streams) => {
+                let list = streams.as_deref().unwrap_or_default();
+                for i in 0..2 {
+                    if !list.iter().any(|s| s.id == self.m.decks[i]) {
+                        self.m.decks[i] = list
+                            .iter()
+                            .find(|s| s.id != self.m.decks[1 - i])
+                            .map_or(u32::MAX, |s| s.id);
+                    }
+                }
+                self.m.streams = streams;
+            }
             Event::Sample(s) => {
                 self.m.samples.push_back(s);
                 if self.m.samples.len() > 60 {
@@ -333,6 +359,28 @@ impl Controller {
                     }
                     Err(e) => self.toast(&e.to_string()),
                 }
+                return;
+            }
+            Deck(i) => {
+                if let Some(list) = &self.m.streams
+                    && list.len() > 2
+                    && let Some(n) = list.iter().position(|s| s.id == self.m.decks[i])
+                    && let Some(t) = list
+                        .iter()
+                        .cycle()
+                        .skip(n + 1)
+                        .take(list.len())
+                        .find(|s| s.id != self.m.decks[1 - i])
+                {
+                    let _ = self.dj.send(Request::Reset);
+                    self.m.decks[i] = t.id;
+                    self.m.fade = 50;
+                }
+                return;
+            }
+            Set("fade", n) => {
+                self.m.fade = n;
+                let _ = self.dj.send(Request::Fade(self.m.decks, n));
                 return;
             }
             Set(k, n) => {
