@@ -10,7 +10,7 @@ pub const TILE: u32 = 0x2d2936;
 pub const TEXT: u32 = 0xf5f2ee;
 pub const MUTED: u32 = 0xbfb8c8;
 pub const INK: u32 = 0x1b1821;
-pub struct Fonts([Font; 2]);
+pub struct Fonts([Font; 3]);
 impl Fonts {
     pub fn load(name: &str) -> Result<Self> {
         let load = |style: &str| -> Result<Font> {
@@ -31,7 +31,15 @@ impl Fonts {
                 .find(|f| f.has_glyph('Я') && f.has_glyph('a'))
                 .context("Установи Noto Sans или DejaVu Sans")
         };
-        Ok(Self([load("Regular")?, load("Bold")?]))
+        Ok(Self([
+            load("Regular")?,
+            load("Bold")?,
+            Font::from_bytes(
+                include_bytes!("../../assets/icons.ttf") as &[u8],
+                Default::default(),
+            )
+            .map_err(anyhow::Error::msg)?,
+        ]))
     }
 }
 #[derive(Clone, Copy)]
@@ -111,7 +119,15 @@ impl<'a> Canvas<'a> {
     fn measure(&self, s: &str, size: i32, bold: bool) -> i32 {
         let px = (size * self.scale) as f32;
         (s.chars()
-            .map(|c| self.fonts.0[bold as usize].metrics(c, px).advance_width)
+            .map(|c| {
+                self.fonts.0[if s.starts_with(|ch: char| (0xf000..0xf300).contains(&(ch as u32))) {
+                    2
+                } else {
+                    bold as usize
+                }]
+                .metrics(c, px)
+                .advance_width
+            })
             .sum::<f32>()
             / self.scale as f32)
             .ceil() as i32
@@ -120,7 +136,11 @@ impl<'a> Canvas<'a> {
     #[allow(clippy::too_many_arguments)]
     pub fn label(&mut self, x: i32, y: i32, max: i32, s: &str, size: i32, bold: bool, color: u32) {
         let px = (size * self.scale) as f32;
-        let f = &self.fonts.0[bold as usize];
+        let f = &self.fonts.0[if s.starts_with(|ch: char| (0xf000..0xf300).contains(&(ch as u32))) {
+            2
+        } else {
+            bold as usize
+        }];
         let mut pen = (x * self.scale) as f32;
         let end = ((x + max) * self.scale) as f32;
         let base = y * self.scale + (px * 0.35).round() as i32;

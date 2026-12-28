@@ -18,54 +18,70 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
     let mut block = |x: i32, w: i32| {
         c.rect(x, 1, w, c.h - 2, 17, BG);
     };
-    if split {
-        let extra = if m.stats.battery.is_some() && width > 1350 {
-            180
-        } else if width > 1110 && !m.desktops.layout.is_empty() {
-            55
+    let space = if dock { 227 } else { start - 12 };
+    let lw = if dock || width < 700 {
+        48
+    } else {
+        space.min(if m.desktops.title.is_empty() {
+            195
         } else {
-            0
-        };
-        block(0, 200);
+            (m.desktops.title.chars().count() as i32 * 10 + 84).min(325)
+        })
+    };
+    let s = &m.stats;
+    let net = if s.network.is_empty() {
+        0
+    } else {
+        (s.network.chars().count() as i32 * 9 + 40).min(111)
+    };
+    let needed = net
+        + 38 * i32::from(!m.desktops.layout.is_empty())
+        + 68 * i32::from(s.volume.is_some())
+        + 68 * i32::from(s.battery.is_some());
+    let rw = space
+        .min(if needed == 0 { 230 } else { needed + 66 })
+        .max(105);
+    if split {
+        block(0, lw);
         block(start, work);
-        block(right - 238 - extra, 238 + extra)
+        block(right - rw, rw)
     } else {
         block(left, width)
     }
     let start = if width < 700 { left + 46 } else { start };
-    let tile = if dock {
-        52
-    } else if width < 700 {
-        38
-    } else {
-        119
-    };
-    if c.hot(Hit(left + 2, 1, tile, 40, Toggle(Page::Launcher))) {
-        c.rect(left + 3, 4, tile - 2, 36, 0, TILE)
-    }
-    c.logo(left + 13, h, c.accent);
-    if tile > 60 {
-        c.label(left + 44, h, 75, "Nivra", 16, true, TEXT)
-    }
-    if width > 700 {
-        let x = left + tile;
-        c.hot(Hit(x, 1, 44, 40, Terminal));
-        c.rect(x, 12, 1, 20, 0, LINE);
-        c.center(x + 25, h, ">_", 15, c.accent);
-        if !dock && width > 960 {
-            c.hot(Hit(x + 43, 1, 36, 40, Toggle(Page::Gallery)));
-            c.rect(x + 50, h - 7, 18, 14, 4, MUTED);
-            c.rect(x + 52, h - 5, 14, 10, 2, BG);
-            c.rect(x + 54, h - 3, 4, 4, 2, c.accent);
-            c.rect(x + 59, h, 6, 4, 2, MUTED)
-        }
+    c.hot(Hit(left, 0, 45, 44, Toggle(Page::Launcher)));
+    c.center(left + 24, h, "", 18, c.accent);
+    if lw > 90 {
+        c.hot(Hit(left + 45, 0, lw - 45, 44, Terminal));
+        c.label(
+            left + 49,
+            h,
+            lw - 60,
+            if m.desktops.title.is_empty() {
+                "Рабочий стол"
+            } else {
+                &m.desktops.title
+            },
+            14,
+            true,
+            TEXT,
+        );
     }
     if split {
         c.hot(Hit(start, 0, work, 6, Toggle(Page::Dash)));
     }
     for i in 0..count {
         let x = start + 6 + step * i;
-        if x + step > right - if width > 700 { 230 } else { 100 } {
+        if x + step
+            > right
+                - if dock {
+                    230
+                } else if width >= 700 {
+                    rw
+                } else {
+                    100
+                }
+        {
             break;
         }
         let n = i as i64 + 1;
@@ -78,7 +94,7 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
                 7 + padding,
                 step - 4,
                 30 - padding * 2,
-                11,
+                15,
                 if on { c.accent } else { TILE },
             )
         }
@@ -100,60 +116,64 @@ pub fn bar(c: &mut Canvas, m: &Model, output: &str, phase: f32) {
             c.rect(x + step / 2 - 5, 35, 10, 2, 0, c.accent)
         }
     }
-    c.hot(Hit(right - 83, 0, 83, c.h, Toggle(Page::Calendar)));
-    c.center(
-        right - 43,
-        h,
-        &if m.config.hud {
-            m.clock.format("%d.%m").to_string()
-        } else {
-            m.clock.format("%H:%M").to_string()
-        },
-        16,
-        TEXT,
-    );
-    if width < 700 {
-        return;
-    }
-    let x = right - 227;
-    c.hot(Hit(x, 0, 46, c.h, Toggle(Page::History)));
-    c.center(
-        x + 17,
-        h,
-        &if m.dnd {
-            "--".into()
-        } else {
+    let mut x = right - 14;
+    if width > 700 {
+        c.hot(Hit(x - 34, 0, 42, 44, Toggle(Page::History)));
+        c.center(
+            x - 13,
+            h,
+            if m.dnd { "" } else { "" },
+            15,
             if m.notices.is_empty() {
-                "○".into()
+                MUTED
             } else {
-                m.notices.len().to_string()
+                c.accent
+            },
+        );
+        x -= 40;
+        let edge = right - rw;
+        c.hot(Hit(edge, 0, x - edge, 44, Toggle(Page::Control)));
+
+        for (icon, text) in [
+            ("", m.desktops.layout.clone()),
+            ("", s.battery.map(|n| format!("{n}%")).unwrap_or_default()),
+            (
+                if s.mute { "" } else { "" },
+                s.volume.map(|_| s.volume()).unwrap_or_default(),
+            ),
+            ("", s.network.clone()),
+        ] {
+            if text.is_empty() {
+                continue;
             }
-        },
-        13,
-        c.accent,
-    );
-    c.hot(Hit(x + 46, 0, 98, c.h, Toggle(Page::Control)));
-    for (i, k) in [5, 10, 15, 20].into_iter().enumerate() {
-        c.rect(x + 49 + 4 * i as i32, h + 10 - k, 2, k, 0, c.accent)
-    }
-    c.label(x + 73, h, 62, &m.stats.volume(), 13, true, TEXT);
-    c.rect(right - 86, 12, 1, 20, 0, LINE);
-    if !dock && width > 1110 {
-        c.label(x - 65, h, 54, &m.desktops.layout, 13, true, MUTED);
-        if m.stats.battery.is_some() && width > 1350 {
-            c.label(
-                x - 177,
-                h,
-                120,
-                &format!(
-                    "{} {}",
-                    if m.stats.charging { "CHG" } else { "BAT" },
-                    percent(m.stats.battery)
-                ),
-                13,
-                true,
-                MUTED,
-            );
+            let size = if icon.is_empty() {
+                38
+            } else if icon == "" {
+                (x - edge - 8).min(net)
+            } else {
+                68
+            };
+            if size < 36 || x - size < edge {
+                continue;
+            }
+            x -= size;
+            if !icon.is_empty() {
+                c.center(x + 11, h, icon, 15, c.accent)
+            }
+            let gap = if icon.is_empty() { 2 } else { 25 };
+            c.label(x + gap, h, size - gap, &text, 12, true, TEXT);
         }
+        if x == right - 54 {
+            c.center(edge + 40, h, "", 17, c.accent);
+            c.label(edge + 70, h, rw - 126, "Управление", 14, true, TEXT);
+        }
+    } else {
+        c.center(
+            right - 50,
+            h,
+            &m.clock.format("%H:%M").to_string(),
+            14,
+            TEXT,
+        );
     }
 }

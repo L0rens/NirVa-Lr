@@ -63,6 +63,7 @@ struct Shell {
     pool: SlotPool,
     keyboard: Option<wl_keyboard::WlKeyboard>,
     pointer: Option<ThemedPointer>,
+    dragging: Option<&'static str>,
     dock: bool,
     app: Controller,
     shown: Option<(Page, WlOutput)>,
@@ -88,6 +89,7 @@ pub fn run() -> Result<()> {
         })
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let mut shell = Shell {
+        dragging: None,
         registry: RegistryState::new(&globals),
         seat: SeatState::new(&globals, &qh),
         outputs: OutputState::new(&globals, &qh),
@@ -246,7 +248,7 @@ impl Shell {
                 let covered = out == output
                     && matches!(
                         (self.app.m.page, kind),
-                        (Some(Page::Dash | Page::Gallery), Kind::Clock)
+                        (Some(Page::Help | Page::Dash | Page::Gallery), Kind::Clock)
                             | (Some(Page::Control | Page::Gallery), Kind::Graph)
                     );
                 if !self.app.m.config.hud || covered {
@@ -585,6 +587,22 @@ impl PointerHandler for Shell {
                 .iter()
                 .find(|h| h.test(x as i32, y as i32))
                 .map(|h| h.4);
+            match e.kind {
+                Press { button: 272, .. } => {
+                    if let Some(Action::Set(k, _)) = a {
+                        self.dragging = Some(k)
+                    }
+                }
+                Release { button: 272, .. } | Leave { .. } => self.dragging = None,
+                Motion { .. } if a != w.hover => {
+                    if let Some(Action::Set(k, v)) = a
+                        && self.dragging == Some(k)
+                    {
+                        self.app.act(Action::Set(k, v))
+                    }
+                }
+                _ => {}
+            }
             match e.kind {
                 Enter { .. } | Motion { .. } => {
                     if w.hover != a || matches!(e.kind, Enter { .. }) {

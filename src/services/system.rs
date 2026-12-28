@@ -70,10 +70,39 @@ fn desktops() -> Option<Desktops> {
             layout.chars().take(2).collect::<String>().to_uppercase()
         };
     }
+    if let Some(v) = query("j/activewindow") {
+        d.title = v["title"].as_str().unwrap_or_default().into();
+    }
     Some(d)
+}
+fn focused(v: &Value) -> Option<&str> {
+    if v["focused"] == true && matches!(v["type"].as_str(), Some("con" | "floating_con")) {
+        return v["name"].as_str();
+    }
+    ["nodes", "floating_nodes"]
+        .iter()
+        .filter_map(|k| v[*k].as_array())
+        .flatten()
+        .find_map(focused)
 }
 fn watch(tx: Tx) {
     if env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_none() {
+        if env::var_os("SWAYSOCK").is_some() {
+            loop {
+                if let Some(tree) = read("swaymsg", &["-r", "-t", "get_tree"])
+                    .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                {
+                    let d = Desktops {
+                        title: focused(&tree).unwrap_or_default().into(),
+                        ..Default::default()
+                    };
+                    if tx.send(Event::Desktops(d)).is_err() {
+                        break;
+                    }
+                }
+                thread::sleep(Duration::from_secs(1));
+            }
+        }
         return;
     }
     loop {
@@ -94,6 +123,8 @@ fn watch(tx: Tx) {
                             | "openwindow"
                             | "closewindow"
                             | "movewindow"
+                            | "activewindow"
+                            | "windowtitle"
                             | "activelayout"
                             | "monitoradded"
                             | "monitorremoved"
@@ -155,6 +186,19 @@ fn stats() -> Stats {
             .map(|(n, _)| n.to_owned())
     })
     .unwrap_or_default();
+    if s.network.is_empty()
+        && let Ok(devices) = fs::read_dir("/sys/class/net")
+    {
+        s.network = devices
+            .flatten()
+            .find(|p| {
+                p.file_name() != "lo"
+                    && fs::read_to_string(p.path().join("operstate"))
+                        .is_ok_and(|s| s.trim() == "up")
+            })
+            .map(|p| p.file_name().to_string_lossy().into_owned())
+            .unwrap_or_default();
+    }
     s.music = read(
         "playerctl",
         &["metadata", "--format", "{{artist}}  ·  {{title}}"],
@@ -330,4 +374,10 @@ pub fn scratch() -> anyhow::Result<()> {
     }
     anyhow::ensure!(cmd.status()?.success(), "Не удалось переключить терминал");
     Ok(())
+}
+
+#[test]
+fn focused_title_in_sway_tree() {
+    let tree = serde_json::json!({"nodes":[{"nodes":[{"type":"con","name":"Other","focused":false}],"floating_nodes":[{"type":"floating_con","focused":true,"name":"Fish"}]}]});
+    assert_eq!(focused(&tree), Some("Fish"));
 }

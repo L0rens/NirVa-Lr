@@ -97,14 +97,13 @@ pub fn graph(c: &mut Canvas, m: &Model) {
     .enumerate()
     {
         let x = 18 + 108 * i as i32;
-        c.label(x, 20, 45, name, 12, true, MUTED);
-        c.label(x + 46, 20, 45, &format!("{v:.0}%"), 13, true, TEXT);
-        c.rect(x, 35, 78, 3, 1, LINE);
-        c.rect(x, 35, (v * 0.78) as i32, 3, 1, c.accent);
+        c.label(x, 15, 70, name, 11, true, MUTED);
+        c.rect(x, 30, 78, 5, 2, LINE);
+        c.rect(x, 30, (v * 0.78) as i32, 5, 2, c.accent);
     }
 }
 pub fn dashboard(c: &mut Canvas, m: &Model) {
-    for (i, name) in ["Обзор", "Музыка", "Система", "Столы"]
+    for (i, name) in ["Обзор", "Музыка", "Система", "Экраны"]
         .into_iter()
         .enumerate()
     {
@@ -128,55 +127,108 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
     let s = m.samples.back().copied().unwrap_or_default();
     match m.tab {
         0 => {
-            c.label(32, 115, 365, "Сегодня", 15, true, c.accent);
+            let today = m.clock.date_naive();
+            let first = today.with_day(1).unwrap();
+            let n = Months::new(m.month.unsigned_abs());
+            let start = if m.month >= 0 { first + n } else { first - n };
             c.label(
-                28,
-                186,
-                402,
-                &m.clock.format("%H:%M:%S").to_string(),
-                64,
+                31,
+                103,
+                230,
+                &format!("{} {}", MONTHS[start.month0() as usize], start.year()),
+                20,
                 true,
                 TEXT,
             );
-            c.label(
-                34,
-                246,
-                371,
-                &format!("{}     {}", m.clock.format("%d.%m.%Y"), uptime(&s)),
-                17,
-                false,
-                MUTED,
-            );
-            c.button(
-                Hit(31, 294, 358, 54, Focus),
-                &m.remaining().map_or_else(
-                    || format!("Фокус   /   {} мин", m.config.focus_minutes),
-                    |t| format!("Стоп   /   {t}"),
-                ),
-                true,
-            );
-            for (i, (a, name)) in [
-                (Toggle(Page::Gallery), "Обои"),
-                (Toggle(Page::Control), "Управление"),
-                (Toggle(Page::Calendar), "Календарь"),
-                (Toggle(Page::History), "Уведомления"),
-                (Hud, "HUD"),
-                (Toggle(Page::Power), "Питание"),
+            c.button(Hit(281, 86, 34, 32, Month(-1)), "‹", false);
+            c.button(Hit(324, 86, 34, 32, Month(1)), "›", false);
+            for (i, d) in DAYS.iter().enumerate() {
+                c.center(47 + 48 * i as i32, 145, d, 12, MUTED)
+            }
+            for d in 1..=31 {
+                let Some(date) = start.with_day(d) else { break };
+                let k = (start.weekday().num_days_from_monday() + d - 1) as i32;
+                let (x, y) = (47 + k % 7 * 48, 179 + k / 7 * 34);
+                if date == today {
+                    c.rect(x - 16, y - 16, 32, 32, 16, c.accent)
+                }
+                c.center(
+                    x,
+                    y,
+                    &d.to_string(),
+                    14,
+                    if date == today {
+                        INK
+                    } else if k % 7 > 4 {
+                        c.accent
+                    } else {
+                        TEXT
+                    },
+                );
+            }
+            c.rect(384, 94, 1, 260, 0, LINE);
+            for (i, (a, name, icon)) in [
+                (Toggle(Page::Gallery), "Обои", ""),
+                (Toggle(Page::Control), "Звук и сеть", ""),
+                (Dnd, "Не беспокоить", ""),
+                (Toggle(Page::Power), "Питание", ""),
             ]
             .into_iter()
             .enumerate()
             {
-                c.button(
-                    Hit(
-                        428 + i as i32 % 2 * 207,
-                        105 + i as i32 / 2 * 85,
-                        193,
-                        70,
-                        a,
-                    ),
-                    name,
-                    a == Hud && m.config.hud,
+                let x = 412 + i as i32 % 2 * 217;
+                let y = 94 + i as i32 / 2 * 72;
+                let hot = c.hot(Hit(x, y, 204, 59, a));
+                let on = a == Dnd && m.dnd;
+                c.rect(
+                    x,
+                    y,
+                    204,
+                    59,
+                    15,
+                    if on {
+                        c.accent
+                    } else if hot {
+                        LINE
+                    } else {
+                        TILE
+                    },
                 );
+                c.center(x + 29, y + 29, icon, 18, if on { INK } else { c.accent });
+                c.label(
+                    x + 52,
+                    y + 29,
+                    150,
+                    name,
+                    14,
+                    true,
+                    if on { INK } else { TEXT },
+                );
+            }
+            for (i, (icon, key, value)) in [
+                (if m.stats.mute { "" } else { "" }, "vol", m.stats.volume),
+                ("", "lux", m.stats.light),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let y = 267 + i as i32 * 62;
+                c.center(432, y, icon, 19, c.accent);
+                if i == 0 {
+                    c.hot(Hit(412, y - 19, 40, 38, Adjust("mute")));
+                }
+                c.rect(463, y - 4, 300, 8, 4, LINE);
+                if let Some(v) = value {
+                    let fill = v.min(100) as i32 * 3;
+                    c.rect(463, y - 4, fill, 8, 4, c.accent);
+                    c.rect(455 + fill, y - 8, 16, 16, 8, TEXT);
+                    for j in 0..=100 {
+                        c.hot(Hit(462 + j * 3, y - 17, 3, 34, Set(key, j as u8)));
+                    }
+                    c.center(805, y, &format!("{v}%"), 14, TEXT);
+                } else {
+                    c.center(805, y, "Нет", 12, MUTED)
+                }
             }
         }
         1 => media(c, m),
@@ -243,11 +295,11 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                     x + 77,
                     y + 90,
                     if active {
-                        "ACTIVE"
+                        "Открыт"
                     } else if used {
-                        "IN USE"
+                        "Занят"
                     } else {
-                        "FREE"
+                        "Свободен"
                     },
                     11,
                     if active { INK } else { MUTED },
@@ -534,7 +586,7 @@ pub fn control(c: &mut Canvas, m: &Model) {
             y + 94,
             391,
             if s.network.is_empty() {
-                "NET   /   OFFLINE"
+                "Нет подключения"
             } else {
                 &s.network
             },
@@ -542,5 +594,33 @@ pub fn control(c: &mut Canvas, m: &Model) {
             true,
             MUTED,
         )
+    }
+}
+
+pub fn help(c: &mut Canvas) {
+    header(c, "Клавиши Nivra");
+    for (i, (key, label)) in [
+        ("Super + T", "Терминал"),
+        ("Super + Alt + T", "Выезжающий Kitty"),
+        ("Super + A", "Приложения"),
+        ("Super + Tab", "Окна"),
+        ("Super + W", "Плавающее окно"),
+        ("Super + P", "Снимок области"),
+        ("Super + Shift + W", "Обои"),
+        ("Super + D", "Управление"),
+        ("Super + Space", "Обзор"),
+        ("Super + M", "Музыка"),
+        ("Super + N", "Уведомления"),
+        ("Super + H", "Виджеты"),
+        ("Super + L", "Блокировка"),
+        ("Ctrl + Alt + Del", "Сеанс"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let x = 25 + (i / 7) as i32 * 421;
+        let y = 88 + (i % 7) as i32 * 42;
+        c.label(x, y, 190, key, 15, true, c.accent);
+        c.label(x + 193, y, 205, label, 15, false, TEXT);
     }
 }

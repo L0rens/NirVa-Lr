@@ -40,7 +40,7 @@ pub enum Kind {
 }
 pub fn size(page: Page) -> (i32, i32) {
     match page {
-        Page::Dash => (866, 386),
+        Page::Help | Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
         Page::Launcher | Page::Windows => (548, 444),
         Page::Control => (447, 574),
@@ -75,6 +75,7 @@ impl View<'_> {
             Kind::Graph => hud::graph(&mut c, m),
             Kind::Bar => bar::bar(&mut c, m, output, self.phase),
             Kind::Popup => match m.page {
+                Some(Page::Help) => hud::help(&mut c),
                 Some(Page::Dash) => hud::dashboard(&mut c, m),
                 Some(Page::Gallery) => gallery::draw(&mut c, m),
                 Some(Page::Launcher | Page::Windows) => launcher(&mut c, m),

@@ -209,6 +209,12 @@ impl Controller {
                     }
                 }
                 "wallpapers" => self.act(Action::Toggle(Page::Gallery)),
+                "keys" => self.m.toggle(Page::Help),
+                "calc" => {
+                    self.m.page = Some(Page::Launcher);
+                    self.m.query = "=".into();
+                    self.m.selected = 0;
+                }
                 "launcher" => self.m.toggle(Page::Launcher),
                 "control" => self.m.toggle(Page::Control),
                 "history" => self.m.toggle(Page::History),

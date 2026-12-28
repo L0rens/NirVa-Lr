@@ -6,6 +6,7 @@ use std::{
 
 #[derive(Default, Debug, PartialEq, Eq)]
 pub struct Desktops {
+    pub title: String,
     pub focused: String,
     pub active: HashMap<String, i64>,
     pub used: HashSet<i64>,
@@ -45,6 +46,7 @@ pub struct Notice {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
+    Help,
     Dash,
     Windows,
     Gallery,
