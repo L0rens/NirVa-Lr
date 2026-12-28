@@ -7,6 +7,7 @@ mod fetch;
 mod install;
 mod model;
 mod services;
+mod terminal;
 mod ui;
 mod wayland;
 use anyhow::{Result, bail};
@@ -20,6 +21,7 @@ fn main() -> Result<()> {
             let _ = services::send("reload");
             Ok(())
         }
+        "terminal" => terminal::launch(),
         "scratch" => services::system::scratch(),
         "wallpaper" => services::walls::cli(),
         "doctor" | "install" | "restore" => install::command(&key),
@@ -33,7 +35,7 @@ fn main() -> Result<()> {
         | "next" => services::send(&key),
         "" | "--help" | "-h" => {
             println!(
-                "Nivra   {}\nnivra dev [1280x720 | 1920x1080 | --2k] [--sway]\nnivra doctor | install | restore\nnivra wallpaper add FILE... | list | reset\nnivra run | wallpapers | launcher | control | calendar | history | power | close\nnivra tour | settings | panel | keys | dashboard | media | performance | workspaces | windows | hud | focus | scratch\nnivra theme | reload | dnd | louder | quieter | mute | mic | brighter | dimmer | play | prev | next | shot | area",
+                "Nivra   {}\nnivra dev [1280x720 | 1920x1080 | --2k] [--sway]\nnivra doctor | install | restore\nnivra wallpaper add FILE... | list | reset\nnivra run | terminal | wallpapers | launcher | control | calendar | history | power | close\nnivra tour | settings | panel | keys | dashboard | media | performance | workspaces | windows | hud | focus | scratch\nnivra theme | reload | dnd | louder | quieter | mute | mic | brighter | dimmer | play | prev | next | shot | area",
                 env!("CARGO_PKG_VERSION")
             );
             Ok(())

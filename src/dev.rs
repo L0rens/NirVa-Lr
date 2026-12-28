@@ -69,7 +69,7 @@ fn profile(lua: bool, size: &str) -> String {
         ("F2", "nivra settings"),
         ("F3", "nivra workspaces"),
         ("F4", "nivra panel"),
-        ("F6", "kitty fish"),
+        ("F6", "nivra terminal"),
         ("F7", "nivra tour"),
         ("F8", "nivra launcher"),
         ("F9", "nivra dashboard"),
@@ -133,6 +133,7 @@ pub fn run() -> Result<()> {
     let walls = home.join(".local/share/nivra/wallpapers");
     seed_walls(&env::current_dir()?.join("Nivra-Walls"), &walls)?;
     seed_walls(&crate::services::walls::library(), &walls)?;
+    crate::services::walls::unpack(&walls)?;
     if !config::Theme::STYLES
         .iter()
         .any(|t| walls.join(format!("{}.jpg", t.name())).is_file())
@@ -167,7 +168,7 @@ pub fn run() -> Result<()> {
         fs::write(
             &cfg,
             format!(
-                "output * mode {size}\ninclude nivra-sway.conf\nbindsym F2 exec nivra settings\n{keys}exec nivra run\nbindsym F3 exec nivra workspaces\nbindsym F4 exec nivra panel\nbindsym F6 exec kitty fish\nbindsym F7 exec nivra tour\nbindsym F8 exec nivra launcher\nbindsym F9 exec nivra dashboard\nbindsym F5 exit\n"
+                "output * mode {size}\ninclude nivra-sway.conf\nbindsym F2 exec nivra settings\n{keys}exec nivra run\nbindsym F3 exec nivra workspaces\nbindsym F4 exec nivra panel\nbindsym F6 exec nivra terminal\nbindsym F7 exec nivra tour\nbindsym F8 exec nivra launcher\nbindsym F9 exec nivra dashboard\nbindsym F5 exit\n"
             ),
         )?;
         cmd.args(["sway", "-c"])

@@ -323,3 +323,57 @@ fn decode_photos_and_thumbnails() {
         assert_eq!((thumb.width(), thumb.height()), (420, 198));
     }
 }
+
+// A normal source build contains no photos. Opt in explicitly at build time.
+#[cfg(nivra_walls)]
+const BUNDLE: &[(&str, &[u8])] = &[
+    (
+        "Sumire.jpg",
+        include_bytes!(concat!(env!("NIVRA_WALL_DIR"), "/Sumire.jpg")),
+    ),
+    (
+        "Momiji.jpg",
+        include_bytes!(concat!(env!("NIVRA_WALL_DIR"), "/Momiji.jpg")),
+    ),
+    (
+        "Sakura.jpg",
+        include_bytes!(concat!(env!("NIVRA_WALL_DIR"), "/Sakura.jpg")),
+    ),
+    (
+        "Momo.jpg",
+        include_bytes!(concat!(env!("NIVRA_WALL_DIR"), "/Momo.jpg")),
+    ),
+    (
+        "Asa.jpg",
+        include_bytes!(concat!(env!("NIVRA_WALL_DIR"), "/Asa.jpg")),
+    ),
+];
+#[cfg(not(nivra_walls))]
+const BUNDLE: &[(&str, &[u8])] = &[];
+
+pub fn unpack(dir: &Path) -> Result<()> {
+    for &(name, data) in BUNDLE {
+        let dst = dir.join(name);
+        if dst.symlink_metadata().is_ok() {
+            continue;
+        }
+        fs::create_dir_all(dir)?;
+        let mut f = tempfile::NamedTempFile::new_in(dir)?;
+        f.write_all(data)?;
+        f.persist_noclobber(dst)?;
+    }
+    Ok(())
+}
+#[cfg(all(test, nivra_walls))]
+#[test]
+fn bundle_roundtrip() {
+    let dir = tempfile::tempdir().unwrap();
+    unpack(dir.path()).unwrap();
+    for t in config::Theme::STYLES {
+        load(&dir.path().join(format!("{}.jpg", t.name())), true).unwrap();
+    }
+    let file = dir.path().join("Asa.jpg");
+    fs::write(&file, b"local").unwrap();
+    unpack(dir.path()).unwrap();
+    assert_eq!(fs::read(file).unwrap(), b"local");
+}

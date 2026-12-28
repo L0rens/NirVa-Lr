@@ -389,9 +389,7 @@ pub fn scratch() -> anyhow::Result<()> {
         .as_array()
         .is_some_and(|list| list.iter().any(|v| v["class"] == "nivra-drop"));
     if !exists {
-        let mut child = Command::new("kitty")
-            .args(["--class", "nivra-drop", "fish"])
-            .spawn()?;
+        let mut child = crate::terminal::command(true)?.spawn()?;
         for _ in 0..50 {
             if child.try_wait()?.is_some() {
                 anyhow::bail!("Kitty завершился")

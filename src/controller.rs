@@ -35,6 +35,7 @@ impl Controller {
             eprintln!("{e:#}");
             Config::parse(crate::config::DEFAULT).unwrap()
         });
+        walls::unpack(&walls::library())?;
         let fonts = Fonts::load(&c.font)?;
         let photo = photo(&c).unwrap_or_else(|e| {
             eprintln!("{e}");

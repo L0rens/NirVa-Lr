@@ -125,6 +125,12 @@ impl Config {
     }
     pub fn load() -> Result<Self> {
         let mut c = Self::read_config()?;
+        if c.terminal == ["kitty", "fish"] {
+            c.terminal = vec![
+                env::current_exe()?.to_string_lossy().into_owned(),
+                "terminal".into(),
+            ];
+        }
         c.rail = Rail::read();
         if let Some(t) = crate::services::walls::preset() {
             c.theme = t;
