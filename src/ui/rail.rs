@@ -10,7 +10,7 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
         c.h,
         if m.config.rail.inset == 0 { 0 } else { 15 },
         BG,
-        232,
+        204,
     );
     for (i, (icon, act)) in [
         ("", Toggle(Page::Launcher)),
@@ -48,6 +48,9 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
         let y = first + i * step;
         let id = i as i64 + 1;
         let on = active == id;
+        if on {
+            c.surface(4, y - step / 2 + 1, c.w - 8, step - 2, 11, c.accent, 42);
+        }
         let hot = c.hot(Hit(0, y - step / 2, c.w, step, Workspace(id)));
         if on {
             c.rect(
@@ -319,6 +322,14 @@ pub fn settings(c: &mut Canvas, m: &Model) {
             },
         ),
         (
+            329,
+            "Часы на обоях",
+            "Вкл",
+            "Выкл",
+            Rail { depth: true, ..r },
+            Rail { depth: false, ..r },
+        ),
+        (
             280,
             "Часы сверху",
             "Вкл",
@@ -332,11 +343,21 @@ pub fn settings(c: &mut Canvas, m: &Model) {
             c.button(Hit(x, y - 18, 95, 36, RailSettings(next)), text, next == r);
         }
     }
-    c.rect(25, 318, 365, 1, 0, LINE);
+    c.rect(25, 367, 365, 1, 0, LINE);
     c.button(
-        Hit(24, 334, 134, 37, RailSettings(Rail::default())),
+        Hit(
+            24,
+            383,
+            134,
+            37,
+            RailSettings(Rail {
+                language: r.language,
+                tint: r.tint,
+                ..Rail::default()
+            }),
+        ),
         "Сбросить",
         false,
     );
-    c.button(Hit(174, 334, 216, 37, Tab(3)), "Столы и мониторы", false);
+    c.button(Hit(174, 383, 216, 37, Tab(3)), "Столы и мониторы", false);
 }

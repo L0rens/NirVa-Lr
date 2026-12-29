@@ -15,6 +15,7 @@ use tiny_skia::Pixmap;
 #[derive(Default)]
 pub struct Track {
     pub title: String,
+    pub line: String,
     pub artist: String,
     pub player: String,
     pub playing: bool,
@@ -55,6 +56,7 @@ fn current(cache: &mut (String, Option<Arc<Pixmap>>)) -> Option<Track> {
     let mut parts = line.trim_end_matches('\n').split('\t');
     let seconds = |v: &str| v.parse::<f32>().unwrap_or_default() / 1e6;
     let mut track = Track {
+        line: String::new(),
         title: parts.next()?.into(),
         artist: parts.next()?.into(),
         player: parts.next()?.into(),
@@ -71,6 +73,7 @@ fn current(cache: &mut (String, Option<Arc<Pixmap>>)) -> Option<Track> {
             .map(Arc::new);
     }
     track.art = cache.1.clone();
+    track.line = local_line(&track);
     Some(track)
 }
 fn bands(buf: &[u8]) -> [f32; 32] {
@@ -229,4 +232,50 @@ fn spotify_wins_over_browser_in_either_order() {
         Some("firefox.instance_1")
     );
     assert_eq!(preferred("  \n"), None);
+}
+
+fn lyric(text: &str, position: f32) -> String {
+    let mut best = -1.;
+    let mut result = "";
+    for line in text.lines() {
+        let Some((stamp, words)) = line
+            .trim_start_matches('\u{feff}')
+            .strip_prefix('[')
+            .and_then(|s| s.split_once(']'))
+        else {
+            continue;
+        };
+        let Some((min, sec)) = stamp.split_once(':') else {
+            continue;
+        };
+        let (Ok(m), Ok(s)) = (min.parse::<u32>(), sec.parse::<f32>()) else {
+            continue;
+        };
+        let at = m as f32 * 60. + s;
+        if at <= position && at >= best {
+            best = at;
+            result = words.trim()
+        }
+    }
+    result.to_owned()
+}
+fn local_line(t: &Track) -> String {
+    let filename = format!("{} - {}.lrc", t.artist, t.title).replace('/', "_");
+    let p = walls::library().with_file_name("lyrics").join(filename);
+    if p.metadata()
+        .is_ok_and(|m| m.is_file() && m.len() < 512 * 1024)
+    {
+        std::fs::read_to_string(p)
+            .map(|s| lyric(&s, t.position))
+            .unwrap_or_default()
+    } else {
+        String::new()
+    }
+}
+#[test]
+fn sync_lines() {
+    let text = "[00:01.25]one\n[00:04.0]two\n[00:05.00]";
+    assert_eq!(lyric(text, 4.), "two");
+    assert_eq!(lyric(text, 2.), "one");
+    assert_eq!(lyric(text, 5.), "");
 }

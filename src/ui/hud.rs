@@ -371,16 +371,21 @@ pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
         let hot = c.hot(Hit(477, 5, 39, 39, Close));
         c.center(496, 24, "×", 20, if hot { TEXT } else { MUTED });
     }
-    let d = if compact { 76 } else { 138 };
-    c.image(
-        cx - d / 2,
-        cy - d / 2,
-        d,
-        d,
-        t.art
-            .as_deref()
-            .unwrap_or_else(|| tour::mark(m.config.theme)),
-    );
+    if compact || t.player.is_empty() && t.title.is_empty() {
+        let d = if compact { 76 } else { 138 };
+        c.image(
+            cx - d / 2,
+            cy - d / 2,
+            d,
+            d,
+            t.art
+                .as_deref()
+                .unwrap_or_else(|| tour::mark(m.config.theme)),
+        );
+    }
+    if !compact && !t.line.is_empty() {
+        c.label(x, 185, w, &t.line, 14, true, c.accent);
+    }
     if t.player.is_empty() && t.title.is_empty() {
         c.label(
             x,

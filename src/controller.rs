@@ -53,6 +53,10 @@ impl Controller {
         m.draft = m.desktop;
         m.dnd = m.desktop.quiet;
         walls::apply(&mut m, photo.as_ref());
+        m.usage = std::fs::read(walls::library().with_file_name("usage.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
         m.index(vec![]);
         if first_visit(&walls::library().with_file_name("tour-seen")) {
             m.toggle(Page::Tour);
@@ -136,6 +140,7 @@ impl Controller {
                     && self.m.config.panel == crate::config::Panel::Rail,
         );
         if self.m.clock.minute() != clock.minute() || self.m.clock.hour() != clock.hour() {
+            self.background |= self.m.config.rail.depth && self.photo.is_some();
             self.dirty = true
         }
         self.m.clock = clock;
@@ -354,6 +359,7 @@ impl Controller {
             RailSettings(r) => {
                 match r.save() {
                     Ok(()) => {
+                        self.background |= r.depth != self.m.config.rail.depth;
                         self.m.config.rail = r;
                         walls::apply(&mut self.m, self.photo.as_ref());
                     }
@@ -594,7 +600,21 @@ impl Controller {
                 let Some(app) = self.m.catalog().get(i) else {
                     return;
                 };
-                app.argv.clone()
+                let cmd = app.argv.clone();
+                if self.m.page == Some(Page::Launcher) && !self.m.query.starts_with('>') {
+                    let name = app.name.clone();
+                    let count = self.m.usage.entry(name).or_default();
+                    *count = count.saturating_add(1);
+                    let path = walls::library().with_file_name("usage.json");
+                    if let Some(dir) = path.parent()
+                        && std::fs::create_dir_all(dir).is_ok()
+                        && let Ok(mut f) = tempfile::NamedTempFile::new_in(dir)
+                        && serde_json::to_writer(&mut f, &self.m.usage).is_ok()
+                    {
+                        let _ = f.persist(path);
+                    }
+                }
+                cmd
             }
         };
         self.m.page = None;

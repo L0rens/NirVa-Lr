@@ -16,7 +16,7 @@ pub fn next(i: usize) -> usize {
     }
 }
 
-pub(super) fn mark(t: Palette) -> &'static Pixmap {
+pub(crate) fn mark(t: Palette) -> &'static Pixmap {
     use std::sync::OnceLock;
     static MARKS: [OnceLock<Pixmap>; 5] = [const { OnceLock::new() }; 5];
     let i = Palette::STYLES.iter().position(|&x| x == t).unwrap_or(0);

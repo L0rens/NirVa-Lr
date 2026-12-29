@@ -52,6 +52,11 @@ struct Window {
     hover: Option<Action>,
     dirty: bool,
     cached: Option<tiny_skia::Pixmap>,
+    previous: Option<(tiny_skia::Pixmap, std::time::Instant)>,
+    palette: (crate::config::Theme, u32),
+    record: Option<(usize, tiny_skia::Pixmap)>,
+    spin: f32,
+    last_spin: std::time::Instant,
     meter: crate::motion::Meter,
     pending: bool,
     animate: bool,
@@ -241,6 +246,11 @@ impl Shell {
             hover: None,
             dirty: true,
             cached: None,
+            previous: None,
+            palette: (self.app.m.config.theme, self.app.m.accent),
+            record: None,
+            spin: 0.,
+            last_spin: std::time::Instant::now(),
             meter: Default::default(),
             pending: false,
             animate: false,
@@ -383,6 +393,13 @@ impl Shell {
                 hover: win.hover,
                 phase,
             };
+            let palette = (m.config.theme, m.accent);
+            let retain = matches!(
+                win.kind,
+                Kind::Wallpaper | Kind::Bar | Kind::Island | Kind::Popup
+            );
+            let changed = win.palette != palette;
+            win.palette = palette;
             let pix = if !win.dirty
                 && !bar
                 && let Some(pix) = win.cached.take()
@@ -397,6 +414,13 @@ impl Shell {
                 win.hits = hits;
                 pix
             };
+            if changed && retain && m.desktop.motion != 0 {
+                win.previous = win
+                    .cached
+                    .take()
+                    .filter(|old| old.width() == pix.width() && old.height() == pix.height())
+                    .map(|old| (old, std::time::Instant::now()));
+            }
             let (w, h) = (pix.width() as i32, pix.height() as i32);
             let (buf, canvas) = self
                 .pool
@@ -441,6 +465,77 @@ impl Shell {
                 }
             }
             let mut next = win.entrance.is_some() || (bar && phase < 1.);
+            if let Some((old, since)) = &win.previous {
+                let t = (since.elapsed().as_secs_f32() / m.desktop.seconds().max(0.001)).min(1.);
+                if t < 1.
+                    && m.desktop.motion != 0
+                    && old.width() == pix.width()
+                    && old.height() == pix.height()
+                {
+                    let mut dst =
+                        tiny_skia::PixmapMut::from_bytes(canvas, w as u32, h as u32).unwrap();
+                    dst.draw_pixmap(
+                        0,
+                        0,
+                        old.as_ref(),
+                        &tiny_skia::PixmapPaint {
+                            opacity: 1. - t * t * (3. - 2. * t),
+                            ..Default::default()
+                        },
+                        tiny_skia::Transform::identity(),
+                        None,
+                    );
+                    next = true;
+                } else {
+                    win.previous = None
+                }
+            }
+            let vinyl = win.kind == Kind::Popup
+                && m.page == Some(Page::Dash)
+                && m.tab == 1
+                && !(m.track.player.is_empty() && m.track.title.is_empty());
+            if vinyl {
+                let img = m
+                    .track
+                    .art
+                    .as_deref()
+                    .unwrap_or_else(|| ui::tour::mark(m.config.theme));
+                let key = img as *const _ as usize;
+                if win.record.as_ref().is_none_or(|(id, _)| *id != key) {
+                    win.record = Some((key, crate::motion::vinyl(img)));
+                }
+                if m.track.playing && m.desktop.motion != 0 {
+                    win.spin = (win.spin + win.last_spin.elapsed().as_secs_f32().min(0.06) * 0.63)
+                        % std::f32::consts::TAU;
+                    next = true;
+                }
+                win.last_spin = std::time::Instant::now();
+                let (sin, cos) = win.spin.sin_cos();
+                let k = win.scale as f32;
+                let (a, b) = (cos * k * 0.5, sin * k * 0.5);
+                let mut dst = tiny_skia::PixmapMut::from_bytes(canvas, w as u32, h as u32).unwrap();
+                dst.draw_pixmap(
+                    0,
+                    0,
+                    win.record.as_ref().unwrap().1.as_ref(),
+                    &tiny_skia::PixmapPaint {
+                        opacity: alpha as f32 / 255.,
+                        quality: tiny_skia::FilterQuality::Bilinear,
+                        ..Default::default()
+                    },
+                    tiny_skia::Transform::from_row(
+                        a,
+                        b,
+                        -b,
+                        a,
+                        201. * k - 180. * (a - b),
+                        202. * k + offset as f32 - 180. * (a + b),
+                    ),
+                    None,
+                );
+            } else {
+                win.record = None
+            }
             if meter {
                 next |= win.meter.advance(&m.spectrum, std::time::Instant::now());
                 win.meter.paint(
@@ -454,7 +549,7 @@ impl Shell {
             } else {
                 win.meter = Default::default();
             }
-            win.cached = (meter || win.entrance.is_some()).then_some(pix);
+            win.cached = (retain || meter || win.entrance.is_some()).then_some(pix);
             let surface = win.layer.wl_surface();
             if next {
                 surface.frame(qh, surface.clone());

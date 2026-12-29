@@ -196,11 +196,16 @@ pub struct Rail {
     pub inset: i32,
     pub right: bool,
     pub clock: bool,
+    #[serde(default = "depth_default")]
+    pub depth: bool,
     pub numbers: bool,
     #[serde(default)]
     pub tint: u8,
     #[serde(default)]
     pub language: u8,
+}
+fn depth_default() -> bool {
+    true
 }
 impl Default for Rail {
     fn default() -> Self {
@@ -209,6 +214,7 @@ impl Default for Rail {
             inset: 10,
             right: false,
             clock: true,
+            depth: true,
             numbers: true,
             tint: 0,
             language: 0,

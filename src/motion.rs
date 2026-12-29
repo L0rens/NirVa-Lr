@@ -97,3 +97,49 @@ fn refresh_independent_and_settles() {
         assert_eq!(m.levels, [0.; 32]);
     }
 }
+
+pub fn vinyl(img: &tiny_skia::Pixmap) -> tiny_skia::Pixmap {
+    use tiny_skia::*;
+    let mut p = Pixmap::new(360, 360).unwrap();
+    for (i, pixel) in p.pixels_mut().iter_mut().enumerate() {
+        let x = (i % 360) as f32 - 180.;
+        let y = (i / 360) as f32 - 180.;
+        let r = x.hypot(y);
+        if r > 179. {
+            continue;
+        }
+        let gloss = ((x * 0.55 + y * 0.835) / r.max(1.)).abs().powi(19);
+        let v = (20. + gloss * 34. + (r * 1.1).sin() * 6.) as u8;
+        *pixel = ColorU8::from_rgba(v + 6, v + 2, v, 255).premultiply();
+    }
+    let mut mask = Mask::new(360, 360).unwrap();
+    mask.fill_path(
+        &PathBuilder::from_circle(180., 180., 89.).unwrap(),
+        FillRule::Winding,
+        true,
+        Transform::identity(),
+    );
+    let k = 178. / img.width().min(img.height()) as f32;
+    p.draw_pixmap(
+        0,
+        0,
+        img.as_ref(),
+        &PixmapPaint {
+            quality: FilterQuality::Bilinear,
+            ..Default::default()
+        },
+        Transform::from_row(
+            k,
+            0.,
+            0.,
+            k,
+            180. - img.width() as f32 * k / 2.,
+            180. - img.height() as f32 * k / 2.,
+        ),
+        Some(&mask),
+    );
+    for px in p.data_mut().as_chunks_mut::<4>().0 {
+        px.swap(0, 2);
+    }
+    p
+}

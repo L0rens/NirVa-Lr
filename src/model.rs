@@ -128,6 +128,7 @@ pub const POWER: [&str; 5] = [
     "Выключить",
 ];
 pub struct Model {
+    pub usage: std::collections::BTreeMap<String, u32>,
     pub streams: Option<Vec<crate::services::dj::Stream>>,
     pub decks: [u32; 2],
     pub fade: u8,
@@ -164,6 +165,7 @@ impl Model {
             streams: None,
             decks: [u32::MAX; 2],
             fade: 50,
+            usage: Default::default(),
             desktop: Default::default(),
             draft: Default::default(),
             section: 0,
@@ -234,6 +236,21 @@ impl Model {
             App::new("Файлы", "Домашняя папка", &c.files),
             App::new("Браузер", "Веб", &c.browser),
         ];
+        for entry in &mut self.apps {
+            if let Some(icon) = apps
+                .iter()
+                .find(|app| {
+                    app.name.eq_ignore_ascii_case(&entry.name)
+                        || app
+                            .argv
+                            .first()
+                            .is_some_and(|bin| Some(bin) == entry.argv.first())
+                })
+                .and_then(|app| app.icon.clone())
+            {
+                entry.icon = Some(icon);
+            }
+        }
         self.apps.extend(
             apps.into_iter()
                 .filter(|app| !app.name.eq_ignore_ascii_case("kitty")),
@@ -270,10 +287,15 @@ impl Model {
             } else {
                 continue;
             };
-            results.push((rank, i));
+            let count = if self.page == Some(Page::Launcher) && !self.query.starts_with('>') {
+                self.usage.get(&a.name).copied().unwrap_or(0)
+            } else {
+                0
+            };
+            results.push((rank, std::cmp::Reverse(count), i));
         }
         results.sort_unstable();
-        results.into_iter().map(|(_, i)| i).collect()
+        results.into_iter().map(|(_, _, i)| i).collect()
     }
     pub fn step(&mut self, delta: isize) {
         let count = match self.page {
@@ -326,6 +348,16 @@ mod tests {
     use super::*;
     fn model() -> Model {
         Model::new(Config::parse(crate::config::DEFAULT).unwrap())
+    }
+    #[test]
+    fn frequent_apps_only_break_ties() {
+        let mut m = model();
+        m.index(vec![]);
+        m.toggle(Page::Launcher);
+        m.usage.insert("Браузер".into(), 7);
+        assert_eq!(m.enter(), Some(Action::App(2)));
+        m.query = "фай".into();
+        assert_eq!(m.enter(), Some(Action::App(1)));
     }
     #[test]
     fn launcher() {

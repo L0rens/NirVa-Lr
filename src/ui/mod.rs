@@ -1,4 +1,5 @@
 mod bar;
+mod depth;
 pub mod examples;
 mod gallery;
 mod hud;
@@ -47,11 +48,11 @@ pub enum Kind {
 pub fn size(page: Page) -> (i32, i32) {
     match page {
         Page::Settings => (632, 540),
-        Page::PanelSettings => (414, 390),
+        Page::PanelSettings => (414, 439),
         Page::Tour | Page::Themes => (626, 488),
         Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
-        Page::Launcher | Page::Windows => (466, 365),
+        Page::Launcher | Page::Windows => (448, 336),
         Page::Player => (520, 178),
         Page::Control => (447, 574),
         Page::Calendar => (364, 346),
@@ -71,10 +72,11 @@ impl View<'_> {
     pub fn render(&self, kind: Kind, output: &str, w: i32, h: i32, s: i32) -> (Pixmap, Vec<Hit>) {
         let m = self.model;
         if kind == Kind::Wallpaper {
-            return (
-                landscape::draw((w * s) as u32, (h * s) as u32, m.config.theme, self.photo),
-                vec![],
-            );
+            let mut p = landscape::draw((w * s) as u32, (h * s) as u32, m.config.theme, self.photo);
+            if let Some(photo) = self.photo {
+                depth::paint(&mut p, m, self.fonts, photo);
+            }
+            return (p, vec![]);
         }
         let mut c = Canvas::new(w, h, s, self.fonts, m.accent, self.hover);
         c.base_accent = m.config.theme.accent();
@@ -170,7 +172,7 @@ fn launcher(c: &mut Canvas, m: &Model) {
             TEXT,
         );
         if val.is_some() {
-            c.button(Hit(24, 288, c.w - 48, 48, Copy), "Копировать", true)
+            c.button(Hit(24, 270, c.w - 48, 48, Copy), "Копировать", true)
         }
         return;
     }
@@ -192,17 +194,17 @@ fn launcher(c: &mut Canvas, m: &Model) {
     let start = m
         .selected
         .saturating_sub(3)
-        .min(matches.len().saturating_sub(7));
-    for (row, &id) in matches.iter().skip(start).take(7).enumerate() {
+        .min(matches.len().saturating_sub(6));
+    for (row, &id) in matches.iter().skip(start).take(6).enumerate() {
         let app = &m.catalog()[id];
-        let y = 66 + row as i32 * 41;
+        let y = 66 + row as i32 * 43;
         let on = start + row == m.selected;
         let hot = c.hot(Hit(10, y, c.w - 20, 40, App(id)));
         if on || hot {
             c.surface(10, y, c.w - 20, 40, 10, c.accent, if on { 38 } else { 17 });
         }
         if let Some(img) = &app.icon {
-            c.image(22, y + 8, 24, 24, img);
+            c.image(20, y + 6, 28, 28, img);
         } else {
             let glyph = if windows {
                 ""
@@ -218,9 +220,20 @@ fn launcher(c: &mut Canvas, m: &Model) {
             };
             c.center(34, y + 20, glyph, 16, if on { c.accent } else { MUTED });
         }
-        c.label(59, y + 20, c.w - 113, &app.name, 15, on, TEXT);
+        c.label(
+            59,
+            y + 20,
+            c.w - if empty && on && !windows { 175 } else { 113 },
+            &app.name,
+            15,
+            on,
+            TEXT,
+        );
         if on {
-            c.center(c.w - 34, y + 20, "›", 20, c.accent);
+            if empty && !windows && m.usage.contains_key(&app.name) {
+                c.label(c.w - 106, y + 20, 65, "Часто", 12, false, MUTED);
+            }
+            c.center(c.w - 28, y + 20, "›", 20, c.accent);
         }
     }
 }
