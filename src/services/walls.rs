@@ -270,17 +270,62 @@ pub fn apply(m: &mut crate::model::Model, photo: Option<&Pixmap>) {
         t => photo.map(accent).unwrap_or(t.accent()),
     };
 }
-pub fn from_config(c: &config::Config) -> Result<Option<Pixmap>> {
-    let fallback = library().join(format!("{}.jpg", c.theme.name()));
-    active()
-        .filter(|p| p.is_file())
-        .as_ref()
-        .or_else(|| {
-            (config::Theme::STYLES.contains(&c.theme) && fallback.is_file()).then_some(&fallback)
+pub fn preset_image(dir: &Path, t: config::Theme, uhd: bool) -> Option<PathBuf> {
+    let suffixes = if uhd {
+        ["-4k.png", "-2k.png", ".png", ".jpg"]
+    } else {
+        ["-2k.png", "-4k.png", ".png", ".jpg"]
+    };
+    suffixes
+        .iter()
+        .map(|suffix| dir.join(format!("{}{suffix}", t.name())))
+        .find(|p| p.is_file())
+}
+pub fn themed_name(p: &Path, t: config::Theme) -> bool {
+    let name = t.name();
+    p.file_name().and_then(|s| s.to_str()).is_some_and(|s| {
+        s.strip_prefix(name)
+            .is_some_and(|suffix| matches!(suffix, ".png" | ".jpg" | "-2k.png" | "-4k.png"))
+    })
+}
+pub fn selected(c: &config::Config) -> Option<PathBuf> {
+    let choice = active().filter(|p| p.is_file());
+    if !config::Theme::STYLES.contains(&c.theme) {
+        return choice.or_else(|| c.wallpaper.clone());
+    }
+    let uhd = env::var("NIVRA_DEV_SIZE").is_ok_and(|s| s == "3840x2160");
+    let fallback = preset_image(&library(), c.theme, uhd);
+    if crate::dev::active()
+        && choice.as_ref().is_some_and(|p| themed_name(p, c.theme))
+        && fallback.as_ref().is_some_and(|p| {
+            p.file_stem()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| s.ends_with("-4k") || s.ends_with("-2k"))
         })
-        .or(c.wallpaper.as_ref())
-        .map(|p| load(p, false))
-        .transpose()
+    {
+        return fallback;
+    }
+    choice.or(fallback).or_else(|| c.wallpaper.clone())
+}
+pub fn from_config(c: &config::Config) -> Result<Option<Pixmap>> {
+    selected(c).map(|p| load(&p, false)).transpose()
+}
+#[test]
+fn prefer_native_pack() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    for suffix in [".jpg", ".png", "-2k.png", "-4k.png"] {
+        fs::write(dir.join(format!("Asa{suffix}")), b"").unwrap();
+    }
+    for (uhd, name) in [(true, "Asa-4k.png"), (false, "Asa-2k.png")] {
+        let p = preset_image(dir, config::Theme::Asa, uhd).unwrap();
+        assert!(p.ends_with(name));
+        assert!(themed_name(&p, config::Theme::Asa));
+    }
+    assert!(!themed_name(
+        Path::new("Asa-custom.png"),
+        config::Theme::Asa
+    ));
 }
 #[test]
 fn formats_and_accent() {

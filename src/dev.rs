@@ -19,10 +19,14 @@ pub fn active() -> bool {
 }
 
 fn seed_walls(src: &std::path::Path, dst: &std::path::Path) -> Result<()> {
+    seed_pack(src, dst, "jpg", ".jpg")?;
+    seed_pack(src, dst, "png", ".png")
+}
+fn seed_pack(src: &std::path::Path, dst: &std::path::Path, ext: &str, suffix: &str) -> Result<()> {
     for theme in config::Theme::STYLES {
-        let name = format!("{}.jpg", theme.name());
+        let name = format!("{}.{ext}", theme.name());
         let file = src.join(&name);
-        let target = dst.join(name);
+        let target = dst.join(format!("{}{suffix}", theme.name()));
         if target.symlink_metadata().is_ok() || !file.is_file() {
             continue;
         }
@@ -105,10 +109,13 @@ pub fn run() -> Result<()> {
         match arg.as_str() {
             "--sway" => sway = true,
             "--devices" => devices = true,
+            "--4k" | "3840x2160" => size = "3840x2160",
             "--2k" | "2560x1440" => size = "2560x1440",
             "1280x720" => size = "1280x720",
             "1920x1080" => size = "1920x1080",
-            _ => anyhow::bail!("nivra dev [1280x720 | 1920x1080 | --2k] [--sway] [--devices]"),
+            _ => {
+                anyhow::bail!("nivra dev [1280x720 | 1920x1080 | --2k | --4k] [--sway] [--devices]")
+            }
         }
     }
     ensure!(!active(), "Окно разработки уже открыто");
@@ -133,15 +140,19 @@ pub fn run() -> Result<()> {
     _lock.try_lock().context("Уже запущен nivra dev")?;
     let home = state.join("home");
     let walls = home.join(".local/share/nivra/wallpapers");
-    seed_walls(&env::current_dir()?.join("Nivra-Walls"), &walls)?;
+    let root = env::current_dir()?;
+    seed_pack(&root.join("Nivra-4K"), &walls, "png", "-4k.png")?;
+    seed_pack(&root.join("Nivra-2K"), &walls, "png", "-2k.png")?;
+    seed_walls(&root.join("Nivra-QHD"), &walls)?;
+    seed_walls(&root.join("Nivra-Walls"), &walls)?;
     seed_walls(&crate::services::walls::library(), &walls)?;
     crate::services::walls::unpack(&walls)?;
     if !config::Theme::STYLES
         .iter()
-        .any(|t| walls.join(format!("{}.jpg", t.name())).is_file())
+        .any(|t| crate::services::walls::preset_image(&walls, *t, size == "3840x2160").is_some())
     {
         eprintln!(
-            "Нет фоновых изображений тем. Распакуй Nivra-Walls рядом с Cargo.toml и запусти dev заново."
+            "Нет фоновых изображений тем. Распакуй Nivra-4K, Nivra-2K или Nivra-Walls рядом с Cargo.toml и запусти dev заново."
         );
     }
     let conf = home.join(".config/hypr");
@@ -231,6 +242,7 @@ pub fn run() -> Result<()> {
     let status = cmd
         .current_dir(&home)
         .env("NIVRA_DEV", "1")
+        .env("NIVRA_DEV_SIZE", size)
         .env("PATH", env::join_paths(paths)?)
         .env("HOME", &home)
         .env("XDG_RUNTIME_DIR", dir)

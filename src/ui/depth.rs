@@ -11,10 +11,7 @@ pub fn paint(p: &mut Pixmap, m: &Model, fonts: &Fonts, photo: &Pixmap) {
     if !m.config.rail.depth || m.config.panel != Panel::Rail {
         return;
     }
-    let path = walls::active()
-        .filter(|p| p.is_file())
-        .unwrap_or_else(|| walls::library().join(format!("{}.jpg", t.name())));
-    if !path.is_file() || path.file_stem().and_then(|s| s.to_str()) != Some(t.name()) {
+    if !walls::selected(&m.config).is_some_and(|path| walls::themed_name(&path, t)) {
         return;
     }
     let (edge, cy, ink): (&[i32], i32, u32) = match t {

@@ -11,7 +11,11 @@ pub fn draw(width: u32, height: u32, theme: Theme, photo: Option<&Pixmap>) -> Pi
             0,
             img.as_ref(),
             &PixmapPaint {
-                quality: FilterQuality::Bilinear,
+                quality: if s == 1. {
+                    FilterQuality::Nearest
+                } else {
+                    FilterQuality::Bicubic
+                },
                 ..Default::default()
             },
             Transform::from_row(
@@ -35,4 +39,12 @@ pub fn draw(width: u32, height: u32, theme: Theme, photo: Option<&Pixmap>) -> Pi
         });
     }
     p
+}
+#[test]
+fn native_pixels_preserved() {
+    let mut p = Pixmap::new(13, 7).unwrap();
+    for (i, px) in p.data_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        *px = [i as u8, 255 - i as u8, 19, 255];
+    }
+    assert_eq!(draw(13, 7, Theme::Sumire, Some(&p)).data(), p.data());
 }
