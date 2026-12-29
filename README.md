@@ -321,4 +321,4 @@ cd NirVa-Lr
 
 Закрой Steam и запусти `./steam.sh` (нужны Python 3 и curl). В Millennium → Themes выбери Nivra Asa, Sumire, Sakura, Momo или Momiji. Палитры переключаются вручную. Для кнопок в один ряд оставь Vanilla topbar style → Minimal Dark.
 
-Скрипт загружает [Minimal Dark 6.8.5 от SaiyajinK](https://github.com/SaiyajinK/Minimal-Dark-for-Steam), проверяет SHA-256 и создаёт пять локальных вариантов без JavaScript в `steamui/skins/Nivra-*`. Повторный запуск обновляет эти варианты.
+Скрипт загружает [Minimal Dark 6.8.5 от SaiyajinK](https://github.com/SaiyajinK/Minimal-Dark-for-Steam), проверяет SHA-256 и создаёт пять локальных вариантов без JavaScript в `millennium/themes/Nivra-*`. Повторный запуск обновляет эти варианты.
