@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -eu
+# Kitty maps ANSI slot 5 to the current Nivra accent, including custom tints.
+theme=${1:-auto}
+case "${theme,,}" in
+    auto) if (( $# )); then shift; fi; exec tty-clock -cs -C 5 -f '%d.%m.%Y' "$@" ;;
+    sumire) bg=1c1725; accent=daa6ff ;;
+    momiji) bg=f5ebd9; accent=ad3f25 ;;
+    sakura) bg=fff4f8; accent=a33164 ;;
+    momo) bg=271e22; accent=ffb397 ;;
+    asa) bg=efeaf1; accent=765887 ;;
+    ''|-*) exec tty-clock -cs -C 5 -f '%d.%m.%Y' "$@" ;;
+    *) echo 'nivra-clock [auto|sumire|momiji|sakura|momo|asa] [tty-clock flags]' >&2; exit 2 ;;
+esac
+shift
+# Keep a pinned palette local to this clock, including after Kitty reloads.
+exec kitty --title 'Nivra Clock' -o "background=#$bg" -o "foreground=#$accent" \
+    -o "color5=#$accent" -o "color13=#$accent" -o background_opacity=0.92 \
+    tty-clock -cs -C 5 -f '%d.%m.%Y' "$@"

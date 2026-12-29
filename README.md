@@ -307,3 +307,7 @@ cd NirVa-Lr
 Закрой btop и выполни `./btop.sh` от обычного пользователя. Скрипт установит btop при необходимости и сохранит исходный конфиг в `~/.config/btop/btop.conf.before-nivra`, если он существовал. Режим `Nivra` следует за темой системы, оставляя фон Kitty видимым. Для фиксированной палитры выбери в настройках btop одну из тем `Nivra-Sumire`, `Nivra-Momiji`, `Nivra-Sakura`, `Nivra-Momo` или `Nivra-Asa`.
 
 Юнит `nivra-btop.path` следит за стандартными путями Nivra. Для отключения синхронизации выполни `systemctl --user disable --now nivra-btop.path nivra-btop.service`.
+
+### tty-clock
+
+Установи через `./clock.sh`. В Kitty с палитрой Nivra запусти `~/.local/bin/nivra-clock`. Часы используют цвет 5 терминала, который меняется вместе с акцентом Nivra. Для отдельного окна с фиксированной темой добавь `sumire`, `momiji`, `sakura`, `momo` или `asa`. Клавиша `s` переключает секунды, `q` закрывает часы.
