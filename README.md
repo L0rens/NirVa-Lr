@@ -316,3 +316,9 @@ cd NirVa-Lr
 ### Единый цвет текста
 
 `./colors.sh` обновляет Nivra, Kitty, Fish и управляемый профиль Fastfetch. Если установлены интеграции Nivra для btop, tty-clock или Spicetify, их палитры тоже обновляются. В Kitty стандартный зелёный ANSI заменён акцентом темы, поэтому обычные команды `tty-clock` и `unimatrix` используют его автоматически. Ошибки, выделение и графики сохраняют отдельные цвета. Программы, задающие собственные RGB-цвета, могут игнорировать палитру терминала.
+
+## Steam · Millennium
+
+Закрой Steam и запусти `./steam.sh` (нужны Python 3 и curl). В Millennium → Themes выбери Nivra Asa, Sumire, Sakura, Momo или Momiji. Палитры переключаются вручную. Для кнопок в один ряд оставь Vanilla topbar style → Minimal Dark.
+
+Скрипт загружает [Minimal Dark 6.8.5 от SaiyajinK](https://github.com/SaiyajinK/Minimal-Dark-for-Steam), проверяет SHA-256 и создаёт пять локальных вариантов без JavaScript в `steamui/skins/Nivra-*`. Повторный запуск обновляет эти варианты.
