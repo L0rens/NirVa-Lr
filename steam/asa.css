@@ -3,7 +3,7 @@
 :root ._2OOzYVWIHaKXm6_7sscT9i :is(.Jbe--NUNw7sxbxGsMSjVa,.OhSdLYuggDtBcWjYP0j_9),
 :root ._3Sb2o_mQ30IDRh0C72QUUu,
 :root ._3QS6OBHpvI5bXsSQA2zQuW {
-    background: #fff !important;
+    background: var(--minimal_dark_blacker) !important;
     backdrop-filter: none !important;
     color: #352940 !important;
 }
