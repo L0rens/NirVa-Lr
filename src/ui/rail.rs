@@ -1,5 +1,5 @@
 use super::*;
-pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
+pub fn draw(c: &mut Canvas, m: &Model, output: &str, phase: f32, arrival: f32) {
     let x = c.w / 2;
     let gap = (c.h / 18).clamp(22, c.w - 3);
     let icon_size = c.w * 2 / 5;
@@ -54,8 +54,20 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
                 TrayOpen(i)
             };
             let hot = c.hot(Hit(1, cy - gap / 2, c.w - 2, gap, action));
+            let t = (arrival * 1.35 - i as f32 * 0.07).clamp(0., 1.);
+            let lift = if hot { 1. - (1. - phase).powi(3) } else { 0. };
+            let cy = cy + ((1. - t).powi(3) * 9. - lift * 2.).round() as i32;
             if hot {
-                c.surface(3, cy - gap / 2 + 1, c.w - 6, gap - 2, 10, c.accent, 62)
+                let inset = ((1. - lift) * 5.).round() as i32;
+                c.surface(
+                    3 + inset,
+                    cy - gap / 2 + 2 + inset,
+                    c.w - 6 - 2 * inset,
+                    gap - 4 - 2 * inset,
+                    10,
+                    c.accent,
+                    (62. * lift) as u8,
+                )
             }
             if more {
                 c.center(x, cy, "•••", 13, c.accent)
@@ -65,7 +77,7 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
                     &m.tray[i],
                     x,
                     cy,
-                    (gap - 6).min(21) + if hot { 2 } else { 0 },
+                    (gap - 6).min(21) + (lift * 2. - (1. - t).powi(3) * 7.).round() as i32,
                 );
             }
         }

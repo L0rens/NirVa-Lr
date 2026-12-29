@@ -161,6 +161,12 @@ impl Controller {
     pub fn event(&mut self, e: Event) {
         match e {
             Event::Tray(items) => {
+                if items
+                    .iter()
+                    .any(|item| !self.m.tray.iter().any(|old| old.id == item.id))
+                {
+                    self.m.tray_since = Some(Instant::now());
+                }
                 self.m.tray = items;
                 if self.m.page == Some(Page::Tray)
                     && !self.m.tray_id.is_empty()
@@ -302,6 +308,7 @@ impl Controller {
                 "settings" => self.m.toggle(Page::Settings),
                 "panel" => self.m.toggle(Page::PanelSettings),
                 "control" => self.m.toggle(Page::Control),
+                "ping" => return,
                 "tray" => self.act(Action::Toggle(Page::Tray)),
                 "history" => self.m.toggle(Page::History),
                 "calendar" => self.m.toggle(Page::Calendar),

@@ -44,6 +44,7 @@ pub enum Kind {
     Bar,
     Popup,
     Toast,
+    Tip(usize, i32),
 }
 pub fn size(page: Page) -> (i32, i32) {
     match page {
@@ -63,6 +64,7 @@ pub fn size(page: Page) -> (i32, i32) {
     }
 }
 pub struct View<'a> {
+    pub tray_phase: f32,
     pub phase: f32,
     pub model: &'a Model,
     pub fonts: &'a Fonts,
@@ -89,7 +91,7 @@ impl View<'_> {
             Kind::Island => rail::island(&mut c, m),
             Kind::Graph => hud::graph(&mut c, m),
             Kind::Bar if m.config.panel == crate::config::Panel::Rail => {
-                rail::draw(&mut c, m, output)
+                rail::draw(&mut c, m, output, self.phase, self.tray_phase)
             }
             Kind::Bar => bar::bar(&mut c, m, output, self.phase),
             Kind::Popup => match m.page {
@@ -116,6 +118,13 @@ impl View<'_> {
                 }
                 None => {}
             },
+            Kind::Tip(i, _) => {
+                if let Some(item) = m.tray.get(i) {
+                    c.surface(0, 0, w, h, 12, BG, 248);
+                    c.surface(10, 12, 3, h - 24, 1, c.accent, 255);
+                    c.label(22, h / 2, w - 32, &item.title, 14, true, TEXT);
+                }
+            }
             Kind::Toast => {
                 if let Some((msg, _)) = &m.toast {
                     c.logo(19, c.h / 2, c.accent);

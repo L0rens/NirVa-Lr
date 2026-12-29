@@ -182,6 +182,19 @@ pub fn command(key: &str) -> Result<()> {
         ok.success(),
         "Проверка Hyprland не пройдена. Текущий профиль оставлен на месте"
     );
+    use std::os::unix::fs::PermissionsExt;
+    let unit_dir = base.join("systemd/user");
+    fs::create_dir_all(&unit_dir)?;
+    fs::write(
+        unit_dir.join("nivra-panel.service"),
+        include_str!("../profile/nivra-panel.service"),
+    )?;
+    let start = bin.with_file_name("nivra-start");
+    fs::write(&start, include_str!("../profile/nivra-start"))?;
+    fs::set_permissions(start, fs::Permissions::from_mode(0o755))?;
+    let _ = Command::new("systemctl")
+        .args(["--user", "daemon-reload"])
+        .status();
     swap(&base, dir.path())?;
     println!(
         "Установлено в {}. Перезайди в Hyprland. Откат: ~/.local/bin/nivra restore",

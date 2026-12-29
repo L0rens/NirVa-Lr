@@ -50,6 +50,7 @@ struct Window {
     scale: i32,
     hits: Vec<Hit>,
     hover: Option<Action>,
+    hovered_at: std::time::Instant,
     dirty: bool,
     cached: Option<tiny_skia::Pixmap>,
     previous: Option<(tiny_skia::Pixmap, std::time::Instant)>,
@@ -139,6 +140,7 @@ impl Shell {
             Kind::Wallpaper => (Layer::Background, "nivra-wallpaper"),
             Kind::Bar => (Layer::Top, "nivra-bar"),
             Kind::Popup => (Layer::Overlay, "nivra-popup"),
+            Kind::Tip(..) => (Layer::Overlay, "nivra-tip"),
             Kind::Toast => (Layer::Overlay, "nivra-toast"),
         };
         let surface = self.compositor.create_surface(qh);
@@ -240,6 +242,19 @@ impl Shell {
                     _ => {}
                 }
             }
+            Kind::Tip(_, y) => {
+                let r = self.app.m.config.rail;
+                layer.set_anchor(Anchor::TOP | if r.right { Anchor::RIGHT } else { Anchor::LEFT });
+                layer.set_size(226, 38);
+                layer.set_exclusive_zone(-1);
+                let side = r.inset + r.width + 8;
+                layer.set_margin(
+                    y + r.inset - 19,
+                    if r.right { side } else { 0 },
+                    0,
+                    if r.right { 0 } else { side },
+                );
+            }
             Kind::Toast => {
                 layer.set_size(356, if self.app.m.toast.is_some() { 54 } else { 88 });
                 layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
@@ -257,6 +272,7 @@ impl Shell {
             scale: info.scale_factor.max(1),
             hits: vec![],
             hover: None,
+            hovered_at: std::time::Instant::now(),
             dirty: true,
             cached: None,
             previous: None,
@@ -267,7 +283,8 @@ impl Shell {
             meter: Default::default(),
             pending: false,
             animate: false,
-            entrance: None,
+            entrance: (matches!(kind, Kind::Tip(..)) && self.app.m.desktop.motion != 0)
+                .then(std::time::Instant::now),
             section: None,
         });
     }
@@ -337,6 +354,31 @@ impl Shell {
             }
             self.shown = page;
         }
+        let tip = self.windows.iter().find_map(|w| {
+            if w.kind != Kind::Bar
+                || self.app.m.page.is_some()
+                || w.hovered_at.elapsed() < Duration::from_millis(260)
+            {
+                return None;
+            }
+            let Action::TrayOpen(i) = w.hover? else {
+                return None;
+            };
+            self.app.m.tray.get(i)?;
+            let h = w.hits.iter().find(|h| Some(h.4) == w.hover)?;
+            Some((Kind::Tip(i, h.1 + h.3 / 2), w.output.clone()))
+        });
+        self.windows.retain(|w| {
+            !matches!(w.kind, Kind::Tip(..))
+                || tip
+                    .as_ref()
+                    .is_some_and(|(k, o)| w.kind == *k && w.output == *o)
+        });
+        if let Some((kind, output)) = tip
+            && !self.windows.iter().any(|w| w.kind == kind)
+        {
+            self.add(qh, output, kind)
+        }
         let toast = (self.app.m.page.is_none()
             && (self.app.m.toast.is_some() || self.app.m.current().is_some()))
         .then_some((self.app.m.toast.is_some(), out.clone()));
@@ -393,13 +435,39 @@ impl Shell {
             if win.pending || !(win.dirty || win.animate || win.entrance.is_some()) {
                 continue;
             }
+            if win.animate
+                && win.kind == Kind::Bar
+                && !bar
+                && (matches!(m.tray_since,Some(s) if s.elapsed()<Duration::from_millis(600))
+                    || win.hover.is_some())
+            {
+                win.dirty = true;
+            }
             win.animate = false;
             let phase = if m.desktop.motion == 0 {
                 1.
             } else {
                 (self.app.scan.elapsed().as_secs_f32() / m.desktop.seconds()).min(1.)
             };
+            let rail = win.kind == Kind::Bar && !bar && m.desktop.motion != 0;
+            let phase = if rail {
+                (win.hovered_at.elapsed().as_secs_f32() / 0.16).min(1.)
+            } else {
+                phase
+            };
+            let tray_phase = if rail {
+                m.tray_since
+                    .map_or(1., |s| (s.elapsed().as_secs_f32() / 0.32).min(1.))
+            } else {
+                1.
+            };
+            let hover_motion = rail
+                && matches!(
+                    win.hover,
+                    Some(Action::TrayOpen(_) | Action::Toggle(Page::Tray))
+                );
             let v = View {
+                tray_phase,
                 model: &self.app.m,
                 fonts: &self.app.fonts,
                 photo: self.app.photo.as_ref(),
@@ -477,7 +545,8 @@ impl Shell {
                     *d = (u16::from(*s) * alpha / 255) as u8;
                 }
             }
-            let mut next = win.entrance.is_some() || (bar && phase < 1.);
+            let mut next =
+                win.entrance.is_some() || ((bar || hover_motion) && phase < 1.) || tray_phase < 1.;
             if let Some((old, since)) = &win.previous {
                 let t = (since.elapsed().as_secs_f32() / m.desktop.seconds().max(0.001)).min(1.);
                 if t < 1.
@@ -969,6 +1038,7 @@ impl PointerHandler for Shell {
                         if w.kind == Kind::Bar {
                             self.app.scan = std::time::Instant::now()
                         }
+                        w.hovered_at = std::time::Instant::now();
                         w.hover = a;
                         w.dirty = w.kind != Kind::Wallpaper;
                     }

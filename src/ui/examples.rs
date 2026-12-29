@@ -69,6 +69,7 @@ fn tray_themes() {
             })
             .collect();
         let v = View {
+            tray_phase: 1.,
             phase: 1.,
             model: &m,
             fonts: &fonts,
@@ -76,6 +77,19 @@ fn tray_themes() {
             hover: Some(TrayOpen(0)),
         };
         let (bar, hits) = v.render(Kind::Bar, "DP", 46, 900, 2);
+        let (early, targets) = View {
+            phase: 0.,
+            tray_phase: 0.,
+            ..v
+        }
+        .render(Kind::Bar, "DP", 46, 900, 2);
+        assert!(early.data() != bar.data());
+        assert!(
+            targets
+                .iter()
+                .map(|h| (h.1, h.4))
+                .eq(hits.iter().map(|h| (h.1, h.4)))
+        );
         assert_eq!(
             hits.iter().filter(|h| matches!(h.4, TrayOpen(_))).count(),
             3
@@ -90,6 +104,7 @@ fn tray_themes() {
         );
         m.tray = m.tray.iter().cycle().take(15).cloned().collect();
         let (_, hits) = View {
+            tray_phase: 1.,
             phase: 1.,
             model: &m,
             fonts: &fonts,

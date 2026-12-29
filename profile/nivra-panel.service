@@ -1,0 +1,13 @@
+[Unit]
+Description=Nivra desktop and tray
+PartOf=graphical-session.target
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/nivra run
+Restart=on-failure
+RestartSec=1
+# Leave applications launched by the panel running during updates.
+KillMode=process

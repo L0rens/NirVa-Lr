@@ -128,7 +128,8 @@ fn read(c: &Connection, id: String) -> Option<Item> {
 }
 pub fn start(tx: Tx) {
     thread::spawn(move || {
-        if let Err(e) = monitor(tx) {
+        while let Err(e) = monitor(tx.clone()) {
+            thread::sleep(Duration::from_secs(2));
             eprintln!("Nivra tray: {e}")
         }
     });
@@ -139,9 +140,10 @@ fn monitor(tx: Tx) -> anyhow::Result<()> {
         .method_timeout(Duration::from_secs(2))
         .serve_at(PATH, Watcher(reg.clone()))?
         .build()?;
-    let own = c.request_name(WATCH).is_ok();
+    let mut own = false;
     let mut last = vec![];
     loop {
+        own = own || c.request_name(WATCH).is_ok();
         let ids = if own {
             let names = Proxy::new(
                 &c,
@@ -152,7 +154,29 @@ fn monitor(tx: Tx) -> anyhow::Result<()> {
             .call::<_, _, Vec<String>>("ListNames", &())?;
             let mut r = reg.lock().unwrap();
             r.retain(|id| names.iter().any(|n| n == endpoint(id).0));
-            r.clone()
+            let mut ids = r.clone();
+            drop(r);
+            // Recover clients which didn't register again after a watcher restart.
+            for name in names
+                .iter()
+                .filter(|n| n.starts_with("org.kde.StatusNotifierItem-"))
+            {
+                if ids.iter().any(|id| endpoint(id).0 == name) {
+                    continue;
+                }
+                let owner: String = Proxy::new(
+                    &c,
+                    "org.freedesktop.DBus",
+                    "/org/freedesktop/DBus",
+                    "org.freedesktop.DBus",
+                )?
+                .call("GetNameOwner", &(name,))
+                .unwrap_or_default();
+                if !owner.is_empty() && !ids.iter().any(|id| endpoint(id).0 == owner) {
+                    ids.push(format!("{name}/StatusNotifierItem"));
+                }
+            }
+            ids
         } else {
             Proxy::new(&c, WATCH, PATH, WATCH)?
                 .get_property("RegisteredStatusNotifierItems")
@@ -305,6 +329,8 @@ mod tests {
             .unwrap();
         let app = Builder::session()
             .unwrap()
+            .name("org.kde.StatusNotifierItem-3691-0")
+            .unwrap()
             .serve_at("/StatusNotifierItem", TestItem)
             .unwrap()
             .serve_at("/Menu", Menu)
@@ -326,5 +352,17 @@ mod tests {
         };
         assert_eq!(rows[0].label, "Show");
         call(&tx, &item, TrayClick(1)).unwrap();
+        drop(watcher);
+        host.release_name(WATCH).unwrap();
+        start(tx);
+        for _ in 0..50 {
+            if let Ok(Event::Tray(items)) = rx.try_recv() {
+                assert_eq!(items.len(), 1);
+                assert_eq!(items[0].title, "L0reVPN");
+                return;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        panic!("no rediscovery");
     }
 }

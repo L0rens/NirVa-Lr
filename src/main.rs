@@ -27,6 +27,7 @@ fn main() -> Result<()> {
         "scratch" => services::system::scratch(),
         "wallpaper" => services::walls::cli(),
         "doctor" | "install" | "restore" => install::command(&key),
+        "ping" => services::send("ping"),
         "run" => wayland::run(),
         "examples" => ui::examples::examples(),
         "shot" | "area" => services::screenshot(key == "area"),
