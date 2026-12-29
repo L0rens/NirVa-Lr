@@ -322,3 +322,9 @@ cd NirVa-Lr
 Закрой Steam и запусти `./steam.sh` (нужны Python 3 и curl). В Millennium → Themes выбери Nivra Asa, Sumire, Sakura, Momo или Momiji. Палитры переключаются вручную. Для кнопок в один ряд оставь Vanilla topbar style → Minimal Dark.
 
 Скрипт загружает [Minimal Dark 6.8.5 от SaiyajinK](https://github.com/SaiyajinK/Minimal-Dark-for-Steam), проверяет SHA-256 и создаёт пять локальных вариантов без JavaScript в `millennium/themes/Nivra-*`. Повторный запуск обновляет эти варианты.
+
+## Zen Browser
+
+Запусти `./zen.py Asa` и полностью перезапусти Zen. Без аргумента скрипт выбирает текущую палитру Nivra при запуске. Поддерживаются все пять тем. При нескольких профилях используй `env ZEN_PROFILE="/путь/из/about:profiles" ./zen.py Asa`.
+
+Скрипт добавляет импорт в chrome/userChrome.css и включает пользовательские стили через user.js. Для существующих файлов сохраняет копии с окончанием .before-nivra. Чтобы отключить оформление, удали строку импорта nivra-zen.css и перезапусти Zen.

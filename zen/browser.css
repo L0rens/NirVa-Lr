@@ -1,0 +1,49 @@
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  #main-window {
+    --zen-primary-color: @text@ !important;
+    --zen-main-browser-background: @main@ !important;
+    --zen-themed-toolbar-bg: @main@ !important;
+    --toolbar-bgcolor: @main@ !important;
+    --toolbar-color: @text@ !important;
+    --lwt-text-color: @text@ !important;
+    --toolbar-field-color: @text@ !important;
+    --toolbar-field-focus-color: @text@ !important;
+    --toolbar-field-background-color: @main-elevated@ !important;
+    --toolbar-field-focus-background-color: @main-elevated@ !important;
+    --toolbarbutton-hover-background: @highlight@ !important;
+  }
+  #main-window :is(#zen-main-app-wrapper, #navigator-toolbox, #nav-bar, #TabsToolbar, #PersonalToolbar) {
+    background: @main@ !important;
+    color: @text@ !important;
+  }
+  #urlbar-background, #searchbar {
+    background: @main-elevated@ !important;
+    border: 1px solid color-mix(in srgb, @text@ 22%, transparent) !important;
+    border-radius: 12px !important;
+  }
+  #urlbar[focused] #urlbar-background {
+    border-color: @text@ !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, @text@ 12%, transparent) !important;
+  }
+  #urlbar-input, .urlbarView-row:not([selected]), .tabbrowser-tab .tab-label {
+    color: @text@ !important;
+  }
+  .tabbrowser-tab .tab-background { border-radius: 10px !important; }
+  .tabbrowser-tab:hover .tab-background {
+    background: @highlight@ !important;
+    color: @text@ !important;
+  }
+  .urlbarView-row[selected] {
+    background: @text@ !important;
+    color: @main@ !important;
+  }
+  .tabbrowser-tab:is([selected],[visuallyselected]) .tab-background {
+    background: @main-elevated@ !important;
+    box-shadow: inset 3px 0 @text@ !important;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tab-background, #urlbar-background {
+      transition: background-color 160ms ease, box-shadow 160ms ease !important;
+    }
+  }
+}
