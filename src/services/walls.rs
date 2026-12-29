@@ -269,6 +269,9 @@ pub fn apply(m: &mut crate::model::Model, photo: Option<&Pixmap>) {
         config::Theme::Yume | config::Theme::Sumi => m.config.theme.accent(),
         t => photo.map(accent).unwrap_or(t.accent()),
     };
+    if let Err(e) = crate::terminal::sync(m.config.theme, m.accent, false) {
+        eprintln!("Nivra theme: {e}")
+    }
 }
 pub fn preset_image(dir: &Path, t: config::Theme, uhd: bool) -> Option<PathBuf> {
     let suffixes = if uhd {

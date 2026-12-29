@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 if [[ ${1:-} != --stage ]]; then
     cargo install --locked --path . --root "$HOME/.local" --force
 fi
+"$HOME/.local/bin/nivra" kitty-sync
 base="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 install -Dm755 profile/nivra-start "$HOME/.local/bin/nivra-start"
 install -Dm644 profile/nivra-panel.service "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/nivra-panel.service"

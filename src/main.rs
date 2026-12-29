@@ -23,6 +23,10 @@ fn main() -> Result<()> {
             Ok(())
         }
         "shell" => terminal::shell(),
+        "kitty-sync" => {
+            let c = config::Config::load()?;
+            terminal::sync(c.theme, c.theme.tint(c.rail.tint), true)
+        }
         "terminal" => terminal::launch(),
         "scratch" => services::system::scratch(),
         "wallpaper" => services::walls::cli(),
