@@ -157,14 +157,13 @@ git clone https://github.com/L0rens/NirVa-Lr.git
 cd NirVa-Lr
 ```
 
-Для Arch Linux с установленным Hyprland, PipeWire и WirePlumber нужны Rust stable, системные библиотеки и утилиты. Если Rust уже установлен через rustup, пропусти пакет `rust`.
+На Arch Linux из папки проекта запусти от обычного пользователя
 
-```fish
-sudo pacman -S --needed base-devel rust pkgconf libxkbcommon fontconfig ttf-dejavu kitty fish fastfetch glib2 xdg-utils hyprlock hypridle hyprpolkitagent brightnessctl playerctl curl grim slurp wl-clipboard pavucontrol blueman libpulse
-cargo install --locked --path . --root ~/.local
-~/.local/bin/nivra doctor
-~/.local/bin/nivra theme sumire
+```bash
+./install.sh
 ```
+
+Скрипт установит недостающие зависимости через sudo pacman, соберёт Nivra в ~/.local/bin и запустит проверку `nivra doctor`. Если уже используешь rustup, нужен активный стабильный toolchain. Профиль Hyprland и автозапуск остаются без изменений. Для установки профиля см. ниже.
 
 Значок папки, пункт «Файлы» и Super + E в новом профиле запускают файловый менеджер. Для `files = ["auto"]` и прежнего `files = ["xdg-open", "."]` порядок поиска такой — Dolphin, Thunar, Nautilus, Nemo, PCManFM-Qt, PCManFM, Caja. Если ничего нет, установи `sudo pacman -S --needed thunar`. Выбрать вручную можно через `files = ["thunar", "."]` в nivra.toml. В dev открывается домашняя папка тестового профиля.
 
