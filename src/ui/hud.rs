@@ -363,38 +363,13 @@ pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
     let (cx, cy, x, y, w) = if compact {
         (91, 89, 188, 33, 276)
     } else {
-        (201, 202, 389, 135, 388)
+        (201, 202, 389, 123, 388)
     };
     if compact {
         let hot = c.hot(Hit(430, 5, 43, 39, Mixer));
         c.center(451, 24, "", 17, if hot { c.accent } else { TEXT });
         let hot = c.hot(Hit(477, 5, 39, 39, Close));
         c.center(496, 24, "×", 20, if hot { TEXT } else { MUTED });
-    } else {
-        let hot = c.hot(Hit(x, 73, 112, 36, Mixer));
-        c.rect(x, 73, 112, 36, 12, if hot { LINE } else { TILE });
-        c.center(x + 21, 91, "", 14, c.accent);
-        c.center(x + 69, 91, "Микшер", 14, TEXT);
-        if let Some(volume) = m.stats.volume {
-            let hot = c.hot(Hit(x + 128, 73, 38, 36, Adjust("mute")));
-            c.center(
-                x + 147,
-                91,
-                if m.stats.mute { "" } else { "" },
-                16,
-                if hot { c.accent } else { TEXT },
-            );
-            let left = x + 176;
-            let fill = i32::from(volume.min(100)) * 3 / 2;
-            let color = if m.stats.mute { MUTED } else { c.accent };
-            c.rect(left, 89, 150, 4, 2, LINE);
-            c.rect(left, 89, fill, 4, 2, color);
-            c.rect(left + fill - 5, 86, 10, 10, 5, color);
-            for j in 0..=50 {
-                c.hot(Hit(left + j * 3 - 1, 75, 3, 32, Set("vol", (j * 2) as u8)));
-            }
-            c.center(x + 361, 91, &format!("{volume}%"), 13, color);
-        }
     }
     let d = if compact { 76 } else { 138 };
     c.image(
@@ -701,7 +676,7 @@ pub fn control(c: &mut Canvas, m: &Model) {
 }
 
 #[test]
-fn mixer_is_available_in_both_players() {
+fn mixer_only_in_mini_player() {
     let mut m = Model::new(crate::config::Config::parse(crate::config::DEFAULT).unwrap());
     let f = Fonts::load(&m.config.font).unwrap();
     m.tab = 1;
@@ -710,12 +685,12 @@ fn mixer_is_available_in_both_players() {
         let (w, h) = if compact { (520, 178) } else { (866, 386) };
         let mut c = Canvas::new(w, h, 1, &f, m.config.theme.accent(), None);
         media(&mut c, &m, compact);
-        assert!(c.hits.iter().any(|hit| hit.4 == Mixer));
-        if !compact {
-            for a in [Adjust("mute"), Set("vol", 0), Set("vol", 100)] {
-                assert!(c.hits.iter().any(|hit| hit.4 == a));
-            }
-        }
+        assert_eq!(c.hits.iter().any(|hit| hit.4 == Mixer), compact);
+        assert!(
+            !c.hits
+                .iter()
+                .any(|hit| matches!(hit.4, Adjust("mute") | Set("vol", _)))
+        );
     }
 }
 
