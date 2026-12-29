@@ -24,6 +24,22 @@ function folders(){
   }
   return out
 }
+async function openFolder(folder){
+  // Electron's default directory handler can be a terminal on Hyprland.
+  for(const manager of ['dolphin','thunar','nautilus','nemo','pcmanfm-qt','pcmanfm','caja']){
+    try {
+      await new Promise((resolve,reject)=>{
+        const child=spawn(manager,[folder],{stdio:'ignore',detached:true})
+        child.once('error',reject)
+        child.once('spawn',()=>{child.unref();resolve()})
+      })
+      return ''
+    } catch (error) {
+      if(error.code!=='ENOENT') return 'Не удалось запустить '+manager
+    }
+  }
+  return 'Установи файловый менеджер командой sudo pacman -S thunar'
+}
 function xmcl(args){
   const [cmd,...prefix]=config.command
   return new Promise((resolve,reject)=>{
@@ -53,7 +69,7 @@ else app.whenReady().then(()=>{
    if(op==='folder'||op==='play'){
      const item=folders().find(i=>i.folder===arg)
      if(!item)throw Error('Missing instance')
-     if(op==='folder')return shell.openPath(item.folder)
+     if(op==='folder')return openFolder(item.folder)
      return xmcl(['launch',item.folder])
    }
  })

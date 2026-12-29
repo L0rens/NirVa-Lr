@@ -74,7 +74,7 @@ async function run(op){
  }
  const result=await action(op,current?.folder)
  if(op==='play')toast('Запрос на запуск передан XMCL')
- if(op==='folder'&&result)toast(result)
+ if(op==='folder'){modal.close();if(result)toast(result)}
 }
 document.onclick=e=>{
  const b=e.target.closest('[data-op]')
