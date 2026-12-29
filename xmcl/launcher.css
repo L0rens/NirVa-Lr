@@ -1,0 +1,93 @@
+:root {
+  --nv-accent: @button@;
+  --nv-paper: @main-elevated@e8;
+  --nv-line: @button@35;
+  --nv-shadow: 0 12px 36px #160e2914;
+}
+.me-layout .my-stuff-page .classic-container {
+  width: min(94%, 1080px);
+  margin: clamp(14px, 5vh, 68px) auto;
+  padding: clamp(10px, 2vw, 26px);
+  gap: 20px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+.me-layout .classic-container::before {
+  content: "Nirva Launcher";
+  order: -2;
+  width: fit-content;
+  font: 800 clamp(23px, 3vw, 38px)/1.15 Manrope, system-ui, sans-serif;
+  letter-spacing: -.045em;
+  color: var(--nv-accent);
+  background: @main@f5;
+  border-radius: 22px 22px 22px 5px;
+  padding: 14px 26px;
+  box-shadow: var(--nv-shadow);
+}
+.me-layout .classic-container > .instances-section { order: -1; }
+.me-layout .classic-container > :is(.instances-section,.news-section) {
+  box-sizing: border-box;
+  background: var(--nv-paper);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--nv-line);
+  box-shadow: var(--nv-shadow);
+  border-radius: 22px;
+  padding: clamp(14px, 2vw, 24px);
+}
+.me-layout .classic-container .section-header { flex-wrap: wrap; gap: 10px; }
+.me-layout .instances-section .section-header::after {
+  content: "@name@";
+  color: var(--nv-accent);
+  font-size: 12px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  margin-inline-start: auto;
+}
+.me-layout .instances-section .instances-empty {
+  height: auto;
+  min-height: 0;
+  padding: 18px 12px;
+  background: @button@0c;
+  border-radius: 16px;
+}
+.me-layout .instances-empty .headline {
+  flex-direction: row;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.me-layout .instances-empty .headline > .v-icon { font-size: 32px !important; color: var(--nv-accent); }
+.me-layout .instances-empty .v-btn, .me-layout .instance-item .instance-play-button {
+  background: var(--nv-accent) !important;
+  color: @ink@ !important;
+  margin: 0 !important;
+  box-shadow: 0 4px 14px @button@32;
+}
+.me-layout .instances-empty .v-btn {
+  height: 44px;
+  padding-inline: 22px;
+  border-radius: 14px;
+}
+.me-layout .instance-item .instance-play-button { order: -1; width: 40px; height: 40px; }
+.me-layout .instances-grid .instance-item { border-radius: 16px; background: @main@df; }
+.me-layout .news-section .news-carousel-wrapper { border-radius: 15px; }
+.home-page .home-actions {
+  background: var(--nv-paper);
+  padding: 5px;
+  gap: 4px;
+  border-radius: 18px;
+  border: 1px solid var(--nv-line);
+}
+.home-actions [data-testid="home-folder-action"] { order: -1; }
+.home-actions [data-testid="home-log-action"] { order: 1; }
+.home-page .launch-pill #launch-button { box-shadow: 0 6px 22px @button@4d; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.me-layout,.home-actions,.sidebar) .v-btn, .me-layout .instance-item {
+    transition: translate .18s ease, box-shadow .18s ease, background-color .18s ease;
+  }
+  :is(.me-layout,.home-actions,.sidebar) .v-btn:enabled:hover {
+    translate: 0 -2px;
+    box-shadow: 0 4px 14px @button@30;
+  }
+}
