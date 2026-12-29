@@ -1,199 +1,147 @@
 :root {
   --nv-logo: url("data:image/png;base64,@mark@");
   --nv-accent: @button@;
-  --nv-paper: @main-elevated@e8;
-  --nv-line: @button@35;
-  --nv-shadow: 0 12px 36px #160e2914;
+  --nv-paper: @main@ed;
+  --nv-rule: @button@38;
+  --nv-ease: cubic-bezier(.19,1,.22,1);
 }
-.me-layout .my-stuff-page .classic-container {
-  width: min(94%, 1080px);
-  margin: clamp(14px, 5vh, 68px) auto;
-  padding: clamp(10px, 2vw, 26px);
-  gap: 20px;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-.me-layout .classic-container::before {
-  content: "Nirva Launcher";
-  order: -2;
-  width: fit-content;
-  font: 800 clamp(23px, 3vw, 38px)/1.15 Manrope, system-ui, sans-serif;
-  letter-spacing: -.045em;
-  color: var(--nv-accent);
-  background: var(--nv-logo) 16px center / 46px 46px no-repeat, linear-gradient(110deg, @main@fa, @main-elevated@ec);
-  border-radius: 22px 22px 22px 5px;
-  padding: 17px 26px 17px 74px;
-  box-sizing: border-box;
-  max-width: 100%;
-  box-shadow: var(--nv-shadow);
-}
-.me-layout .classic-container > .instances-section { order: -1; }
-.me-layout .classic-container > :is(.instances-section,.news-section) {
-  box-sizing: border-box;
-  background: var(--nv-paper);
-  backdrop-filter: blur(18px);
-  border: 1px solid var(--nv-line);
-  box-shadow: var(--nv-shadow);
-  border-radius: 22px;
-  padding: clamp(14px, 2vw, 24px);
-}
-.me-layout .classic-container .section-header { flex-wrap: wrap; gap: 10px; }
-.me-layout .instances-section .section-header::after {
-  content: "@name@";
-  color: var(--nv-accent);
-  font-size: 12px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  margin-inline-start: auto;
-}
-.me-layout .instances-section .instances-empty {
-  height: auto;
-  min-height: 0;
-  padding: 18px 12px;
-  background: @button@0c;
-  border-radius: 16px;
-}
-.me-layout .instances-empty .headline {
-  flex-direction: row;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 18px;
-}
-.me-layout .instances-empty .headline > .v-icon { font-size: 32px !important; color: var(--nv-accent); }
-.me-layout .instances-empty .v-btn, .me-layout .instance-item .instance-play-button {
-  background: var(--nv-accent) !important;
-  color: @ink@ !important;
-  margin: 0 !important;
-  box-shadow: 0 4px 14px @button@32;
-}
-.me-layout .instances-empty .v-btn {
-  height: 44px;
-  padding-inline: 22px;
-  border-radius: 14px;
-}
-.me-layout .instance-item .instance-play-button { order: -1; width: 40px; height: 40px; }
-.me-layout .instances-grid .instance-item { border-radius: 16px; background: @main@df; }
-.me-layout .news-section .news-carousel-wrapper { border-radius: 15px; }
-.home-page .home-actions {
-  background: var(--nv-paper);
-  padding: 5px;
-  gap: 4px;
-  border-radius: 18px;
-  border: 1px solid var(--nv-line);
-}
-.home-actions [data-testid="home-folder-action"] { order: -1; }
-.home-actions [data-testid="home-log-action"] { order: 1; }
-.home-page .launch-pill #launch-button { box-shadow: 0 6px 22px @button@4d; }
-@media (prefers-reduced-motion: no-preference) {
-  :is(.me-layout,.home-actions,.sidebar) .v-btn, .me-layout .instance-item {
-    transition: translate .18s ease, box-shadow .18s ease, background-color .18s ease;
-  }
-  :is(.me-layout,.home-actions,.sidebar) .v-btn:enabled:hover {
-    translate: 0 -2px;
-    box-shadow: 0 4px 14px @button@30;
+.me-layout .news-section, div:has(> [role="group"] > .sponsor-card),
+a[aria-label^="Sponsor "], .sponsor-card { display:none !important; }
+
+@media (min-width: 860px) {
+  .system-bar-controls::before {
+    content:"Nirva Launcher";
+    background:var(--nv-logo) left center / 21px no-repeat;
+    padding-left:28px;
+    margin-inline:8px 18px;
+    font:650 13px/26px system-ui,sans-serif;
+    color:var(--nv-accent);
+    white-space:nowrap;
+    pointer-events:none;
   }
 }
-.me-layout .my-stuff-page { container-type: inline-size; }
-.me-layout .classic-container > section { min-width: 0; }
-.me-layout .instances-empty .headline {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  width: 100%;
-}
-.me-layout .instances-empty .headline .v-btn {
-  width: min(100%, 340px);
-  height: 48px;
-  font-weight: 650;
-  letter-spacing: .01em;
-}
-.me-layout .classic-container .instance-item:hover {
-  background: linear-gradient(105deg, @button@22, transparent), @main@;
-  box-shadow: inset 0 0 0 1px @button@66;
-}
-.home-page .footer > .flex:has(.launch-pill) {
-  justify-content: center !important;
-  gap: 14px;
-}
-/* Brand the shared title bar, including instance and settings views. */
-@media (min-width: 920px) {
-  .moveable .system-bar-controls::before {
-    content: "Nirva Launcher";
-    background: var(--nv-logo) left center / 22px no-repeat;
-    padding-left: 29px;
-    margin-inline: 8px 18px;
-    font: 750 14px/26px system-ui, sans-serif;
-    letter-spacing: -.025em;
-    color: var(--nv-accent);
-    white-space: nowrap;
-    pointer-events: none;
-  }
-}
-.me-layout > .me-profile-panel-container {
-  order: 2;
-  padding: 14px;
-}
-.me-layout .me-profile-panel-container .me-profile-panel,
-.home-page .footer:has(.launch-pill) {
-  background: var(--nv-paper) !important;
-  border: 1px solid var(--nv-line);
-  border-radius: 24px;
-  box-shadow: var(--nv-shadow);
-  backdrop-filter: blur(24px);
+.me-layout > .me-profile-panel-container { order:2; padding:0; }
+.me-layout .me-profile-panel-container .me-profile-panel {
+  background:var(--nv-paper) !important;
+  border:0;
+  border-inline-start:1px solid var(--nv-rule);
+  border-radius:0;
+  backdrop-filter:blur(22px);
 }
 .me-layout .me-profile-panel .skin-cape-card {
-  background: radial-gradient(ellipse at 50% 20%, @button@30, transparent 70%), @main@cc;
-  border-radius: 18px;
+  background:linear-gradient(180deg,@button@16,transparent 65%);
+  border:0;
+  border-radius:8px;
 }
+.me-layout .my-stuff-page { container-type:inline-size; background:@main@; }
 .me-layout .my-stuff-page .classic-container {
-  margin: 0 auto;
-  width: 100%;
-  max-width: 1440px;
+  position:relative;
+  isolation:isolate;
+  max-width:none;
+  padding:0;
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  --cover:clamp(190px,42vh,540px);
+  --gutter:clamp(18px,5cqw,90px);
 }
-.me-layout .my-stuff-page .classic-container::before {
-  content: "Nirva Launcher";
-  width: 100%;
-  display: flex;
-  align-items: center;
-  min-height: clamp(142px, 24vh, 295px);
-  padding: 24px 6% 24px 18%;
-  font-size: clamp(26px, 5cqw, 76px);
-  background: var(--nv-logo) 5% center / 12% auto no-repeat,
-    linear-gradient(98deg, @main@ 1%, @main@eb 35%, @main@00 85%),
-    url("http://launcher/theme-media/nirva-@name@.png") center 35% / cover;
-  border-radius: 28px;
-  border: 1px solid var(--nv-line);
+.me-layout .classic-container::before {
+  content:"";
+  display:block;
+  height:var(--cover);
+  background:linear-gradient(0deg,#100d2099,transparent 68%),
+    url("http://launcher/theme-media/nirva-@name@.png") center 36% / cover no-repeat;
 }
-.me-layout .classic-container > .instances-section {
-  border-top: 3px solid var(--nv-accent);
+.me-layout .classic-container::after {
+  content:"Nirva";
+  position:absolute;
+  top:var(--cover);
+  transform:translateY(-100%);
+  padding:0 var(--gutter) .28em;
+  color:#fffaf2;
+  font:italic 500 clamp(62px,11cqw,158px)/1 Georgia,"Noto Serif",serif;
+  letter-spacing:-.065em;
+  text-shadow:0 2px 22px #100d2044;
+  pointer-events:none;
 }
-.me-layout .classic-container > .news-section {
-  background: @main@bf;
-  padding: 16px;
+.me-layout .classic-container .instances-section {
+  box-sizing:border-box;
+  padding:clamp(18px,3vh,42px) var(--gutter);
 }
-.me-layout .classic-container .instances-empty .headline .v-btn,
+.me-layout .instances-section .section-header {
+  gap:12px;
+  flex-wrap:wrap;
+  padding-bottom:14px;
+  border-bottom:1px solid var(--nv-rule);
+}
+.me-layout .instances-section .section-icon { display:none; }
+.me-layout .instances-section .section-title { font:600 19px/1.35 system-ui,sans-serif; }
+.me-layout .instances-section .instances-empty {
+  min-height:0;
+  height:auto;
+  padding:24px 0;
+  background:none;
+}
+.me-layout .instances-empty .headline {
+  display:flex;
+  flex-flow:row wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  width:100%;
+}
+.me-layout .instances-empty .headline > .v-icon { display:none; }
+.me-layout .instances-empty .headline .v-btn,
+.me-layout .instance-item .instance-play-button,
 .home-page .launch-pill #launch-button {
-  background: var(--nv-accent) !important;
-  color: @ink@ !important;
-  border-radius: 18px !important;
-  font-weight: 750;
+  background:var(--nv-accent) !important;
+  color:@ink@ !important;
+  font-weight:650;
+  letter-spacing:0;
+  border-radius:9px !important;
+  margin:0 !important;
 }
-.home-page .footer:has(.launch-pill) { padding: 16px; flex-wrap: wrap; }
-.home-page .footer > .flex:has(.launch-pill) { order: -1; justify-content: flex-start !important; }
-.sidebar-container .sidebar.theme-sidebar {
-  background: @main@ed !important;
-  border-inline-end: 1px solid var(--nv-line);
+.me-layout .instances-empty .headline .v-btn { min-height:48px; padding-inline:24px; }
+.me-layout .instances-grid .instance-item {
+  background:@main-elevated@;
+  border-radius:10px;
+  border:1px solid transparent;
 }
-@container (min-width: 790px) {
-  .me-layout .classic-container .instances-empty .headline {
-    flex-direction: row;
-    justify-content: flex-start;
+.me-layout .instance-item .instance-play-button { order:-1; width:40px; height:40px; }
+.me-layout .instances-grid .instance-item:is(:hover,:focus-within,.instance-item--active) {
+  border-color:var(--nv-accent);
+}
+.home-page .footer > .flex:has(.launch-pill) { order:-1; justify-content:flex-start !important; }
+.home-actions [data-testid="home-folder-action"] { order:-1; }
+.home-actions [data-testid="home-log-action"] { order:1; }
+@keyframes nv-reveal {
+  from { clip-path:inset(0 0 22% 0); opacity:.25; background-position:center,center 45%; }
+  to { clip-path:inset(0); opacity:1; background-position:center,center 36%; }
+}
+@keyframes nv-enter { from { opacity:0; translate:0 16px; } to { opacity:1; translate:0 0; } }
+@keyframes nv-sheen { from { translate:-160% 0; } to { translate:160% 0; } }
+@media (prefers-reduced-motion:no-preference) {
+  .me-layout .classic-container::before { animation:nv-reveal 950ms var(--nv-ease) backwards; }
+  .me-layout .classic-container::after { animation:nv-enter .8s var(--nv-ease) .14s backwards; }
+  .me-layout .instances-section { animation:nv-enter .7s var(--nv-ease) .23s backwards; }
+  .me-layout .me-profile-panel-container { animation:nv-enter .7s var(--nv-ease) .1s backwards; }
+  .me-layout .instance-item, :is(.me-layout,.home-actions,.sidebar,.launch-pill) .v-btn {
+    transition:translate .34s var(--nv-ease),box-shadow .3s,border-color .25s;
   }
-  .me-layout .classic-container .instances-empty .headline .v-btn {
-    width: auto;
-    margin-inline-start: auto !important;
-    min-height: 56px;
+  .me-layout .instances-grid .instance-item:hover,
+  :is(.me-layout,.home-actions,.sidebar,.launch-pill) .v-btn:enabled:hover {
+    translate:0 -2px;
+    box-shadow:0 7px 18px @button@26;
+  }
+  :is(.me-layout,.home-actions,.launch-pill) .v-btn:enabled:active { translate:0 1px; }
+  :is(.instances-empty .v-btn,.launch-pill #launch-button) { overflow:hidden; position:relative; }
+  :is(.instances-empty .v-btn,.launch-pill #launch-button):enabled:hover::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    background:linear-gradient(110deg,transparent 32%,#ffffff38,transparent 68%);
+    animation:nv-sheen .72s ease-out both;
   }
 }

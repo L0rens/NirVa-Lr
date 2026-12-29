@@ -74,10 +74,10 @@ def entries():
             cmd = re.search(r"^Exec=(.+)", main, re.M)
             if not cmd:
                 continue
-            if root == roots[1]:
-                match = "app.xmcl.voxelum" in cmd[1]
-            else:
-                match = re.search(r'(^|/|\s)xmcl(?:-electron)?(?:\s|"|$)', cmd[1], re.I)
+            flat = "app.xmcl.voxelum" in cmd[1] or path.stem == "app.xmcl.voxelum"
+            native = re.search(r'(?i)(?:^|[/ "\t])xmcl(?:[-._][\w.-]*)?(?:$|[ "\t])', cmd[1])
+            named = re.search(r"(?im)^Name=(?:X Minecraft Launcher|XMCL)(?:$|\s)", main)
+            match = flat if root == roots[1] else not flat and (native or named or path.stem.lower() == "xmcl")
             if match:
                 yield path.name, raw
 
@@ -103,6 +103,26 @@ def install_menu():
     return found
 
 
+def refresh_menu():
+    if shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", str(apps)], check=False)
+    nivra = home / ".local/bin/nivra"
+    if nivra.is_file() and os.access(nivra, os.X_OK):
+        subprocess.run([nivra, "reload"], check=False)
+
+
+def disable_telemetry():
+    path = root / "setting.json"
+    settings = json.loads(path.read_text()) if path.exists() else {}
+    if not isinstance(settings, dict):
+        raise SystemExit("Некорректный setting.json, изменения отменены")
+    settings["disableTelemetry"] = True
+    write(path, json.dumps(settings, ensure_ascii=False, indent=2).encode())
+    if json.loads(path.read_text()).get("disableTelemetry") is not True:
+        raise SystemExit("Не удалось отключить телеметрию XMCL")
+    print("XMCL · disableTelemetry=true")
+
+
 if args.restore:
     if not (backup / "ready").exists():
         raise SystemExit("Нет резервной копии")
@@ -120,9 +140,11 @@ if args.restore:
                 dest.unlink()
     if shortcut.exists() and "Name=Nirva Launcher" in shortcut.read_text():
         shortcut.unlink()
+    refresh_menu()
     print("Оформление XMCL восстановлено")
     raise SystemExit
 
+disable_telemetry()
 missing = [n for n in names if not (walls / f"{n}-4k.png").is_file()]
 if missing:
     raise SystemExit("Нет обоев " + ", ".join(missing) + ". Выполни ./walls.sh && ./xmcl.py")
@@ -184,6 +206,7 @@ Terminal=false
 Categories=Game;
 Keywords=XMCL;Minecraft;Nirva;
 """.encode())
+refresh_menu()
 print(f"Nirva Launcher · {active} — оформление применится при запуске")
 if args.launch:
     subprocess.Popen(command.split(), start_new_session=True,
