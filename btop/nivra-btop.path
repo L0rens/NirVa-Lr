@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch Nivra colour selection
+[Path]
+PathChanged=%h/.local/share/nivra/preset
+PathChanged=%h/.config/hypr/nivra.toml
+[Install]
+WantedBy=default.target

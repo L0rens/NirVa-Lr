@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh the Nivra btop scheme
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/nivra-btop
+[Install]
+WantedBy=default.target

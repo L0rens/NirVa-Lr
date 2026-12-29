@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -eu
+root=${XDG_CONFIG_HOME:-$HOME/.config}/btop
+name=$("$HOME/.local/bin/nivra-btop-name")
+src="$root/themes/Nivra-$name.theme"
+dst="$root/themes/Nivra.theme"
+cmp -s "$src" "$dst" && exit 0
+tmp=$(mktemp "$root/themes/.nivra.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cat "$src" > "$tmp"
+mv -f "$tmp" "$dst"
+# SIGUSR2 reloads btop. Skip older processes without a handler.
+while read -r pid; do
+    mask=$(awk '/^SigCgt:/{print $2}' "/proc/$pid/status" 2>/dev/null) || continue
+    if (( 16#${mask:-0} & (1 << ($(kill -l USR2) - 1)) )); then
+        kill -USR2 "$pid" 2>/dev/null || :
+    fi
+done < <(pgrep -u "$UID" -x btop || :)

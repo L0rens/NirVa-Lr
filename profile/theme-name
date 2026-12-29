@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+preset=${XDG_DATA_HOME:-$HOME/.local/share}/nivra/preset
+scheme=$(cat "$preset" 2>/dev/null || :)
+case "${scheme,,}" in
+    ''|config) scheme=$(awk -F'"' '/^[[:space:]]*theme[[:space:]]*=/{print $2;exit}' "$config/hypr/nivra.toml" 2>/dev/null || :) ;;
+esac
+case "${scheme,,}" in
+    momiji) scheme=Momiji ;;
+    asa) scheme=Asa ;;
+    sumire) scheme=Sumire ;;
+    momo) scheme=Momo ;;
+    sakura) scheme=Sakura ;;
+    *) scheme=Sumire ;;
+esac
+echo "$scheme"
