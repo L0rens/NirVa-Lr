@@ -1,0 +1,21 @@
+/* Minimal Dark 6.8.5 library rows, including uninstalled titles. */
+:root ._2-O4ZG0KrnSrzISHBKctFQ {
+    background: var(--minimal_dark_blacker) !important;
+    color: var(--minimal_dark_topgrey1) !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+    border-radius: 5px;
+    transition: background-color 150ms ease, color 150ms ease !important;
+}
+:root ._2-O4ZG0KrnSrzISHBKctFQ._2ws8DONH9fxQjPXEmRpujE {
+    color: var(--minimal_dark_less_white) !important;
+}
+:root ._2-O4ZG0KrnSrzISHBKctFQ:hover {
+    background: var(--minimal_dark_black) !important;
+    color: var(--minimal_dark_color) !important;
+}
+:root ._2-O4ZG0KrnSrzISHBKctFQ._1UBpAXP408Ez_L_mXhW5Q9 {
+    background: var(--minimal_dark_be_grey) !important;
+    color: var(--minimal_dark_color) !important;
+    box-shadow: inset 3px 0 var(--minimal_dark_color) !important;
+}
