@@ -26,9 +26,8 @@ for name in ("Asa", "Sumire", "Sakura", "Momo", "Momiji"):
              highlight=tint(16, .21), text=tint(255, .28), subtext=tint(190, .26))
     p["main-elevated"] = tint(14, .12)
     if name == "Asa":
-        p.update(main="fff9ef", sidebar="faf2e6", highlight="ede5f4",
-                 text="352940", subtext="584966", button="694780")
-        p["main-elevated"] = "f6ecdf"
+        p = dict(palette[name])
+        p.update(sidebar=p["main"], subtext=p["text"], **{"main-elevated": "e8e1ed"})
     dest = skins / ("Nivra-" + name)
     marker = dest / ".nivra"
     if dest.exists() and not marker.exists():

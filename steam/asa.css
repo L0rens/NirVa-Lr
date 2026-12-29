@@ -1,25 +1,29 @@
-/* Opaque surfaces below the game artwork keep Steam's backdrop out of Asa. */
+/* Kitty Asa tint on content panels only. Keep artwork fully opaque. */
 :root .ODpLjkbgMnhnQTcm8ZCMO ._3Fjw7Sm_QUgOr8r3khWTSm,
 :root ._2OOzYVWIHaKXm6_7sscT9i :is(.Jbe--NUNw7sxbxGsMSjVa,.OhSdLYuggDtBcWjYP0j_9),
 :root ._3Sb2o_mQ30IDRh0C72QUUu,
 :root ._3QS6OBHpvI5bXsSQA2zQuW {
-    background: var(--minimal_dark_blacker) !important;
-    backdrop-filter: none !important;
-    color: #352940 !important;
+    background: rgba(239, 234, 241, .92) !important;
+    backdrop-filter: blur(18px) !important;
+    color: #685870 !important;
 }
 :root :is(.Jbe--NUNw7sxbxGsMSjVa,.OhSdLYuggDtBcWjYP0j_9,._3QS6OBHpvI5bXsSQA2zQuW,._3LE-6w1ItIAB4CKJFCa3Od)
 :is(div,span,p,h2,h3):not(button *,a *),
 :root ._3LE-6w1ItIAB4CKJFCa3Od {
-    color: #493856 !important;
+    color: #685870 !important;
     text-shadow: none !important;
 }
 :root .DesktopUI button.DialogButton,
 :root .DesktopUI button.TextButton {
-    background: #ede5f4 !important;
-    color: #49305e !important;
+    background: #e1d9e8 !important;
+    color: #603e74 !important;
     text-shadow: none !important;
     border-radius: 6px !important;
 }
 :root .DesktopUI button:is(.DialogButton,.TextButton):enabled:hover {
-    background: #dfcfef !important;
+    background: #d8cce3 !important;
+}
+
+:root ._2-O4ZG0KrnSrzISHBKctFQ:is(:hover,._1UBpAXP408Ez_L_mXhW5Q9) {
+    color: #603e74 !important;
 }
