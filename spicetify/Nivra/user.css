@@ -1,0 +1,96 @@
+/* Nivra • album art stays in its original colours */
+:root {
+  --nv-line: rgba(var(--spice-rgb-button), .16);
+  --nv-wash: rgba(var(--spice-rgb-button), .085);
+  --nv-ease: 180ms cubic-bezier(.2,.75,.3,1);
+  --nv-radius: 16px;
+}
+:root[data-nivra="Sakura"] { --nv-radius: 21px }
+:root[data-nivra="Momiji"] { --nv-radius: 12px }
+:root[data-nivra="Asa"] { --nv-radius: 14px }
+:root[data-nivra="Momo"] { --nv-radius: 19px }
+.Root, .Root__top-container, .Root__globalNav {
+  background: var(--spice-sidebar) !important;
+  color: var(--spice-text);
+}
+.Root, .Root .encore-text { font-family: Manrope, "SpotifyMixUI", system-ui, sans-serif }
+.Root__main-view, .Root__nav-bar .main-yourLibraryX-libraryContainer,
+.Root__right-sidebar > div, .main-nowPlayingBar-nowPlayingBar {
+  border-radius: var(--nv-radius) !important;
+  box-shadow: inset 0 0 0 1px var(--nv-line);
+  background-color: var(--spice-main) !important;
+  transition: background-color .32s ease, box-shadow .32s ease;
+}
+.Root__main-view, .main-yourLibraryX-libraryContainer { overflow: hidden }
+.Root__main-view, .Root__nav-bar, .Root__right-sidebar, .Root__now-playing-bar,
+.main-contextMenu-menu {
+  --background-base: var(--spice-main);
+  --background-highlight: var(--spice-highlight);
+  --background-press: var(--spice-highlight-elevated);
+  --background-elevated-base: var(--spice-main-elevated);
+  --background-elevated-highlight: var(--spice-highlight);
+  --text-base: var(--spice-text);
+  --text-subdued: var(--spice-subtext);
+  --text-bright-accent: var(--spice-button);
+  --essential-base: var(--spice-text);
+  --essential-subdued: var(--spice-subtext);
+  --essential-bright-accent: var(--spice-button);
+}
+.main-entityHeader-container:not(.main-entityHeader-withBackgroundImage),
+.main-home-homeHeader {
+  background: radial-gradient(ellipse at 12% 0,rgba(var(--spice-rgb-button),.21),transparent 74%),var(--spice-main) !important;
+  color: var(--spice-text);
+}
+.main-entityHeader-title h1 { letter-spacing: -.045em; text-wrap: balance }
+.main-trackList-trackListRow, .main-contextMenu-menuItemButton, .main-card-card {
+  border-radius: 10px !important;
+  transition: background-color var(--nv-ease), box-shadow var(--nv-ease);
+}
+.main-trackList-trackListRow:hover,.main-contextMenu-menuItemButton:hover,
+.main-card-card:hover { background-color: var(--spice-highlight) !important }
+.main-trackList-trackListRow:is(.main-trackList-active,[aria-selected="true"]) {
+  background-color: var(--nv-wash) !important;
+  box-shadow: inset 3px 0 var(--spice-button);
+}
+.main-trackList-active .main-trackList-rowTitle,.main-nowPlayingWidget-trackInfo a:hover {
+  color: var(--spice-button) !important;
+}
+.main-nowPlayingBar-nowPlayingBar {
+  background: linear-gradient(110deg,var(--nv-wash),transparent 42%),var(--spice-player) !important;
+}
+.main-nowPlayingWidget-coverArt, .main-coverSlotExpanded-container img,
+.main-cardImage-imageWrapper { border-radius: 10px; overflow: hidden }
+.main-nowPlayingWidget-coverArt {
+  box-shadow: 0 4px 14px rgba(var(--spice-rgb-shadow),.18);
+  transition: transform var(--nv-ease);
+}
+.main-nowPlayingWidget-coverArt:hover { transform: scale(1.035) }
+[data-testid="control-button-playpause"],.main-playPauseButton-button {
+  background: var(--spice-button) !important;
+  color: var(--spice-ink) !important;
+  border-radius: 50%;
+  box-shadow: 0 3px 14px rgba(var(--spice-rgb-button),.21);
+  transition: transform var(--nv-ease),box-shadow var(--nv-ease);
+}
+[data-testid="control-button-playpause"]:hover,.main-playPauseButton-button:hover {
+  transform: scale(1.07);
+  box-shadow: 0 0 0 5px var(--nv-wash);
+}
+[data-testid="control-button-playpause"] svg,.main-playPauseButton-button svg { fill: currentColor }
+.progress-bar, .playback-bar, .volume-bar {
+  --fg-color: var(--spice-button) !important;
+  --bg-color: var(--spice-button-disabled) !important;
+  --is-active-fg-color: var(--spice-button-active) !important;
+}
+.main-contextMenu-menu {
+  background: var(--spice-main-elevated) !important;
+  border: 1px solid var(--nv-line);
+  border-radius: 14px !important;
+  box-shadow: 0 12px 32px rgba(var(--spice-rgb-shadow),.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .Root :is(.main-trackList-trackListRow,.main-nowPlayingWidget-coverArt,.main-playPauseButton-button,[data-testid="control-button-playpause"],.main-card-card,.main-contextMenu-menuItemButton) {
+    transition: none !important;
+    transform: none !important;
+  }
+}

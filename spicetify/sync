@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="$PATH:$HOME/.spicetify:$HOME/.local/bin"
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+preset=${XDG_DATA_HOME:-$HOME/.local/share}/nivra/preset
+scheme=$(cat "$preset" 2>/dev/null || :)
+case "${scheme,,}" in
+    ''|config) scheme=$(awk -F'"' '/^[[:space:]]*theme[[:space:]]*=/{print $2;exit}' "$config/hypr/nivra.toml" 2>/dev/null || :) ;;
+esac
+case "${scheme,,}" in
+    momiji) scheme=Momiji ;;
+    asa) scheme=Asa ;;
+    sumire) scheme=Sumire ;;
+    momo) scheme=Momo ;;
+    sakura) scheme=Sakura ;;
+    *) scheme=Sumire ;;
+esac
+if [[ ${1:-} == --name ]]; then echo "$scheme"; exit; fi
+ini=$(spicetify -c)
+grep -Eq '^[[:space:]]*current_theme[[:space:]]*=[[:space:]]*Nivra[[:space:]]*$' "$ini" || exit 0
+spicetify config color_scheme "$scheme"
+spicetify refresh -n

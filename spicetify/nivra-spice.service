@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh the Nivra Spicetify scheme
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/nivra-spice
+[Install]
+WantedBy=default.target

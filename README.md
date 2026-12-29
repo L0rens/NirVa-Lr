@@ -291,3 +291,13 @@ cd NirVa-Lr
 [Трей в пяти темах](docs/screens/tray.png)
 
 [Пять обоев 3840×2160](https://github.com/L0rens/NirVa-Lr/releases/tag/walls-4k) доступны как Source code (zip). Скрипт проверяет SHA-256 каждого PNG и сохраняет файлы в галерею без перезаписи. Если задан свой фон, нажми «Сброс» в обоях. Существующие варианты 2K могут иметь приоритет, в этом случае выбери нужный PNG вручную.
+
+### Spotify и Spicetify
+
+[Макет пяти схем Nivra](docs/screens/spotify.png)
+
+Для Spotify из AUR в `/opt/spotify` и Spicetify CLI с командой `refresh`. Войди в Spotify, полностью закрой его и выполни `./spotify.sh` без sudo. Если потребуется, установщик запросит права для записи в Apps через ACL. Исходные настройки Spicetify сохраняются рядом с конфигом в `config-xpui.ini.before-nivra`.
+
+Юнит `nivra-spice.path` следит за стандартными файлами `~/.local/share/nivra/preset` и `~/.config/hypr/nivra.toml`. После выбора темы Nivra обновляет палитру через `spicetify refresh -n`. Скрипт темы проверяет локальный файл цветов, пока открыт Spotify. У сторонних схем Nivra сохраняет выбор пользователя. Если Spotify закешировал палитру, перезапусти клиент. После обновления пакета Spotify может потребоваться снова запустить установщик.
+
+Для возврата предыдущей темы закрой Spotify и выполни `./spotify.sh --restore`.
