@@ -25,6 +25,7 @@ names = ("Asa", "Sakura", "Momiji", "Sumire", "Momo")
 cli = argparse.ArgumentParser()
 cli.add_argument("theme", nargs="?", choices=names)
 cli.add_argument("--restore", action="store_true")
+cli.add_argument("--native", action="store_true")
 cli.add_argument("--launch", action="store_true")
 args = cli.parse_args()
 active = args.theme or subprocess.check_output([repo / "profile/theme-name"], text=True).strip()
@@ -94,6 +95,13 @@ def install_menu():
         head, sep, rest = raw.partition("[Desktop Entry]")
         main, delim, actions = rest.partition("\n[")
         main = re.sub(r"^(Name|Icon|X-GNOME-FullName)(\[.*?\])?=.*$", "", main, flags=re.M)
+        if args.native:
+            # Preserve the upstream URL handler for OAuth and modpack links.
+            original = rest.partition("\n[")[0]
+            original = re.sub(r"^NoDisplay=.*$", "", original, flags=re.M)
+            write(dest, (head + sep + f"\n{marker}\nNoDisplay=true\n" +
+                         original.lstrip() + delim + actions).encode())
+            continue
         write(dest, (head + sep + f"\n{marker}\nName=Nirva Launcher\nIcon={icon}\n" +
                      main.lstrip() + delim + actions).encode())
         found = True
@@ -117,6 +125,7 @@ def disable_telemetry():
     if not isinstance(settings, dict):
         raise SystemExit("Некорректный setting.json, изменения отменены")
     settings["disableTelemetry"] = True
+    settings["agentControlEnabled"] = False
     write(path, json.dumps(settings, ensure_ascii=False, indent=2).encode())
     if json.loads(path.read_text()).get("disableTelemetry") is not True:
         raise SystemExit("Не удалось отключить телеметрию XMCL")
@@ -195,12 +204,27 @@ with ZipFile(targets[0] / f"Nirva {active}.xtheme") as archive:
 
 command = "flatpak run app.xmcl.voxelum" if root == roots[1] else "xmcl"
 write(icon, (repo / f"assets/marks/{active}.png").read_bytes())
+argv = command.split()
+desktop_cmd = command
+if args.native:
+    electron = shutil.which("electron")
+    if not electron:
+        raise SystemExit("Установи electron через pacman")
+    native = data_home / "nivra/native"
+    for src in (repo / "native").iterdir():
+        if src.is_file():
+            write(native / src.name, src.read_bytes())
+    write(native / "icon.png", icon.read_bytes())
+    write(native / "config.json", json.dumps(dict(root=str(root),command=argv,theme=active)).encode())
+    argv = [electron, "--class=nirva-launcher", str(native)]
+    desktop_cmd = f'"{electron}" --class=nirva-launcher "{native}"'
 if not install_menu():
     write(shortcut, f"""[Desktop Entry]
 Type=Application
 Name=Nirva Launcher
 Comment=Minecraft · XMCL
-Exec={command}
+Exec={desktop_cmd}
+{"StartupWMClass=nirva-launcher" if args.native else ""}
 Icon={icon}
 Terminal=false
 Categories=Game;
@@ -209,5 +233,5 @@ Keywords=XMCL;Minecraft;Nirva;
 refresh_menu()
 print(f"Nirva Launcher · {active} — оформление применится при запуске")
 if args.launch:
-    subprocess.Popen(command.split(), start_new_session=True,
+    subprocess.Popen(argv, start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

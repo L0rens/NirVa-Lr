@@ -145,3 +145,4 @@ a[aria-label^="Sponsor "], .sponsor-card { display:none !important; }
     animation:nv-sheen .72s ease-out both;
   }
 }
+[data-testid="nav-agent"] { display:none !important; }
