@@ -18,7 +18,7 @@ function choose(item){
  current=item
  if(item)localStorage.folder=item.folder
  $('h1').textContent=item?.name||'Nirva'
- $('h1').style.fontSize=item?.name.length>16?'4vw':''
+ $('h1').style.fontSize=item?.name.length>16 ?'clamp(30px,3.3vw,60px)':''
  $('p').textContent=item?'Minecraft '+item.version+'　/　'+item.loader:'Создай свою первую сборку'
  $('#play').textContent=item?'▶　Играть':'＋ Создать'
  for(const [i,b] of [...$('#strip').children].entries())b.classList.toggle('selected',items[i]===item)
