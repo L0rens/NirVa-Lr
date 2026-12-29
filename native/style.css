@@ -81,3 +81,32 @@ dialog h2{margin-bottom:12px;overflow-wrap:anywhere}
 article{font-size:14px;gap:6px}
 article button,select,input{padding:9px;max-width:100%}
 article label{display:grid;gap:4px}
+body[theme=Asa]{--art:url(Asa.png)}
+body[theme=Sakura]{--art:url(Sakura.png)}
+body[theme=Momiji]{--art:url(Momiji.png)}
+body[theme=Sumire]{--art:url(Sumire.png)}
+body[theme=Momo]{--art:url(Momo.png)}
+#sky,#avatar,.thumb{background-image:var(--art,url(dawn.png));filter:none}
+dialog.catalog{width:min(920px,92vw);padding:22px}
+dialog.catalog,dialog.glass{background:#fcfbfa;color:#28252c;font:14px system-ui}
+body:is([theme=Sumire],[theme=Momo]) dialog.glass{background:#231f29;color:#f5eef9}
+dialog h2{font-size:20px}
+dialog article{max-height:72vh}
+.providers,.pages,.catalog form,.pack{display:flex;align-items:center;gap:8px}
+.providers button:last-child{margin-left:auto}
+.catalog form input:first-child{flex:1;min-width:100px}
+.catalog form input:nth-child(2){width:118px}
+.pack{border-bottom:1px solid #977b9829;padding:12px 0;gap:14px}
+.pack img{width:54px;height:54px;object-fit:cover;border-radius:7px}
+.pack>div{flex:1;min-width:0}
+.note{font-size:13px;opacity:.82;line-height:1.55;overflow-wrap:anywhere}
+.pack .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pages{justify-content:center}
+.catalog button{background:transparent;padding:7px 12px;border-radius:6px}
+.catalog button:hover,.catalog .chosen{background:#9576af26}
+.catalog form button,.pack button{background:var(--accent);color:white}
+body:is([theme=Momo],[theme=Sumire]) .catalog :is(form,.pack) button{color:#29132c}
+.catalog .pack button:hover,.catalog form button:hover{background:var(--accent);filter:brightness(.91)}
+#job{position:fixed;right:16px;top:44px;background:#312437;color:white;font-size:13px;padding:10px 14px;border-radius:6px}
+[hidden]{display:none!important}
+button:disabled{opacity:.42;cursor:default}

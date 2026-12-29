@@ -42,17 +42,22 @@ async function load(){
  $('#strip .selected')?.scrollIntoView({block:'nearest'})
 }
 function openPanel(label){
+ modal.classList.remove("catalog")
  panel.replaceChildren();$('h2').textContent=label;modal.showModal()
 }
 async function run(op){
+ if(op==="discover")return catalog()
  if(op==='dismiss'||op==='home')return modal.close()
  if(op==='library'){
   openPanel('Мои сборки')
+  btn('Скачать сборки',catalog);btn('Импорт .mrpack или .zip',()=>transfer({op:'import'}))
   for(const item of items)btn(item.name+' · '+item.version,()=>choose(item))
   btn('＋ Новая сборка',()=>run('new'));return
  }
  if(op==='settings'){
-  openPanel('Оформление')
+  openPanel('Настройки')
+  btn('О Nirva',()=>{openPanel('О Nirva');note('Nirva Launcher · 1.1');note('Разработчик — emptyroom из Украины 🇺🇦');note('Лаунчер для Minecraft с поддержкой сборок Modrinth и CurseForge.');btn('Назад',()=>run('settings'))})
+  btn('Каталоги и ключ CurseForge',packSettings)
   for(const theme of ['Asa','Sakura','Momiji','Sumire','Momo'])btn(theme,()=>{document.body.setAttribute('theme',theme);localStorage.theme=theme;modal.close()})
   btn('Как в системе',()=>{localStorage.removeItem('theme');load()});return
  }
@@ -66,7 +71,7 @@ async function run(op){
     modal.close();toast('Запрос передан XMCL');setTimeout(load,3000)
    }catch{ $('h2').textContent='Ошибка запуска XMCL' }
   })
-  btn('Моды и импорт в XMCL',()=>run('manage'));return
+  btn('Скачать сборку',catalog);btn('Импорт из файла',()=>transfer({op:'import'}));return
  }
  if(op==='options'){
   openPanel(current.name)

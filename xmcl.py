@@ -214,6 +214,8 @@ if args.native:
     for src in (repo / "native").iterdir():
         if src.is_file():
             write(native / src.name, src.read_bytes())
+    for name in names:
+        write(native / f"{name}.png", (walls / f"{name}-4k.png").read_bytes())
     write(native / "icon.png", icon.read_bytes())
     write(native / "config.json", json.dumps(dict(root=str(root),command=argv,theme=active)).encode())
     argv = [electron, "--class=nirva-launcher", str(native)]
