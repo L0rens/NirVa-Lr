@@ -43,8 +43,8 @@ fn decode_path(uri: &str) -> Option<String> {
     }
     String::from_utf8(bytes).ok().filter(|p| p.starts_with('/'))
 }
-fn current(cache: &mut (String, Option<Arc<Pixmap>>)) -> Option<Track> {
-    let fmt = "{{title}}\t{{artist}}\t{{playerName}}\t{{status}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}";
+fn current(cache: &mut Cache) -> Option<Track> {
+    let fmt = "{{title}}\t{{artist}}\t{{playerName}}\t{{status}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}\t{{album}}";
     let out = command("playerctl")
         .args(["metadata", "--format", fmt])
         .output()
@@ -66,14 +66,46 @@ fn current(cache: &mut (String, Option<Arc<Pixmap>>)) -> Option<Track> {
         art: None,
     };
     let uri = parts.next().unwrap_or_default();
-    if cache.0 != uri {
-        cache.0 = uri.to_owned();
-        cache.1 = decode_path(uri)
-            .and_then(|path| walls::cover(Path::new(&path)).ok())
-            .map(Arc::new);
+    let album = parts.next().unwrap_or_default();
+    let source = uri.to_owned();
+    track.art = cache.art.update(uri, move || artwork(&source)).cloned();
+    let spotify = matches!(
+        track
+            .player
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+            .as_str(),
+        "spotify" | "spotifyd"
+    );
+    if let Some(text) = local_text(&track) {
+        track.line = lyric(&text, track.position);
+    } else if spotify
+        && !track.title.is_empty()
+        && !track.artist.is_empty()
+        && track.duration > 0.
+        && std::env::var_os("NIVRA_NO_LRCLIB").is_none()
+    {
+        let duration = track.duration.round() as u32;
+        let key = format!("{}\t{}\t{album}\t{duration}", track.artist, track.title);
+        let (artist, title, album) = (track.artist.clone(), track.title.clone(), album.to_owned());
+        track.line = match cache
+            .lyrics
+            .update(&key, move || online_lines(artist, title, album, duration))
+            .map(String::as_str)
+        {
+            Some("") => "Нет синхронного текста".into(),
+            Some(text) => lyric(text, track.position),
+            None => {
+                if cache.lyrics.pending.is_some() {
+                    "Ищу текст на LRCLIB…".into()
+                } else {
+                    "Текст недоступен".into()
+                }
+            }
+        };
     }
-    track.art = cache.1.clone();
-    track.line = local_line(&track);
     Some(track)
 }
 fn bands(buf: &[u8]) -> [f32; 32] {
@@ -163,7 +195,7 @@ pub fn start(tx: Tx) -> Monitor {
                 {
                     break;
                 }
-                thread::sleep(Duration::from_millis(700));
+                thread::sleep(Duration::from_millis(350));
             } else {
                 thread::sleep(Duration::from_millis(140))
             }
@@ -259,17 +291,15 @@ fn lyric(text: &str, position: f32) -> String {
     }
     result.to_owned()
 }
-fn local_line(t: &Track) -> String {
+fn local_text(t: &Track) -> Option<String> {
     let filename = format!("{} - {}.lrc", t.artist, t.title).replace('/', "_");
     let p = walls::library().with_file_name("lyrics").join(filename);
     if p.metadata()
         .is_ok_and(|m| m.is_file() && m.len() < 512 * 1024)
     {
-        std::fs::read_to_string(p)
-            .map(|s| lyric(&s, t.position))
-            .unwrap_or_default()
+        std::fs::read_to_string(p).ok()
     } else {
-        String::new()
+        None
     }
 }
 #[test]
@@ -278,4 +308,153 @@ fn sync_lines() {
     assert_eq!(lyric(text, 4.), "two");
     assert_eq!(lyric(text, 2.), "one");
     assert_eq!(lyric(text, 5.), "");
+}
+use std::time::Instant;
+
+struct Fetch<T> {
+    key: String,
+    value: Option<T>,
+    pending: Option<thread::JoinHandle<Option<T>>>,
+    retry: Option<Instant>,
+}
+impl<T: Send + 'static> Default for Fetch<T> {
+    fn default() -> Self {
+        Self {
+            key: String::new(),
+            value: None,
+            pending: None,
+            retry: None,
+        }
+    }
+}
+impl<T: Send + 'static> Fetch<T> {
+    fn update(
+        &mut self,
+        key: &str,
+        load: impl FnOnce() -> Option<T> + Send + 'static,
+    ) -> Option<&T> {
+        if let Some(job) = self.pending.as_ref() {
+            if job.is_finished() {
+                self.value = self.pending.take().unwrap().join().ok().flatten();
+                if self.value.is_none() {
+                    self.retry = Some(Instant::now() + Duration::from_secs(60));
+                }
+            } else {
+                return None;
+            }
+        }
+        if self.key != key {
+            self.key = key.to_owned();
+            self.value = None;
+            self.retry = None;
+        }
+        if !key.is_empty() && self.value.is_none() && self.retry.is_none_or(|t| Instant::now() >= t)
+        {
+            self.pending = Some(thread::spawn(load));
+        }
+        self.value.as_ref()
+    }
+}
+
+fn spotify_image(uri: &str) -> Option<String> {
+    let path = uri
+        .strip_prefix("https://i.scdn.co/image/")
+        .or_else(|| uri.strip_prefix("https://open.spotify.com/image/"))
+        .or_else(|| uri.strip_prefix("spotify:image:"))?;
+    let id = path.split(['?', '#']).next()?;
+    (id.len() == 40 && id.bytes().all(|c| c.is_ascii_hexdigit()))
+        .then(|| format!("https://i.scdn.co/image/{id}"))
+}
+fn download(url: &str, args: &[String], limit: u64) -> Option<tempfile::NamedTempFile> {
+    let file = tempfile::NamedTempFile::new().ok()?;
+    let status = std::process::Command::new("curl")
+        .args([
+            "-q",
+            "--silent",
+            "--fail",
+            "--proto",
+            "=https",
+            "--connect-timeout",
+            "3",
+            "--max-time",
+            "8",
+            "--max-filesize",
+        ])
+        .arg(limit.to_string())
+        .args(args)
+        .arg("--output")
+        .arg(file.path())
+        .arg("--")
+        .arg(url)
+        .status()
+        .ok()?;
+    (status.success() && file.as_file().metadata().ok()?.len() <= limit).then_some(file)
+}
+fn artwork(uri: &str) -> Option<Arc<Pixmap>> {
+    if let Some(path) = decode_path(uri) {
+        return walls::cover(Path::new(&path)).ok().map(Arc::new);
+    }
+    let file = download(&spotify_image(uri)?, &[], 5_000_000)?;
+    walls::cover(file.path()).ok().map(Arc::new)
+}
+#[test]
+fn spotify_cdn_only() {
+    let id = "ab".repeat(20);
+    let url = format!("https://i.scdn.co/image/{id}");
+    assert_eq!(
+        spotify_image(&format!("https://open.spotify.com/image/{id}")),
+        Some(url.clone())
+    );
+    assert_eq!(spotify_image(&url), Some(url.clone()));
+    assert!(spotify_image(&format!("{url}/extra")).is_none());
+    assert!(spotify_image(&format!("https://example.com/image/{id}")).is_none());
+}
+#[derive(Default)]
+struct Cache {
+    art: Fetch<Arc<Pixmap>>,
+    lyrics: Fetch<String>,
+}
+fn online_lines(artist: String, title: String, album: String, duration: u32) -> Option<String> {
+    let mut args = vec![
+        "--user-agent".into(),
+        concat!(
+            "Nivra/",
+            env!("CARGO_PKG_VERSION"),
+            " (https://github.com/L0rens/NirVa-Lr)"
+        )
+        .into(),
+        "--get".into(),
+    ];
+    for (k, v) in [
+        ("artist_name", artist),
+        ("track_name", title),
+        ("album_name", album),
+        ("duration", duration.to_string()),
+    ] {
+        args.push("--data-urlencode".into());
+        args.push(format!("{k}={v}"));
+    }
+    let file = download("https://lrclib.net/api/get", &args, 512 * 1024)?;
+    let result: serde_json::Value = serde_json::from_reader(file.as_file()).ok()?;
+    Some(result["syncedLyrics"].as_str().unwrap_or_default().into())
+}
+
+#[test]
+fn late_result_cannot_replace_new_song() {
+    let mut cache = Fetch::<String>::default();
+    assert!(cache.update("first", || Some("old".into())).is_none());
+    for _ in 0..100 {
+        if let Some(text) = cache.update("second", || Some("new".into())) {
+            assert_eq!(text, "new");
+            assert_eq!(
+                cache
+                    .update("second", || panic!("duplicate request"))
+                    .unwrap(),
+                "new"
+            );
+            return;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    panic!("no result");
 }

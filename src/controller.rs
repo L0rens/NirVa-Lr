@@ -585,6 +585,10 @@ impl Controller {
             ],
             Network => c.network.clone(),
             Bluetooth => c.bluetooth.clone(),
+            Cover => {
+                self.m.square_cover = !self.m.square_cover;
+                return;
+            }
             Mixer => c.mixer.clone(),
             Displays => {
                 if crate::dev::active() {

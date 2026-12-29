@@ -491,6 +491,7 @@ impl Shell {
                 }
             }
             let vinyl = win.kind == Kind::Popup
+                && !(m.square_cover && m.track.art.is_some())
                 && m.page == Some(Page::Dash)
                 && m.tab == 1
                 && !(m.track.player.is_empty() && m.track.title.is_empty());

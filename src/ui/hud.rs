@@ -371,7 +371,15 @@ pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
         let hot = c.hot(Hit(477, 5, 39, 39, Close));
         c.center(496, 24, "×", 20, if hot { TEXT } else { MUTED });
     }
-    if compact || t.player.is_empty() && t.title.is_empty() {
+    if !compact && t.art.is_some() {
+        c.hot(Hit(cx - 90, cy - 90, 180, 180, Cover));
+    }
+    if !compact
+        && m.square_cover
+        && let Some(img) = &t.art
+    {
+        c.image(cx - 84, cy - 84, 168, 168, img);
+    } else if compact || t.player.is_empty() && t.title.is_empty() {
         let d = if compact { 76 } else { 138 };
         c.image(
             cx - d / 2,

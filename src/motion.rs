@@ -114,12 +114,12 @@ pub fn vinyl(img: &tiny_skia::Pixmap) -> tiny_skia::Pixmap {
     }
     let mut mask = Mask::new(360, 360).unwrap();
     mask.fill_path(
-        &PathBuilder::from_circle(180., 180., 89.).unwrap(),
+        &PathBuilder::from_circle(180., 180., 114.).unwrap(),
         FillRule::Winding,
         true,
         Transform::identity(),
     );
-    let k = 178. / img.width().min(img.height()) as f32;
+    let k = 228. / img.width().min(img.height()) as f32;
     p.draw_pixmap(
         0,
         0,

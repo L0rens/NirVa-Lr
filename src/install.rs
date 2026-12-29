@@ -48,6 +48,7 @@ fn check() -> Result<bool> {
         "nmcli",
         "nmtui",
         "playerctl",
+        "curl",
         "blueman-manager",
         "pavucontrol",
         "grim",

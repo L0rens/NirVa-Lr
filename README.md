@@ -126,7 +126,7 @@ Nivra создаёт стандартный `~/.config/fastfetch/config.jsonc`, 
 
 [![Музыка и круговой спектр](docs/screens/ring.png)](docs/screens/ring.png)
 
-Для этого снимка оболочка получила тестовые метаданные трека, значение громкости и синтетический шум. На остальных снимках ниже плеер отключён.
+Для этого снимка оболочка получила тестовые метаданные трека, обложку, строки с временными метками и синтетический шум. На остальных снимках ниже плеер отключён.
 
 
 Снимки сделаны в запущенной Nivra под Sway на виртуальном экране 1440 × 900. Клик по изображению открывает исходный PNG. В тестовом сеансе нет активного MPRIS-плеера и устройств звука и подсветки. Номера активных столов в этом сеансе приходят от Sway.
@@ -156,7 +156,7 @@ cd NirVa-Lr
 Для Arch Linux с установленным Hyprland, PipeWire и WirePlumber нужны Rust stable, системные библиотеки и утилиты. Если Rust уже установлен через rustup, пропусти пакет `rust`.
 
 ```fish
-sudo pacman -S --needed base-devel rust pkgconf libxkbcommon fontconfig ttf-dejavu kitty fish fastfetch glib2 xdg-utils hyprlock hypridle hyprpolkitagent brightnessctl playerctl grim slurp wl-clipboard pavucontrol blueman libpulse
+sudo pacman -S --needed base-devel rust pkgconf libxkbcommon fontconfig ttf-dejavu kitty fish fastfetch glib2 xdg-utils hyprlock hypridle hyprpolkitagent brightnessctl playerctl curl grim slurp wl-clipboard pavucontrol blueman libpulse
 cargo install --locked --path . --root ~/.local
 ~/.local/bin/nivra doctor
 ~/.local/bin/nivra theme sumire
@@ -229,7 +229,11 @@ cargo install --locked --path . --root ~/.local
 | Ctrl + Alt + Delete | Меню сеанса |
 | Alt + Shift | Переключение US/RU |
 
-На вкладке «Музыка» вращается пластинка с локальной обложкой MPRIS или эмблемой темы. Пауза останавливает вращение. Для синхронного текста положи свой файл `Исполнитель - Название.lrc` в `~/.local/share/nivra/lyrics/`. Для тестового окна каталог по умолчанию — `~/.local/state/nivra/dev/home/.local/share/nivra/lyrics/`. Имена берутся из playerctl, символ / заменяется на _. Поддерживаются текст в UTF-8 и одна метка [мм:сс.xx] на строку. Видна текущая строка с обновлением примерно каждые 0,7 с.
+Нажми на пластинку во вкладке «Музыка», чтобы увидеть квадратную обложку. Повторный клик возвращает винил. Поддерживаются локальные изображения MPRIS и ссылки Spotify на i.scdn.co. При отсутствии изображения остаётся эмблема темы.
+
+Когда плеер открыт, для Spotify и spotifyd Nivra автоматически ищет синхронный текст на LRCLIB через curl. Сервис получает исполнителя, трек, альбом и длительность. Авторизация Spotify не нужна. Чтобы отключить поиск, задай переменную окружения `NIVRA_NO_LRCLIB=1` перед запуском. Тексты есть не у всех треков. Веб-плеер определяется как браузер.
+
+Локальный текст имеет приоритет. Положи свой файл `Исполнитель - Название.lrc` в `~/.local/share/nivra/lyrics/`. Для тестового окна каталог по умолчанию — `~/.local/state/nivra/dev/home/.local/share/nivra/lyrics/`. Имена берутся из playerctl, символ / заменяется на _. Поддерживаются текст в UTF-8 и одна метка [мм:сс.xx] на строку. Видна текущая строка с обновлением примерно каждые 0,35 с.
 
 Внизу вкладки «Музыка» есть [кроссфейдер A и B](docs/screens/dj.png). Запусти два звуковых потока через PulseAudio или pipewire-pulse. Если потоков больше двух, нажимай на название дорожки для смены источника. Home выбирает A, End выбирает B, Insert возвращает ползунок в центр. Центр сохраняет исходные уровни. При движении к A затихает B и наоборот. При уходе со вкладки Nivra пытается восстановить уровни, если их не меняли извне. При аварийном завершении проверь громкость в pavucontrol. Нужен pactl из libpulse. На снимке используются тестовые потоки.
 
