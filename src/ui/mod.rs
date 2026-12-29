@@ -56,6 +56,7 @@ pub fn size(page: Page) -> (i32, i32) {
         Page::Player => (456, 158),
         Page::Control => (447, 574),
         Page::Calendar => (364, 346),
+        Page::Tray => (300, 294),
         Page::History => (412, 436),
         Page::Power => (354, 358),
         Page::Confirm(_) => (354, 145),
@@ -106,6 +107,7 @@ impl View<'_> {
                 Some(Page::Control) => hud::control(&mut c, m),
                 Some(Page::Calendar) => calendar(&mut c, m),
                 Some(Page::Power) => power(&mut c, m),
+                Some(Page::Tray) => rail::tray(&mut c, m),
                 Some(Page::History) => history(&mut c, m),
                 Some(Page::Confirm(n)) => {
                     c.label(22, 39, c.w - 45, &format!("{}?", POWER[n]), 20, true, TEXT);

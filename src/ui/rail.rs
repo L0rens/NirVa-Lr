@@ -26,7 +26,8 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
         let y = 11 + gap / 2 + i as i32 * gap;
         let hot = c.hot(Hit(2, y - gap / 2, c.w - 4, gap, act));
         if hot {
-            c.rect(4, y - gap / 2 + 2, c.w - 8, gap - 4, 10, TILE)
+            c.rect(4, y - gap / 2 + 2, c.w - 8, gap - 4, 10, TILE);
+            c.surface(4, y - gap / 2 + 2, c.w - 8, gap - 4, 10, c.accent, 34)
         }
         if i == 0 {
             let d = gap.min(c.w * 3 / 4);
@@ -38,7 +39,37 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
     let active = m.desktops.active.get(output).copied().unwrap_or(1);
     let n = m.desktops.visible_count(m.config.workspaces) as i32;
     let top = gap * 6 + 24;
-    let bottom = c.h - 3 * gap - 24;
+    let end = c.h - 3 * gap - 24;
+    let slots = ((end - top - 12 * n - 8) / gap).clamp(0, 6) as usize;
+    let count = m.tray.len().min(slots);
+    let bottom = end - count as i32 * gap;
+    if count > 0 {
+        c.surface(x - 9, end + 3, 18, 1, 0, c.accent, 105);
+        for i in 0..count {
+            let cy = bottom + i as i32 * gap + gap / 2;
+            let more = i + 1 == count && count < m.tray.len();
+            let action = if more {
+                Toggle(Page::Tray)
+            } else {
+                TrayOpen(i)
+            };
+            let hot = c.hot(Hit(1, cy - gap / 2, c.w - 2, gap, action));
+            if hot {
+                c.surface(3, cy - gap / 2 + 1, c.w - 6, gap - 2, 10, c.accent, 62)
+            }
+            if more {
+                c.center(x, cy, "•••", 13, c.accent)
+            } else {
+                badge(
+                    c,
+                    &m.tray[i],
+                    x,
+                    cy,
+                    (gap - 6).min(21) + if hot { 2 } else { 0 },
+                );
+            }
+        }
+    }
     let step = ((bottom - top) / n).clamp(12, c.w * 4 / 5);
     let mid = (c.h / 2).clamp(top.min(bottom), bottom);
     let first = (mid - (n - 1) * step / 2)
@@ -86,6 +117,9 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str) {
     {
         let y = c.h - 11 - gap * (3 - i as i32) + gap / 2;
         let hot = c.hot(Hit(0, y - gap / 2, c.w, gap, a));
+        if hot {
+            c.surface(3, y - gap / 2 + 1, c.w - 6, gap - 2, 10, c.accent, 55)
+        }
         c.center(
             x,
             y,
@@ -360,4 +394,113 @@ pub fn settings(c: &mut Canvas, m: &Model) {
         false,
     );
     c.button(Hit(174, 383, 216, 37, Tab(3)), "Столы и мониторы", false);
+}
+fn badge(c: &mut Canvas, item: &crate::services::tray::Item, x: i32, y: i32, d: i32) {
+    if let Some(pic) = &item.icon {
+        c.image(x - d / 2, y - d / 2, d, d, pic)
+    } else if item.title.to_lowercase().contains("vpn") {
+        c.center(x, y, "", d, c.accent)
+    } else {
+        c.surface(x - d / 2, y - d / 2, d, d, 7, c.accent, 52);
+        c.center(
+            x,
+            y,
+            &item.title.chars().take(1).collect::<String>(),
+            d * 2 / 3,
+            TEXT,
+        )
+    }
+    if item.attention {
+        c.rect(x + d / 2 - 3, y - d / 2 - 2, 7, 7, 3, c.accent)
+    }
+}
+pub fn tray(c: &mut Canvas, m: &Model) {
+    let list = m.tray_id.is_empty();
+    let title = m
+        .tray
+        .iter()
+        .find(|it| it.id == m.tray_id)
+        .map_or("Трей", |it| &it.title);
+    if !list {
+        c.button(
+            Hit(
+                8,
+                8,
+                32,
+                32,
+                if m.tray_parent != 0 {
+                    TrayBranch(0)
+                } else {
+                    Toggle(Page::Tray)
+                },
+            ),
+            "‹",
+            false,
+        );
+    }
+    c.label(if list { 16 } else { 46 }, 24, 205, title, 15, true, TEXT);
+    c.button(Hit(259, 8, 32, 32, Close), "×", false);
+    let n = if list {
+        m.tray.len()
+    } else {
+        m.tray_rows.len()
+    };
+    if n == 0 {
+        c.center(150, 145, "Трей пуст", 14, MUTED)
+    }
+    let start = m.tray_offset.min(n.saturating_sub(6));
+    for i in start..n.min(start + 6) {
+        let y = 66 + (i - start) as i32 * 36;
+        let (label, action, enabled, branch) = if list {
+            (&m.tray[i].title, TrayOpen(i), true, false)
+        } else {
+            let row = &m.tray_rows[i];
+            (
+                &row.label,
+                if row.branch {
+                    TrayBranch(row.id)
+                } else {
+                    TrayClick(row.id)
+                },
+                row.enabled,
+                row.branch,
+            )
+        };
+        let hot = enabled && c.hot(Hit(8, y - 17, 284, 34, action));
+        if hot {
+            c.surface(8, y - 17, 284, 34, 9, c.accent, 52)
+        }
+        if list {
+            badge(c, &m.tray[i], 28, y, 20)
+        }
+        c.label(
+            if list { 48 } else { 18 },
+            y,
+            225,
+            label,
+            14,
+            false,
+            if !enabled {
+                MUTED
+            } else if hot {
+                c.accent
+            } else {
+                TEXT
+            },
+        );
+        if branch {
+            c.center(275, y, "›", 16, c.accent)
+        }
+    }
+    if n > 6 {
+        c.button(Hit(10, 263, 60, 26, TrayScroll(-6)), "↑", false);
+        c.center(
+            150,
+            276,
+            &format!("{}–{} / {}", start + 1, start + 6, n),
+            12,
+            MUTED,
+        );
+        c.button(Hit(230, 263, 60, 26, TrayScroll(6)), "↓", false)
+    }
 }

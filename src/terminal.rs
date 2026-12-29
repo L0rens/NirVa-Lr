@@ -16,10 +16,13 @@ fn options(theme: Theme) -> Vec<String> {
         Theme::Momo => 0x271e22,
         _ => base,
     };
-    let (red, green, gold, blue, cyan) = if dark {
-        (0xff939e, 0xb6dfb4, 0xf5cd93, 0xaecbff, 0x93d9d3)
-    } else {
-        (0xa32c40, 0x366446, 0x8c5518, 0x335493, 0x196563)
+    let (red, green, gold, blue, cyan) = match t {
+        Theme::Sumire => (0xff939e, 0xb6dfb4, 0xf5cd93, 0xaecbff, 0x93d9d3),
+        Theme::Momiji => (0x9e3020, 0x416338, 0x855313, 0x385779, 0x26615a),
+        Theme::Sakura => (0xac2955, 0x32654e, 0x914726, 0x555091, 0x236075),
+        Theme::Momo => (0xff9991, 0xc0daa1, 0xffcf90, 0xbccaff, 0x98dad0),
+        Theme::Asa => (0x9d345c, 0x346458, 0x804d24, 0x3e5391, 0x245e72),
+        _ => unreachable!(),
     };
     let colors = [
         if dark { raised } else { text },
@@ -42,7 +45,17 @@ fn options(theme: Theme) -> Vec<String> {
     let mut opts = vec![
         "font_size=12.0".into(),
         "window_padding_width=16 20".into(),
-        "cursor_shape=beam".into(),
+        format!(
+            "cursor_shape={}",
+            match t {
+                Theme::Momiji => "block",
+                Theme::Sakura => "underline",
+                _ => "beam",
+            }
+        ),
+        "detect_urls=yes".into(),
+        "url_style=curly".into(),
+        "show_hyperlink_targets=yes".into(),
         "cursor_beam_thickness=1.8".into(),
         "cursor_blink_interval=0".into(),
         "enable_audio_bell=no".into(),
@@ -57,6 +70,9 @@ fn options(theme: Theme) -> Vec<String> {
     ];
     for (name, v) in [
         ("background", bg),
+        ("tab_bar_background", bg),
+        ("bell_border_color", red),
+        ("visual_bell_color", accent),
         ("foreground", text),
         ("cursor", accent),
         ("cursor_text_color", ink),

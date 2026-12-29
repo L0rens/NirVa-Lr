@@ -216,6 +216,19 @@ impl Shell {
                 layer.set_size(w as u32, h as u32);
                 layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
                 match page {
+                    Page::Tray => {
+                        let r = self.app.m.config.rail;
+                        let offset = r.width + r.inset + 8;
+                        layer.set_anchor(
+                            Anchor::BOTTOM | if r.right { Anchor::RIGHT } else { Anchor::LEFT },
+                        );
+                        layer.set_margin(
+                            0,
+                            if r.right { offset } else { 0 },
+                            24,
+                            if r.right { 0 } else { offset },
+                        );
+                    }
                     Page::Control | Page::History => {
                         layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
                         layer.set_margin(5, 12, 0, 0)
@@ -971,6 +984,11 @@ impl PointerHandler for Shell {
                         self.app.act(Action::Close)
                     }
                 }
+                Press { button: 273, .. } if matches!(a, Some(Action::TrayOpen(_))) => {
+                    if let Some(Action::TrayOpen(i)) = a {
+                        self.app.act(Action::TrayMenu(i))
+                    }
+                }
                 Press { button: 273, .. } if a == Some(Action::Toggle(Page::Themes)) => {
                     self.app.act(Action::Toggle(Page::PanelSettings))
                 }
@@ -980,7 +998,9 @@ impl PointerHandler for Shell {
                 Press { button: 273, .. } => self.app.act(Action::Close),
                 Axis { vertical, .. } if vertical.absolute != 0. => {
                     let delta = if vertical.absolute > 0. { 1 } else { -1 };
-                    if w.kind == Kind::Bar && matches!(a, Some(Action::Workspace(_))) {
+                    if self.app.m.page == Some(Page::Tray) {
+                        self.app.act(Action::TrayScroll(delta))
+                    } else if w.kind == Kind::Bar && matches!(a, Some(Action::Workspace(_))) {
                         let current = self
                             .app
                             .m

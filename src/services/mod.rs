@@ -4,6 +4,7 @@ pub mod media;
 pub mod metrics;
 pub mod notify;
 pub mod system;
+pub mod tray;
 pub mod walls;
 
 use crate::model::{Desktops, Notice, Stats};
@@ -12,6 +13,9 @@ use smithay_client_toolkit::reexports::calloop::channel::Sender;
 use std::{env, fs, os::unix::net::UnixDatagram, path::PathBuf, process::Command, thread};
 
 pub enum Event {
+    Tray(Vec<tray::Item>),
+    TrayMenu(String, Vec<tray::Row>, i32),
+    TrayError(String),
     Decks(Option<Vec<dj::Stream>>),
     DjCenter,
     Sample(metrics::Sample),

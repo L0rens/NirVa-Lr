@@ -47,3 +47,59 @@ pub fn examples() -> anyhow::Result<()> {
     sheet.pix.save_png("panels.png")?;
     Ok(())
 }
+
+#[test]
+fn tray_themes() {
+    let mut m = Model::new(Config::parse(DEFAULT).unwrap());
+    m.config.panel = Panel::Rail;
+    let fonts = Fonts::load(&m.config.font).unwrap();
+    let mut sheet = Pixmap::new(740, 660).unwrap();
+    sheet.fill(tiny_skia::Color::from_rgba8(53, 46, 57, 255));
+    for (i, t) in Theme::STYLES.into_iter().enumerate() {
+        m.config.theme = t;
+        m.accent = t.accent();
+        m.tray = ["L0reVPN · Подключён", "Music", "Chat"]
+            .iter()
+            .map(|name| crate::services::tray::Item {
+                id: name.to_string(),
+                title: name.to_string(),
+                icon: None,
+                attention: name == &"Chat",
+                menu_only: false,
+            })
+            .collect();
+        let v = View {
+            phase: 1.,
+            model: &m,
+            fonts: &fonts,
+            photo: None,
+            hover: Some(TrayOpen(0)),
+        };
+        let (bar, hits) = v.render(Kind::Bar, "DP", 46, 900, 2);
+        assert_eq!(
+            hits.iter().filter(|h| matches!(h.4, TrayOpen(_))).count(),
+            3
+        );
+        sheet.draw_pixmap(
+            28 + i as i32 * 148,
+            -1160,
+            bar.as_ref(),
+            &PixmapPaint::default(),
+            Transform::identity(),
+            None,
+        );
+        m.tray = m.tray.iter().cycle().take(15).cloned().collect();
+        let (_, hits) = View {
+            phase: 1.,
+            model: &m,
+            fonts: &fonts,
+            photo: None,
+            hover: None,
+        }
+        .render(Kind::Bar, "DP", 46, 720, 1);
+        assert!(hits.iter().any(|h| h.4 == Toggle(Page::Tray)));
+    }
+    if let Ok(path) = std::env::var("NIVRA_TRAY_PREVIEW") {
+        sheet.save_png(path).unwrap();
+    }
+}

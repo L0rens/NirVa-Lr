@@ -70,6 +70,7 @@ pub struct Notice {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
+    Tray,
     Settings,
     PanelSettings,
     Player,
@@ -87,6 +88,11 @@ pub enum Page {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    TrayOpen(usize),
+    TrayMenu(usize),
+    TrayBranch(i32),
+    TrayClick(i32),
+    TrayScroll(i32),
     Section(usize),
     EditDesktop(crate::desktop::Desktop),
     ApplyDesktop,
@@ -145,6 +151,11 @@ pub struct Model {
     pub spectrum: [f32; 32],
     pub windows: Vec<App>,
     pub quick: Vec<App>,
+    pub tray: Vec<crate::services::tray::Item>,
+    pub tray_id: String,
+    pub tray_rows: Vec<crate::services::tray::Row>,
+    pub tray_parent: i32,
+    pub tray_offset: usize,
     pub gallery: crate::services::walls::Gallery,
     pub accent: u32,
     pub config: Config,
@@ -180,6 +191,11 @@ impl Model {
             spectrum: [0.; 32],
             windows: vec![],
             quick: vec![],
+            tray: vec![],
+            tray_id: String::new(),
+            tray_rows: vec![],
+            tray_parent: 0,
+            tray_offset: 0,
             gallery: Default::default(),
             accent: config.theme.accent(),
             config,

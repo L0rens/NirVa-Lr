@@ -61,6 +61,7 @@ impl Controller {
         if first_visit(&walls::library().with_file_name("tour-seen")) {
             m.toggle(Page::Tour);
         }
+        services::tray::start(tx.clone());
         services::metrics::start(tx.clone());
         Ok(Self {
             scan: Instant::now(),
@@ -159,6 +160,24 @@ impl Controller {
     }
     pub fn event(&mut self, e: Event) {
         match e {
+            Event::Tray(items) => {
+                self.m.tray = items;
+                if self.m.page == Some(Page::Tray)
+                    && !self.m.tray_id.is_empty()
+                    && !self.m.tray.iter().any(|i| i.id == self.m.tray_id)
+                {
+                    self.m.page = None
+                }
+            }
+            Event::TrayError(name) => self.toast(&format!("Нет ответа от {name}")),
+            Event::TrayMenu(id, rows, parent) => {
+                if self.m.tray_id == id {
+                    self.m.tray_rows = rows;
+                    self.m.tray_parent = parent;
+                    self.m.tray_offset = 0;
+                    self.m.page = Some(Page::Tray);
+                }
+            }
             Event::DjCenter => self.m.fade = 50,
             Event::Decks(streams) => {
                 let list = streams.as_deref().unwrap_or_default();
@@ -283,6 +302,7 @@ impl Controller {
                 "settings" => self.m.toggle(Page::Settings),
                 "panel" => self.m.toggle(Page::PanelSettings),
                 "control" => self.m.toggle(Page::Control),
+                "tray" => self.act(Action::Toggle(Page::Tray)),
                 "history" => self.m.toggle(Page::History),
                 "calendar" => self.m.toggle(Page::Calendar),
                 "power" => self.m.toggle(Page::Power),
@@ -330,6 +350,33 @@ impl Controller {
             return;
         }
         let cmd = match a {
+            TrayScroll(d) => {
+                let n = if self.m.tray_id.is_empty() {
+                    self.m.tray.len()
+                } else {
+                    self.m.tray_rows.len()
+                };
+                self.m.tray_offset = self
+                    .m
+                    .tray_offset
+                    .saturating_add_signed(d as isize)
+                    .min(n.saturating_sub(6));
+                return;
+            }
+            TrayOpen(_) | TrayMenu(_) | TrayBranch(_) | TrayClick(_) => {
+                let item = match a {
+                    TrayOpen(i) | TrayMenu(i) => self.m.tray.get(i),
+                    _ => self.m.tray.iter().find(|it| it.id == self.m.tray_id),
+                };
+                if let Some(it) = item {
+                    self.m.tray_id = it.id.clone();
+                    services::tray::invoke(self.tx.clone(), it.clone(), a);
+                    if !matches!(a, TrayBranch(_)) {
+                        self.m.page = None;
+                    }
+                }
+                return;
+            }
             Section(i) => {
                 self.m.section = i % 4;
                 return;
@@ -450,6 +497,13 @@ impl Controller {
                 return;
             }
             Toggle(p) => {
+                if p == Page::Tray {
+                    if !self.m.tray_id.is_empty() {
+                        self.m.page = None
+                    }
+                    self.m.tray_id.clear();
+                    self.m.tray_offset = 0;
+                }
                 self.m.toggle(p);
                 if matches!(self.m.page, Some(Page::Gallery | Page::Themes)) {
                     self.act(Browse(0))

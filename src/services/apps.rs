@@ -135,7 +135,7 @@ fn xdg_override() {
 }
 
 // Resolve and rasterize on the application index worker, never on a frame.
-fn icon_path(name: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+pub(super) fn icon_path(name: &str, roots: &[PathBuf]) -> Option<PathBuf> {
     let path = Path::new(name);
     if path.is_absolute() {
         return path.is_file().then(|| path.to_owned());
@@ -168,7 +168,7 @@ fn icon_path(name: &str, roots: &[PathBuf]) -> Option<PathBuf> {
     None
 }
 
-fn icon(path: &Path) -> Option<tiny_skia::Pixmap> {
+pub(super) fn icon(path: &Path) -> Option<tiny_skia::Pixmap> {
     if fs::metadata(path).ok()?.len() > 4_000_000 {
         return None;
     }
