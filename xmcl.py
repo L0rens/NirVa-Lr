@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Build standalone XMCL Keystone archives from local Nivra wallpapers."""
+import argparse
+import base64
 import configparser
+import shutil
+import subprocess
 import json
 import os
 from pathlib import Path
@@ -12,13 +16,49 @@ home = Path.home()
 walls = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share") / "nivra/wallpapers"
 roots = [Path(os.getenv("XDG_CONFIG_HOME") or home / ".config") / "xmcl",
          home / ".var/app/app.xmcl.voxelum/config/xmcl"]
-targets = [p / "themes" for p in roots if p.is_dir()]
-if not targets:
-    targets = [walls.parent / "xmcl"]
+
 pal = configparser.ConfigParser()
 pal.read(repo / "spicetify/Nivra/color.ini")
 template = (repo / "xmcl/launcher.css").read_text()
 names = ("Asa", "Sakura", "Momiji", "Sumire", "Momo")
+cli = argparse.ArgumentParser()
+cli.add_argument("theme", nargs="?", choices=names)
+cli.add_argument("--restore", action="store_true")
+cli.add_argument("--launch", action="store_true")
+args = cli.parse_args()
+active = args.theme or subprocess.check_output([repo / "profile/theme-name"], text=True).strip()
+data_home = walls.parent.parent
+shortcut = data_home / "applications/nirva-launcher.desktop"
+icon = data_home / "icons/nirva-launcher.png"
+targets = [p / "themes" for p in roots if p.is_dir()]
+if not targets:
+    raise SystemExit("Сначала запусти XMCL и полностью закрой его.")
+if len(targets) > 1:
+    targets = [targets[0] if shutil.which("xmcl") else targets[1]]
+root = targets[0].parent
+backup = root / "nirva-before"
+files = ("theme.json", "theme.css")
+
+
+def write(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(content)
+    Path(tmp.name).replace(path)
+
+
+if args.restore:
+    if not (backup / "ready").exists():
+        raise SystemExit("Нет резервной копии")
+    for item in files:
+        if (backup / item).exists():
+            write(root / item, (backup / item).read_bytes())
+        else:
+            (root / item).unlink(missing_ok=True)
+    shortcut.unlink(missing_ok=True)
+    print("Оформление XMCL восстановлено")
+    raise SystemExit
+
 missing = [n for n in names if not (walls / f"{n}-4k.png").is_file()]
 if missing:
     raise SystemExit("Нет обоев " + ", ".join(missing) + ". Выполни ./walls.sh && ./xmcl.py")
@@ -42,6 +82,8 @@ for folder in targets:
                                   blurAppBar=18, blurDialog=22, borderRadiusEnabled=True,
                                   customCssEnabled=True, fontSize=16))
         css = template.replace("@name@", name)
+        mark = (repo / f"assets/marks/{name}.png").read_bytes()
+        css = css.replace("@mark@", base64.b64encode(mark).decode())
         for key in ("main", "main-elevated", "button", "ink"):
             css = css.replace(f"@{key}@", "#" + p[key])
         with NamedTemporaryFile(dir=folder, delete=False) as tmp:
@@ -51,3 +93,33 @@ for folder in targets:
                 archive.write(walls / f"{name}-4k.png", "assets/" + asset)
         Path(tmp.name).replace(folder / f"Nirva {name}.xtheme")
     print("5 тем Nirva Launcher →", folder)
+
+backup.mkdir(exist_ok=True)
+if not (backup / "ready").exists():
+    for item in files:
+        if (root / item).is_file():
+            shutil.copy2(root / item, backup / item)
+    (backup / "ready").touch()
+
+with ZipFile(targets[0] / f"Nirva {active}.xtheme") as archive:
+    image = f"nirva-{active}.png"
+    write(root / "theme-media" / image, archive.read("assets/" + image))
+    for item in ("theme.css", "theme.json"):
+        write(root / item, archive.read(item))
+
+command = "flatpak run app.xmcl.voxelum" if root == roots[1] else "xmcl"
+write(icon, (repo / f"assets/marks/{active}.png").read_bytes())
+write(shortcut, f"""[Desktop Entry]
+Type=Application
+Name=Nirva Launcher
+Comment=Minecraft · XMCL
+Exec={command}
+Icon={icon}
+Terminal=false
+Categories=Game;
+Keywords=XMCL;Minecraft;Nirva;
+""".encode())
+print(f"Nirva Launcher · {active} — оформление применится при запуске")
+if args.launch:
+    subprocess.Popen(command.split(), start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
