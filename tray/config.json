@@ -1,0 +1,11 @@
+{
+  "name": "nivra-tray",
+  "layer": "top",
+  "position": "right",
+  "width": 36,
+  "height": 1,
+  "exclusive": false,
+  "margin-right": 8,
+  "modules-center": ["tray"],
+  "tray": {"icon-size": 20, "spacing": 9, "show-passive-items": true}
+}

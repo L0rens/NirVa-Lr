@@ -13,7 +13,7 @@ packages=(
     hyprland hyprlock hypridle hyprpolkitagent xdg-desktop-portal-hyprland
     kitty fish fastfetch glib2 xdg-utils networkmanager
     brightnessctl playerctl curl grim slurp wl-clipboard hyprpicker
-    pipewire pipewire-pulse wireplumber pavucontrol blueman libpulse wdisplays
+    pipewire pipewire-pulse wireplumber pavucontrol blueman libpulse wdisplays unzip waybar libappindicator-gtk3
 )
 if ! command -v rustup >/dev/null && ! pacman -Qq rustup &>/dev/null; then
     packages+=(rust)
@@ -23,6 +23,7 @@ if ! command -v dolphin thunar nautilus nemo pcmanfm-qt pcmanfm caja >/dev/null;
 fi
 
 sudo pacman -S --needed "${packages[@]}"
+./tray.sh --stage
 if ! cargo --version || ! rustc --version; then
     echo "Проверь Rust. Для rustup выполни rustup default stable и повтори запуск." >&2
     exit 1

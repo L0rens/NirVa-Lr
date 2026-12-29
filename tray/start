@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+exec flock -n -F "$XDG_RUNTIME_DIR/nivra-tray-$WAYLAND_DISPLAY.lock" waybar -c "$PWD/config.json" -s "$PWD/style.css"

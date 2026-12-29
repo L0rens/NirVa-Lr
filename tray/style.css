@@ -1,0 +1,5 @@
+window#waybar { background: transparent; }
+#tray { background: rgba(36,29,44,0.93); border-radius: 15px; padding: 8px; }
+#tray menu { background: #261f2e; color: #fff3fa; padding: 5px; border-radius: 10px; }
+#tray menuitem { padding: 6px 12px; border-radius: 6px; }
+#tray menuitem:hover { background: #51425e; }
