@@ -4,6 +4,7 @@ import argparse
 import base64
 import configparser
 import shutil
+import re
 import subprocess
 import json
 import os
@@ -47,6 +48,61 @@ def write(path, content):
     Path(tmp.name).replace(path)
 
 
+# Use the installed desktop ID so XDG menus resolve our user override first.
+apps = shortcut.parent
+dirs = [data_home, home / ".local/share/flatpak/exports/share", Path("/var/lib/flatpak/exports/share")]
+dirs.extend(Path(d) for d in (os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d)
+overrides = backup / "desktop"
+marker = "X-Nirva-Managed=true"
+
+
+def entries():
+    seen = set()
+    for base in dirs:
+        for path in (base / "applications").glob("*.desktop"):
+            if path.name in seen or path.name == shortcut.name:
+                continue
+            seen.add(path.name)
+            original = overrides / path.name
+            try:
+                raw = (original if original.exists() else path).read_text()
+            except (OSError, UnicodeError):
+                continue
+            if marker in raw:
+                continue
+            main = raw.partition("[Desktop Entry]")[2].split("\n[", 1)[0]
+            cmd = re.search(r"^Exec=(.+)", main, re.M)
+            if not cmd:
+                continue
+            if root == roots[1]:
+                match = "app.xmcl.voxelum" in cmd[1]
+            else:
+                match = re.search(r'(^|/|\s)xmcl(?:-electron)?(?:\s|"|$)', cmd[1], re.I)
+            if match:
+                yield path.name, raw
+
+
+def install_menu():
+    overrides.mkdir(exist_ok=True)
+    found = False
+    for name, raw in entries():
+        dest = apps / name
+        if not (overrides / name).exists():
+            write(overrides / name, raw.encode())
+            if dest.exists():
+                (overrides / (name + ".local")).touch()
+        head, sep, rest = raw.partition("[Desktop Entry]")
+        main, delim, actions = rest.partition("\n[")
+        main = re.sub(r"^(Name|Icon|X-GNOME-FullName)(\[.*?\])?=.*$", "", main, flags=re.M)
+        write(dest, (head + sep + f"\n{marker}\nName=Nirva Launcher\nIcon={icon}\n" +
+                     main.lstrip() + delim + actions).encode())
+        found = True
+        print("Меню →", dest)
+    if found and shortcut.exists() and "Name=Nirva Launcher" in shortcut.read_text():
+        shortcut.unlink()
+    return found
+
+
 if args.restore:
     if not (backup / "ready").exists():
         raise SystemExit("Нет резервной копии")
@@ -55,7 +111,15 @@ if args.restore:
             write(root / item, (backup / item).read_bytes())
         else:
             (root / item).unlink(missing_ok=True)
-    shortcut.unlink(missing_ok=True)
+    for saved in overrides.glob("*.desktop"):
+        dest = apps / saved.name
+        if dest.exists() and marker in dest.read_text():
+            if saved.with_suffix(".desktop.local").exists():
+                write(dest, saved.read_bytes())
+            else:
+                dest.unlink()
+    if shortcut.exists() and "Name=Nirva Launcher" in shortcut.read_text():
+        shortcut.unlink()
     print("Оформление XMCL восстановлено")
     raise SystemExit
 
@@ -109,7 +173,8 @@ with ZipFile(targets[0] / f"Nirva {active}.xtheme") as archive:
 
 command = "flatpak run app.xmcl.voxelum" if root == roots[1] else "xmcl"
 write(icon, (repo / f"assets/marks/{active}.png").read_bytes())
-write(shortcut, f"""[Desktop Entry]
+if not install_menu():
+    write(shortcut, f"""[Desktop Entry]
 Type=Application
 Name=Nirva Launcher
 Comment=Minecraft · XMCL

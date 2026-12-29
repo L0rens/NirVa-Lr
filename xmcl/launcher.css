@@ -1,4 +1,5 @@
 :root {
+  --nv-logo: url("data:image/png;base64,@mark@");
   --nv-accent: @button@;
   --nv-paper: @main-elevated@e8;
   --nv-line: @button@35;
@@ -20,7 +21,7 @@
   font: 800 clamp(23px, 3vw, 38px)/1.15 Manrope, system-ui, sans-serif;
   letter-spacing: -.045em;
   color: var(--nv-accent);
-  background: url("data:image/png;base64,@mark@") 16px center / 46px 46px no-repeat, linear-gradient(110deg, @main@fa, @main-elevated@ec);
+  background: var(--nv-logo) 16px center / 46px 46px no-repeat, linear-gradient(110deg, @main@fa, @main-elevated@ec);
   border-radius: 22px 22px 22px 5px;
   padding: 17px 26px 17px 74px;
   box-sizing: border-box;
@@ -116,17 +117,83 @@
   justify-content: center !important;
   gap: 14px;
 }
-@container (min-width: 1060px) {
-  .me-layout .my-stuff-page .classic-container {
-    display: grid;
-    width: 96%;
-    max-width: 1380px;
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-    align-items: start;
+/* Brand the shared title bar, including instance and settings views. */
+@media (min-width: 920px) {
+  .moveable .system-bar-controls::before {
+    content: "Nirva Launcher";
+    background: var(--nv-logo) left center / 22px no-repeat;
+    padding-left: 29px;
+    margin-inline: 8px 18px;
+    font: 750 14px/26px system-ui, sans-serif;
+    letter-spacing: -.025em;
+    color: var(--nv-accent);
+    white-space: nowrap;
+    pointer-events: none;
   }
-  .me-layout .classic-container::before,
-  .me-layout .classic-container > .instances-section:only-child { grid-column: 1 / -1; }
-  .me-layout .news-section .news-image-wrapper { width: 35%; flex: 0 0 35%; }
-  .me-layout .news-section .news-info { min-width: 0; padding: 14px; }
-  .me-layout .news-section .news-meta { flex-wrap: wrap; }
+}
+.me-layout > .me-profile-panel-container {
+  order: 2;
+  padding: 14px;
+}
+.me-layout .me-profile-panel-container .me-profile-panel,
+.home-page .footer:has(.launch-pill) {
+  background: var(--nv-paper) !important;
+  border: 1px solid var(--nv-line);
+  border-radius: 24px;
+  box-shadow: var(--nv-shadow);
+  backdrop-filter: blur(24px);
+}
+.me-layout .me-profile-panel .skin-cape-card {
+  background: radial-gradient(ellipse at 50% 20%, @button@30, transparent 70%), @main@cc;
+  border-radius: 18px;
+}
+.me-layout .my-stuff-page .classic-container {
+  margin: 0 auto;
+  width: 100%;
+  max-width: 1440px;
+}
+.me-layout .my-stuff-page .classic-container::before {
+  content: "Nirva Launcher";
+  width: 100%;
+  display: flex;
+  align-items: center;
+  min-height: clamp(142px, 24vh, 295px);
+  padding: 24px 6% 24px 18%;
+  font-size: clamp(26px, 5cqw, 76px);
+  background: var(--nv-logo) 5% center / 12% auto no-repeat,
+    linear-gradient(98deg, @main@ 1%, @main@eb 35%, @main@00 85%),
+    url("http://launcher/theme-media/nirva-@name@.png") center 35% / cover;
+  border-radius: 28px;
+  border: 1px solid var(--nv-line);
+}
+.me-layout .classic-container > .instances-section {
+  border-top: 3px solid var(--nv-accent);
+}
+.me-layout .classic-container > .news-section {
+  background: @main@bf;
+  padding: 16px;
+}
+.me-layout .classic-container .instances-empty .headline .v-btn,
+.home-page .launch-pill #launch-button {
+  background: var(--nv-accent) !important;
+  color: @ink@ !important;
+  border-radius: 18px !important;
+  font-weight: 750;
+}
+.home-page .footer:has(.launch-pill) { padding: 16px; flex-wrap: wrap; }
+.home-page .footer > .flex:has(.launch-pill) { order: -1; justify-content: flex-start !important; }
+.sidebar-container .sidebar.theme-sidebar {
+  background: @main@ed !important;
+  border-inline-end: 1px solid var(--nv-line);
+}
+@container (min-width: 790px) {
+  .me-layout .classic-container .instances-empty .headline {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+  .me-layout .classic-container .instances-empty .headline .v-btn {
+    width: auto;
+    margin-inline-start: auto !important;
+    min-height: 56px;
+  }
 }
