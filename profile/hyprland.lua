@@ -125,3 +125,12 @@ hl.bind("SUPER + ALT + P", hl.dsp.window.pin())
 hl.window_rule({name="nivra-tools",match={class="^(org.pulseaudio.pavucontrol|pavucontrol|blueman-manager|networkmanager_dmenu|wdisplays)$"},float=true,center=true})
 hl.window_rule({name="nivra-file-dialogs",match={title="^(Open File|Save As|Open Folder|Открыть файл|Сохранить как|Выберите папку)$"},float=true,center=true})
 require("nivra_desktop")
+
+-- Nivra game mode
+hl.define_submap("nivra-game", function()
+    hl.bind("SUPER + G", hl.dsp.submap("reset"))
+    hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
+    hl.bind("ALT + Tab", hl.dsp.window.cycle_next())
+end)
+hl.bind("SUPER + G", hl.dsp.submap("nivra-game"))
+-- End Nivra game mode
