@@ -1,0 +1,25 @@
+/* Opaque surfaces below the game artwork keep Steam's backdrop out of Asa. */
+:root .ODpLjkbgMnhnQTcm8ZCMO ._3Fjw7Sm_QUgOr8r3khWTSm,
+:root ._2OOzYVWIHaKXm6_7sscT9i :is(.Jbe--NUNw7sxbxGsMSjVa,.OhSdLYuggDtBcWjYP0j_9),
+:root ._3Sb2o_mQ30IDRh0C72QUUu,
+:root ._3QS6OBHpvI5bXsSQA2zQuW {
+    background: #fff !important;
+    backdrop-filter: none !important;
+    color: #352940 !important;
+}
+:root :is(.Jbe--NUNw7sxbxGsMSjVa,.OhSdLYuggDtBcWjYP0j_9,._3QS6OBHpvI5bXsSQA2zQuW,._3LE-6w1ItIAB4CKJFCa3Od)
+:is(div,span,p,h2,h3):not(button *,a *),
+:root ._3LE-6w1ItIAB4CKJFCa3Od {
+    color: #493856 !important;
+    text-shadow: none !important;
+}
+:root .DesktopUI button.DialogButton,
+:root .DesktopUI button.TextButton {
+    background: #ede5f4 !important;
+    color: #49305e !important;
+    text-shadow: none !important;
+    border-radius: 6px !important;
+}
+:root .DesktopUI button:is(.DialogButton,.TextButton):enabled:hover {
+    background: #dfcfef !important;
+}

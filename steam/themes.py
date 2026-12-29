@@ -17,7 +17,7 @@ for key in ("github", "header_image", "splash_image"):
 
 for name in ("Asa", "Sumire", "Sakura", "Momo", "Momiji"):
     # Steam draws light labels and translucent black layers over these surfaces.
-    accents = {"Asa": "d4b8eb", "Momiji": "ffab89", "Sakura": "ffaacb"}
+    accents = {"Momiji": "ffab89", "Sakura": "ffaacb"}
     accent = accents.get(name, palette[name]["button"])
     def tint(base, weight):
         return bytes(round(base + (c - base) * weight) for c in bytes.fromhex(accent)).hex()
@@ -25,6 +25,10 @@ for name in ("Asa", "Sumire", "Sakura", "Momo", "Momiji"):
     p = dict(button=accent, main=tint(12, .07), sidebar=tint(9, .05),
              highlight=tint(16, .21), text=tint(255, .28), subtext=tint(190, .26))
     p["main-elevated"] = tint(14, .12)
+    if name == "Asa":
+        p.update(main="ffffff", sidebar="faf8fc", highlight="ede5f4",
+                 text="352940", subtext="584966", button="694780")
+        p["main-elevated"] = "f5f0fa"
     dest = skins / ("Nivra-" + name)
     marker = dest / ".nivra"
     if dest.exists() and not marker.exists():
@@ -54,6 +58,8 @@ for name in ("Asa", "Sumire", "Sakura", "Momo", "Momiji"):
         css.write("  --minimal_dark_corner: 8px;\n}\n")
     with (dest / "libraryroot.custom.css").open("a") as css:
         css.write("\n" + Path("steam/library.css").read_text())
+        if name == "Asa":
+            css.write("\n" + Path("steam/asa.css").read_text())
     manifest.update(name="Nivra " + name, author="SaiyajinK / Nivra",
                     description=f"Minimal Dark 6.8.5 by SaiyajinK · Nivra {name}")
     (dest / "skin.json").write_text(json.dumps(manifest, indent=2))
