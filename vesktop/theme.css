@@ -1,0 +1,84 @@
+/**
+ * @name Nivra @NAME@
+ * @author Nivra
+ * @version 1.0.0
+ * @description @NAME@ · Nivra for Vesktop
+ */
+:root, body, #app-mount, #app-mount :is(.theme-dark,.theme-light,.theme-darker,.theme-midnight) {
+  color-scheme: @SCHEME@;
+  --nv-bg: @main@;
+  --nv-panel: @main-elevated@;
+  --nv-fg: @text@;
+  --nv-strong: @button-active@;
+  --nv-hover: color-mix(in srgb, var(--nv-fg) 9%, transparent);
+  --nv-selected: color-mix(in srgb, var(--nv-fg) 16%, transparent);
+  --background-primary: var(--nv-bg) !important;
+  --background-secondary: @sidebar@ !important;
+  --background-secondary-alt: @highlight@ !important;
+  --background-tertiary: @sidebar@ !important;
+  --background-base-lowest: @sidebar@ !important;
+  --background-base-lower: @sidebar@ !important;
+  --background-base-low: var(--nv-bg) !important;
+  --background-surface-high: var(--nv-panel) !important;
+  --background-surface-higher: var(--nv-panel) !important;
+  --background-surface-highest: var(--nv-panel) !important;
+  --background-floating: var(--nv-panel) !important;
+  --modal-background: var(--nv-panel) !important;
+  --modal-footer-background: var(--nv-bg) !important;
+  --channeltextarea-background: var(--nv-panel) !important;
+  --chat-background-default: var(--nv-panel) !important;
+  --chat-background: var(--nv-bg) !important;
+  --input-background: var(--nv-panel) !important;
+  --input-background-default: var(--nv-panel) !important;
+  --text-normal: var(--nv-fg) !important;
+  --text-default: var(--nv-fg) !important;
+  --text-muted: var(--nv-fg) !important;
+  --text-subtle: var(--nv-fg) !important;
+  --text-strong: var(--nv-strong) !important;
+  --text-link: var(--nv-strong) !important;
+  --header-primary: var(--nv-strong) !important;
+  --header-secondary: var(--nv-fg) !important;
+  --channels-default: var(--nv-fg) !important;
+  --channel-icon: var(--nv-fg) !important;
+  --interactive-normal: var(--nv-fg) !important;
+  --interactive-text-default: var(--nv-fg) !important;
+  --interactive-hover: var(--nv-strong) !important;
+  --interactive-active: var(--nv-strong) !important;
+  --icon-default: var(--nv-fg) !important;
+  --icon-muted: var(--nv-fg) !important;
+  --background-modifier-hover: var(--nv-hover) !important;
+  --background-mod-subtle: var(--nv-hover) !important;
+  --background-modifier-selected: var(--nv-selected) !important;
+  --background-mod-strong: var(--nv-selected) !important;
+  --background-message-hover: var(--nv-hover) !important;
+  --border-subtle: var(--nv-selected) !important;
+  --border-normal: var(--nv-selected) !important;
+  --scrollbar-thin-thumb: @button-disabled@ !important;
+  --scrollbar-thin-track: transparent !important;
+  --button-filled-brand-background: var(--nv-fg) !important;
+  --button-filled-brand-text: @ink@ !important;
+  --button-filled-brand-background-hover: var(--nv-strong) !important;
+}
+#app-mount :is([data-list-item-id^="channels___"], [data-list-item-id^="private-channels-"]) {
+  border-radius: 9px;
+}
+#app-mount [data-list-item-id^="channels___"]:hover {
+  background-color: var(--nv-hover);
+}
+#app-mount [data-list-item-id^="channels___"]:is([aria-selected="true"],[aria-current="page"]) {
+  background-color: var(--nv-selected);
+  box-shadow: inset 3px 0 var(--nv-fg);
+}
+#app-mount [class*="channelTextArea_"] {
+  border-radius: 15px;
+  background-color: var(--nv-panel);
+  box-shadow: inset 0 0 0 1px var(--nv-selected);
+}
+#app-mount [class*="channelTextArea_"]:focus-within {
+  box-shadow: inset 0 0 0 1px var(--nv-fg), 0 0 0 3px var(--nv-hover);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app-mount :is([data-list-item-id^="channels___"], [class*="channelTextArea_"]) {
+    transition: background-color 160ms ease, box-shadow 160ms ease;
+  }
+}

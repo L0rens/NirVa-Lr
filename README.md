@@ -328,3 +328,7 @@ cd NirVa-Lr
 Запусти `./zen.py Asa` и полностью перезапусти Zen. Без аргумента скрипт выбирает текущую палитру Nivra при запуске. Поддерживаются все пять тем. При нескольких профилях используй `env ZEN_PROFILE="/путь/из/about:profiles" ./zen.py Asa`.
 
 Скрипт добавляет импорт в chrome/userChrome.css и включает пользовательские стили через user.js. Для существующих файлов сохраняет копии с окончанием .before-nivra. Чтобы отключить оформление, удали строку импорта nivra-zen.css и перезапусти Zen.
+
+## Discord · Vesktop
+
+Запусти `./discord.py` и включи одну из пяти Nivra в Settings → Vencord → Themes → Local Themes. Для Asa, Sakura и Momiji выбери светлый режим Discord, для Sumire и Momo — тёмный. Переключение ручное. Установка обновляет только пять файлов Nivra-*.theme.css в папке themes.
