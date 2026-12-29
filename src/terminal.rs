@@ -10,38 +10,30 @@ fn options(theme: Theme, accent: u32) -> Vec<String> {
     };
     let [base, raised, text, muted, ink, line] = t.colors();
 
-    let dark = matches!(t, Theme::Sumire | Theme::Momo);
     let bg = match t {
         Theme::Sumire => 0x1c1725,
         Theme::Momo => 0x271e22,
         _ => base,
     };
-    let (red, green, gold, blue, cyan) = match t {
-        Theme::Sumire => (0xff939e, 0xb6dfb4, 0xf5cd93, 0xaecbff, 0x93d9d3),
-        Theme::Momiji => (0x9e3020, 0x416338, 0x855313, 0x385779, 0x26615a),
-        Theme::Sakura => (0xac2955, 0x32654e, 0x914726, 0x555091, 0x236075),
-        Theme::Momo => (0xff9991, 0xc0daa1, 0xffcf90, 0xbccaff, 0x98dad0),
-        Theme::Asa => (0x9d345c, 0x346458, 0x804d24, 0x3e5391, 0x245e72),
+    // tty-clock and Unimatrix default to ANSI green. Both intensities
+    // follow the accent, including in an already running terminal.
+    let red = match t {
+        Theme::Sumire => 0xff939e,
+        Theme::Momiji => 0x9e3020,
+        Theme::Sakura => 0xac2955,
+        Theme::Momo => 0xff9991,
+        Theme::Asa => 0x9d345c,
         _ => unreachable!(),
     };
-    let colors = [
-        if dark { raised } else { text },
-        red,
-        green,
-        gold,
-        blue,
-        accent,
-        cyan,
-        if dark { text } else { muted },
-        muted,
-        red,
-        green,
-        gold,
-        blue,
-        accent,
-        cyan,
-        if dark { 0xffffff } else { 0x221b22 },
-    ];
+    let mut colors = [accent; 16];
+    colors[0] = if matches!(t, Theme::Sumire | Theme::Momo) {
+        raised
+    } else {
+        text
+    };
+    colors[8] = muted;
+    colors[1] = red;
+    colors[9] = red;
     let mut opts = vec![
         "font_size=12.0".into(),
         "window_padding_width=16 20".into(),
@@ -74,7 +66,7 @@ fn options(theme: Theme, accent: u32) -> Vec<String> {
         ("tab_bar_background", bg),
         ("bell_border_color", red),
         ("visual_bell_color", accent),
-        ("foreground", text),
+        ("foreground", accent),
         ("cursor", accent),
         ("cursor_text_color", ink),
         ("selection_background", accent),
@@ -82,10 +74,10 @@ fn options(theme: Theme, accent: u32) -> Vec<String> {
         ("active_tab_background", accent),
         ("active_tab_foreground", ink),
         ("inactive_tab_background", raised),
-        ("inactive_tab_foreground", muted),
+        ("inactive_tab_foreground", accent),
         ("active_border_color", accent),
         ("inactive_border_color", line),
-        ("url_color", cyan),
+        ("url_color", accent),
     ] {
         opts.push(format!("{name}=#{v:06x}"));
     }
@@ -142,6 +134,16 @@ fn palettes() {
     for t in Theme::STYLES {
         let opts = options(t, t.accent());
         assert!(opts.contains(&format!("cursor=#{:06x}", t.accent())));
+        for key in [
+            "foreground",
+            "color2",
+            "color10",
+            "color5",
+            "color13",
+            "url_color",
+        ] {
+            assert!(opts.contains(&format!("{key}=#{:06x}", t.accent())));
+        }
         for i in 0..16 {
             assert_eq!(
                 opts.iter()

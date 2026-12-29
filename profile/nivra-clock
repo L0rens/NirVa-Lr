@@ -15,5 +15,5 @@ esac
 shift
 # Keep a pinned palette local to this clock, including after Kitty reloads.
 exec kitty --title 'Nivra Clock' -o "background=#$bg" -o "foreground=#$accent" \
-    -o "color5=#$accent" -o "color13=#$accent" -o background_opacity=0.92 \
+    -o "color2=#$accent" -o "color10=#$accent" -o "color5=#$accent" -o "color13=#$accent" -o background_opacity=0.92 \
     tty-clock -cs -C 5 -f '%d.%m.%Y' "$@"

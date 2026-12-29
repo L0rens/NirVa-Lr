@@ -22,7 +22,7 @@ fn profile(path: &Path, color: u32) -> serde_json::Value {
     let muted = format!("{accent}{{#2}}");
     let reset = "{#}";
     let mut modules = vec![
-        json!({"type":"title","key":" ","format":format!("{accent}{{#1}}{{user-name:16}}{reset}{muted} @ {reset}{{host-name:18}}")}),
+        json!({"type":"title","key":" ","format":format!("{accent}{{#1}}{{user-name:16}}{reset}{muted} @ {reset}{accent}{{host-name:18}}{reset}")}),
     ];
     for rows in [
         &[
@@ -45,7 +45,7 @@ fn profile(path: &Path, color: u32) -> serde_json::Value {
     ] {
         modules.push(json!({"type":"custom","format":format!("{muted}{}{reset}", "─".repeat(34))}));
         for &(key, kind, value) in rows {
-            let text = format!("{accent}{key:<11}{reset}{value}");
+            let text = format!("{accent}{key:<11}{reset}{accent}{value}{reset}");
             let mut row = json!({"type":kind,"key":" ","format":text});
             if kind == "disk" {
                 row["folders"] = json!("/");
