@@ -358,29 +358,119 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
         }
     }
 }
+fn mini(c: &mut Canvas, m: &Model) {
+    let t = &m.track;
+    let art = t
+        .art
+        .as_deref()
+        .unwrap_or_else(|| tour::mark(m.config.theme));
+    c.round_album(14, 14, 130, art);
+    c.hot(Hit(14, 14, 130, 130, Tab(1)));
+    let close = c.hot(Hit(414, 6, 36, 36, Close));
+    c.center(432, 24, "×", 18, if close { TEXT } else { MUTED });
+    let mix = c.hot(Hit(154, 103, 40, 40, Mixer));
+    c.center(174, 123, "", 15, if mix { c.accent } else { MUTED });
+    if t.title.is_empty() && t.player.is_empty() {
+        c.label(164, 39, 240, "Музыка", 20, true, TEXT);
+        c.label(164, 66, 250, "Сейчас ничего не играет", 14, false, MUTED);
+        c.button(
+            Hit(212, 105, 219, 36, Toggle(Page::Launcher)),
+            "Открыть приложения",
+            false,
+        );
+        return;
+    }
+    c.label(
+        164,
+        30,
+        244,
+        if t.title.is_empty() {
+            &t.player
+        } else {
+            &t.title
+        },
+        19,
+        true,
+        TEXT,
+    );
+    c.label(
+        164,
+        54,
+        263,
+        if t.artist.is_empty() {
+            &t.player
+        } else {
+            &t.artist
+        },
+        14,
+        false,
+        MUTED,
+    );
+    if t.duration > 0. {
+        let stamp = |v: f32| format!("{}:{:02}", v as u32 / 60, v as u32 % 60);
+        c.label(164, 83, 47, &stamp(t.position), 11, false, MUTED);
+        let end = stamp(t.duration);
+        c.label(
+            437 - c.measure(&end, 11, false),
+            83,
+            50,
+            &end,
+            11,
+            false,
+            MUTED,
+        );
+        let fill = (190. * (t.position / t.duration).clamp(0., 1.)) as i32;
+        c.rect(205, 82, 190, 3, 2, LINE);
+        c.rect(205, 82, fill, 3, 2, c.accent);
+        for j in 0..=50 {
+            if c.hot(Hit(203 + j * 190 / 50, 71, 4, 24, Seek((j * 2) as u8))) {
+                c.rect(201 + fill, 79, 8, 8, 4, c.accent);
+            }
+        }
+    }
+    for (i, (key, icon)) in [
+        ("prev", ""),
+        ("play", if t.playing { "" } else { "" }),
+        ("next", ""),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = 248 + i as i32 * 52;
+        let hot = c.hot(Hit(x - 22, 101, 44, 44, Adjust(key)));
+        if i == 1 {
+            c.rect(x - 19, 104, 38, 38, 19, if hot { TEXT } else { c.accent });
+        }
+        c.center(
+            x,
+            123,
+            icon,
+            15,
+            if i == 1 {
+                INK
+            } else if hot {
+                c.accent
+            } else {
+                TEXT
+            },
+        );
+    }
+}
 pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
     let t = &m.track;
-    let (cx, cy, x, y, w) = if compact {
-        (91, 89, 188, 33, 276)
-    } else {
-        (201, 202, 389, 123, 388)
-    };
     if compact {
-        let hot = c.hot(Hit(430, 5, 43, 39, Mixer));
-        c.center(451, 24, "", 17, if hot { c.accent } else { TEXT });
-        let hot = c.hot(Hit(477, 5, 39, 39, Close));
-        c.center(496, 24, "×", 20, if hot { TEXT } else { MUTED });
+        return mini(c, m);
     }
-    if !compact && t.art.is_some() {
+    let (cx, cy, x, y, w) = (201, 202, 389, 123, 388);
+    if t.art.is_some() {
         c.hot(Hit(cx - 90, cy - 90, 180, 180, Cover));
     }
-    if !compact
-        && m.square_cover
+    if m.square_cover
         && let Some(img) = &t.art
     {
         c.image(cx - 84, cy - 84, 168, 168, img);
-    } else if compact || t.player.is_empty() && t.title.is_empty() {
-        let d = if compact { 76 } else { 138 };
+    } else if t.player.is_empty() && t.title.is_empty() {
+        let d = 138;
         c.image(
             cx - d / 2,
             cy - d / 2,
@@ -391,19 +481,11 @@ pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
                 .unwrap_or_else(|| tour::mark(m.config.theme)),
         );
     }
-    if !compact && !t.line.is_empty() {
+    if !t.line.is_empty() {
         c.label(x, 185, w, &t.line, 14, true, c.accent);
     }
     if t.player.is_empty() && t.title.is_empty() {
-        c.label(
-            x,
-            cy - 26,
-            w,
-            "Музыка",
-            if compact { 21 } else { 28 },
-            true,
-            TEXT,
-        );
+        c.label(x, cy - 26, w, "Музыка", 28, true, TEXT);
         c.button(
             Hit(x, cy + 10, 218, 40, Toggle(Page::Launcher)),
             "Открыть приложения",
@@ -411,18 +493,10 @@ pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
         );
         return;
     }
+    c.label(x, y, w, &t.title, 27, true, TEXT);
     c.label(
         x,
-        y,
-        if compact { 235 } else { w },
-        &t.title,
-        if compact { 19 } else { 27 },
-        true,
-        TEXT,
-    );
-    c.label(
-        x,
-        y + if compact { 26 } else { 37 },
+        y + 37,
         w,
         if t.artist.is_empty() {
             &t.player
@@ -433,7 +507,7 @@ pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
         false,
         MUTED,
     );
-    let line = y + if compact { 54 } else { 84 };
+    let line = y + 84;
     if t.duration > 0. {
         let stamp = |f: f32| format!("{}:{:02}", f as u32 / 60, f as u32 % 60);
         let len = w - 100;
@@ -462,7 +536,7 @@ pub(super) fn media(c: &mut Canvas, m: &Model, compact: bool) {
     .enumerate()
     {
         let a = x + w / 2 + (i as i32 - 1) * 76;
-        let b = line + if compact { 47 } else { 70 };
+        let b = line + 70;
         let hot = c.hot(Hit(a - 28, b - 25, 56, 50, Adjust(key)));
         if i == 1 {
             c.rect(
@@ -695,7 +769,7 @@ fn mixer_only_in_mini_player() {
     m.tab = 1;
     m.stats.volume = Some(62);
     for compact in [false, true] {
-        let (w, h) = if compact { (520, 178) } else { (866, 386) };
+        let (w, h) = if compact { (456, 158) } else { (866, 386) };
         let mut c = Canvas::new(w, h, 1, &f, m.config.theme.accent(), None);
         media(&mut c, &m, compact);
         assert_eq!(c.hits.iter().any(|hit| hit.4 == Mixer), compact);
@@ -763,4 +837,29 @@ fn decks(c: &mut Canvas, m: &Model) {
     let x = 283 + i32::from(m.fade) * 3;
     c.rect(x - 8, 350, 16, 26, 4, c.accent);
     c.rect(x - 1, 354, 2, 18, 1, INK);
+}
+
+#[test]
+fn mini_player_controls() {
+    let mut m = Model::new(crate::config::Config::parse(crate::config::DEFAULT).unwrap());
+    let f = Fonts::load(&m.config.font).unwrap();
+    m.track.duration = 210.;
+    m.track.title = "Track".into();
+    let (w, h) = super::size(Page::Player);
+    let mut c = Canvas::new(w, h, 1, &f, m.config.theme.accent(), None);
+    mini(&mut c, &m);
+    for (x, y, action) in [
+        (70, 80, Tab(1)),
+        (432, 24, Close),
+        (174, 123, Mixer),
+        (248, 123, Adjust("prev")),
+        (300, 123, Adjust("play")),
+        (352, 123, Adjust("next")),
+        (300, 83, Seek(50)),
+    ] {
+        assert_eq!(
+            c.hits.iter().find(|h| h.test(x, y)).map(|h| h.4),
+            Some(action)
+        );
+    }
 }

@@ -40,17 +40,23 @@ impl Meter {
         alpha: u16,
     ) {
         use tiny_skia::{LineCap, Paint, PathBuilder, Stroke, Transform};
-        let (x, y, r, amp, width) = if compact {
-            (91., 89., 57., 17., 2.8)
-        } else {
-            (201., 202., 99., 27., 4.5)
-        };
         let mut b = PathBuilder::new();
-        for i in 0..64 {
-            let (dy, dx) = (i as f32 * std::f32::consts::TAU / 64.).sin_cos();
-            let tip = r + 3. + self.levels[i.min(63 - i)] * amp;
-            b.move_to(x + dx * r, y + dy * r);
-            b.line_to(x + dx * tip, y + dy * tip);
+        let width = if compact { 2.3 } else { 4.5 };
+        if compact {
+            for i in 0..7 {
+                let x = 405. + i as f32 * 4.5;
+                let h = 1. + self.levels[i * 4] * 9.;
+                b.move_to(x, 123. - h);
+                b.line_to(x, 123. + h);
+            }
+        } else {
+            let (x, y, r, amp) = (201., 202., 99., 27.);
+            for i in 0..64 {
+                let (dy, dx) = (i as f32 * std::f32::consts::TAU / 64.).sin_cos();
+                let tip = r + 3. + self.levels[i.min(63 - i)] * amp;
+                b.move_to(x + dx * r, y + dy * r);
+                b.line_to(x + dx * tip, y + dy * tip);
+            }
         }
         let mut p = Paint::default();
         p.set_color_rgba8(

@@ -304,3 +304,46 @@ impl Canvas<'_> {
         );
     }
 }
+
+impl Canvas<'_> {
+    pub fn round_album(&mut self, x: i32, y: i32, d: i32, img: &Pixmap) {
+        let k = self.scale as f32;
+        let mut mask = tiny_skia::Mask::new(self.pix.width(), self.pix.height()).unwrap();
+        let mut path = PathBuilder::new();
+        let (x, y, d, r) = (x as f32, y as f32, d as f32, 13.);
+        path.move_to(x + r, y);
+        path.line_to(x + d - r, y);
+        path.quad_to(x + d, y, x + d, y + r);
+        path.line_to(x + d, y + d - r);
+        path.quad_to(x + d, y + d, x + d - r, y + d);
+        path.line_to(x + r, y + d);
+        path.quad_to(x, y + d, x, y + d - r);
+        path.line_to(x, y + r);
+        path.quad_to(x, y, x + r, y);
+        path.close();
+        mask.fill_path(
+            &path.finish().unwrap(),
+            FillRule::Winding,
+            true,
+            Transform::from_scale(k, k),
+        );
+        self.pix.draw_pixmap(
+            0,
+            0,
+            img.as_ref(),
+            &tiny_skia::PixmapPaint {
+                quality: tiny_skia::FilterQuality::Bilinear,
+                ..Default::default()
+            },
+            Transform::from_row(
+                d * k / img.width() as f32,
+                0.,
+                0.,
+                d * k / img.height() as f32,
+                k * x,
+                k * y,
+            ),
+            Some(&mask),
+        );
+    }
+}

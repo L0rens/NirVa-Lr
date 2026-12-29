@@ -53,7 +53,7 @@ pub fn size(page: Page) -> (i32, i32) {
         Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
         Page::Launcher | Page::Windows => (448, 336),
-        Page::Player => (520, 178),
+        Page::Player => (456, 158),
         Page::Control => (447, 574),
         Page::Calendar => (364, 346),
         Page::History => (412, 436),
