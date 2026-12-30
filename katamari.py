@@ -137,6 +137,46 @@ t=0
 # Musical time interpolated between detected attacks. Each phrase owns
 # its trails, so old windows remain pinned until the next cut.
 beats=[a for a,k,extra,v in events if not extra]
+# Half-width in tiles, with gaps for sockets, nasal cavity and teeth.
+skull=[]
+for row,r in enumerate([2,3,4,5,5,6,6,6,6,6,6,6,6,6,6,6,6,6,5,5,6,6,5,4,3,3,3,3,4,4,4,4,3,3,2]):
+ for col in range(-r,r+1):
+  a=abs(col)
+  if ((a-3)/2.36)**2+((row-14+.45*(a-3))/4.3)**2<1:continue
+  if (17<=row<=21 and not a) or (20<=row<=22 and a==1):continue
+  if row==28 or (25<=row<=30 and a%2):continue
+  skull.append((col,row))
+def death_mask(c,stamp,b,pulse,variant):
+ # Fly in along paired paths, bite on the attacks, fragment outwards.
+ power=min(1,b,8-b)
+ c.set_source_rgba(.035,.015,.045,.84*power);c.paint()
+ for side in (-1,1):
+  for slope in (-1,1):
+   for j in range(int(power*12)):
+    stamp(640+side*(600-26*j),360+slope*(275-18*j),j,.32)
+ zoom=1+.036*pulse
+ for col,row in skull:
+  delay=((row*13+abs(col)*7)%19)/24
+  scatter=min(1,max(0,1.08+delay-b,b-6.1-delay))**2
+  x,y=col*46,(row-17)*17
+  if row>28:y+=18*pulse
+  side=1 if col>0 or (not col and row%2) else -1
+  if variant==0:x+=side*scatter*1050
+  elif variant==1:y+=(-1 if row%2 else 1)*scatter*840
+  else:
+   x+=scatter*(x*4+side*310)
+   y+=scatter*(y*4+150*sin(col))
+  stamp(640+x*zoom,350+y*zoom,row+abs(col),.117*zoom)
+ if 1.7<b<6.4:
+  for side in (-1,1):
+   c.set_source_rgba(1,.14,.12,.58+.42*pulse)
+   c.set_line_width(7+5*pulse)
+   for sign in (-1,1):
+    x=640+side*138*zoom
+    y=350-51*zoom
+    d=17+10*pulse
+    c.move_to(x-d,y-sign*d);c.line_to(x+d,y+sign*d);c.stroke()
+
 def paint(c,width,height,t,monitor):
  c.set_operator(cairo.OPERATOR_CLEAR);c.paint();c.set_operator(cairo.OPERATOR_OVER)
  i=bisect_right(beats,t)-1
@@ -159,6 +199,9 @@ def paint(c,width,height,t,monitor):
  section=i//8
  mode=(0,1,2,3,4,1,5,2,6,3,1,7,2,5,4,7)[(section+3*(section//16))%16]
  b=beat%8
+ if section in (8,24,44,51):
+  death_mask(c,stamp,b,pulse,1 if section==44 else section%3)
+  return
  if 87.6<t<96 or i<4:
   stamp(640,360,i,1+.07*pulse)
   return
@@ -180,7 +223,7 @@ def paint(c,width,height,t,monitor):
     else:x,y=635+430*cos(pi*v+m*2.1),360+245*sin(pi*v+m*2.1)
     if int(b//4):x=1280-x
     if mode==3 and m==1:y=720-y
-    stamp(x,y,m+i//4,.83 if mode==3 else .94)
+    stamp(x,y,m+i//4,.64 if mode==3 else .72)
  elif mode==5:
   for j in range(14):
    u=(b*1.6+j)%14/14
@@ -194,9 +237,9 @@ def paint(c,width,height,t,monitor):
   for m in range(2):
    for j in range(24):
     v=(j+int(b*12))%48
-    stamp(100+v*23,360+(1-2*m)*225*sin(v*pi/24),m,.83)
+    stamp(100+v*23,360+(1-2*m)*225*sin(v*pi/24),m,.63)
  if events[hit][2] and age<.12 or i%8==7 and age<.22:
-  stamp(640,360,hit,1.15+.22*pulse)
+  stamp(640,360,hit,.87+.14*pulse)
 import gi,signal
 gi.require_version('Gtk','3.0')
 gi.require_version('Gdk','3.0')
