@@ -69,6 +69,7 @@ fn tray_themes() {
             })
             .collect();
         let v = View {
+            workspace: None,
             tray_phase: 1.,
             phase: 1.,
             model: &m,
@@ -79,6 +80,7 @@ fn tray_themes() {
         let (bar, hits) = v.render(Kind::Bar, "DP", 46, 900, 2);
         let (early, targets) = View {
             phase: 0.,
+            workspace: Some(2.5),
             tray_phase: 0.,
             ..v
         }
@@ -104,6 +106,7 @@ fn tray_themes() {
         );
         m.tray = m.tray.iter().cycle().take(15).cloned().collect();
         let (_, hits) = View {
+            workspace: None,
             tray_phase: 1.,
             phase: 1.,
             model: &m,

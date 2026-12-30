@@ -64,6 +64,7 @@ pub fn size(page: Page) -> (i32, i32) {
     }
 }
 pub struct View<'a> {
+    pub workspace: Option<f32>,
     pub tray_phase: f32,
     pub phase: f32,
     pub model: &'a Model,
@@ -90,9 +91,14 @@ impl View<'_> {
             Kind::Clock => hud::clock(&mut c, m),
             Kind::Island => rail::island(&mut c, m),
             Kind::Graph => hud::graph(&mut c, m),
-            Kind::Bar if m.config.panel == crate::config::Panel::Rail => {
-                rail::draw(&mut c, m, output, self.phase, self.tray_phase)
-            }
+            Kind::Bar if m.config.panel == crate::config::Panel::Rail => rail::draw(
+                &mut c,
+                m,
+                output,
+                self.phase,
+                self.tray_phase,
+                self.workspace,
+            ),
             Kind::Bar => bar::bar(&mut c, m, output, self.phase),
             Kind::Popup => match m.page {
                 Some(Page::Player) => hud::media(&mut c, m, true),

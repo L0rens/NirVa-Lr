@@ -1,5 +1,13 @@
 use super::*;
-pub fn draw(c: &mut Canvas, m: &Model, output: &str, phase: f32, arrival: f32) {
+pub fn draw(
+    c: &mut Canvas,
+    m: &Model,
+    output: &str,
+    phase: f32,
+    arrival: f32,
+    workspace: Option<f32>,
+) {
+    let ease = 1. - (1. - phase).powi(3);
     let x = c.w / 2;
     let gap = (c.h / 18).clamp(22, c.w - 3);
     let icon_size = c.w * 2 / 5;
@@ -25,10 +33,20 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str, phase: f32, arrival: f32) {
     {
         let y = 11 + gap / 2 + i as i32 * gap;
         let hot = c.hot(Hit(2, y - gap / 2, c.w - 4, gap, act));
+        let lift = if hot { ease } else { 0. };
         if hot {
-            c.rect(4, y - gap / 2 + 2, c.w - 8, gap - 4, 10, TILE);
-            c.surface(4, y - gap / 2 + 2, c.w - 8, gap - 4, 10, c.accent, 34)
+            let inset = ((1. - lift) * 4.).round() as i32;
+            c.surface(
+                4 + inset,
+                y - gap / 2 + 2 + inset,
+                c.w - 8 - 2 * inset,
+                gap - 4 - 2 * inset,
+                10,
+                c.accent,
+                (54. * lift) as u8,
+            );
         }
+        let y = y - (lift * 2.).round() as i32;
         if i == 0 {
             let d = gap.min(c.w * 3 / 4);
             c.image(x - d / 2, y - d / 2, d, d, tour::mark(m.config.theme));
@@ -87,22 +105,33 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str, phase: f32, arrival: f32) {
     let first = (mid - (n - 1) * step / 2)
         .max(top + step / 2)
         .min(bottom - n * step + step / 2);
+    if (1..=i64::from(n)).contains(&active) {
+        let pos = workspace.unwrap_or(active as f32).clamp(1., n as f32);
+        let y = first + ((pos - 1.) * step as f32).round() as i32;
+        c.surface(4, y - step / 2 + 1, c.w - 8, step - 2, 11, c.accent, 42);
+        c.rect(
+            if m.config.rail.right { c.w - 4 } else { 1 },
+            y - 10,
+            3,
+            20,
+            1,
+            c.accent,
+        );
+    }
     for i in 0..n {
         let y = first + i * step;
         let id = i as i64 + 1;
         let on = active == id;
-        if on {
-            c.surface(4, y - step / 2 + 1, c.w - 8, step - 2, 11, c.accent, 42);
-        }
         let hot = c.hot(Hit(0, y - step / 2, c.w, step, Workspace(id)));
-        if on {
-            c.rect(
-                if m.config.rail.right { c.w - 4 } else { 1 },
-                y - 10,
-                3,
-                20,
-                1,
+        if hot && !on {
+            c.surface(
+                4,
+                y - step / 2 + 1,
+                c.w - 8,
+                step - 2,
+                11,
                 c.accent,
+                (23. * ease) as u8,
             );
         }
         let ink = if on || hot {
@@ -130,11 +159,19 @@ pub fn draw(c: &mut Canvas, m: &Model, output: &str, phase: f32, arrival: f32) {
         let y = c.h - 11 - gap * (3 - i as i32) + gap / 2;
         let hot = c.hot(Hit(0, y - gap / 2, c.w, gap, a));
         if hot {
-            c.surface(3, y - gap / 2 + 1, c.w - 6, gap - 2, 10, c.accent, 55)
+            c.surface(
+                3,
+                y - gap / 2 + 1,
+                c.w - 6,
+                gap - 2,
+                10,
+                c.accent,
+                (55. * ease) as u8,
+            )
         }
         c.center(
             x,
-            y,
+            y - if hot { (2. * ease).round() as i32 } else { 0 },
             s,
             icon_size,
             if hot || i == 1 { c.accent } else { TEXT },

@@ -40,7 +40,52 @@ use wayland_client::{
 };
 use wl_output::WlOutput;
 
+#[derive(Default)]
+struct WorkspaceSlide {
+    transition: Option<(f32, f32, std::time::Instant)>,
+}
+impl WorkspaceSlide {
+    fn sample(&mut self, target: f32, now: std::time::Instant, duration: f32) -> (f32, bool) {
+        let (from, to, start) = self.transition.unwrap_or((target, target, now));
+        if duration <= 0. || (from == to && to == target) {
+            self.transition = Some((target, target, now));
+            return (target, false);
+        }
+        let t = (now.duration_since(start).as_secs_f32() / duration).min(1.);
+        let pos = from + (to - from) * (1. - (1. - t).powi(3));
+        if to != target {
+            self.transition = Some((pos, target, now));
+            return (pos, pos != target);
+        }
+        if t >= 1. {
+            self.transition = Some((target, target, now));
+            return (target, false);
+        }
+        (pos, true)
+    }
+}
+#[test]
+fn continuous_workspace_retarget() {
+    let mut slide = WorkspaceSlide::default();
+    let t = std::time::Instant::now();
+    assert_eq!(slide.sample(1., t, 0.15), (1., false));
+    assert_eq!(slide.sample(4., t, 0.15), (1., true));
+    let mid = t + Duration::from_millis(60);
+    let pos = slide.sample(4., mid, 0.15);
+    assert!(pos.0 > 1. && pos.0 < 4.);
+    assert_eq!(slide.sample(2., mid, 0.15), pos);
+    assert_eq!(
+        slide.sample(2., mid + Duration::from_millis(160), 0.15),
+        (2., false)
+    );
+    assert_eq!(
+        slide.sample(5., mid + Duration::from_millis(170), 0.),
+        (5., false)
+    );
+}
+
 struct Window {
+    slide: WorkspaceSlide,
     layer: LayerSurface,
     kind: Kind,
     output: WlOutput,
@@ -272,6 +317,7 @@ impl Shell {
             scale: info.scale_factor.max(1),
             hits: vec![],
             hover: None,
+            slide: Default::default(),
             hovered_at: std::time::Instant::now(),
             dirty: true,
             cached: None,
@@ -435,13 +481,19 @@ impl Shell {
             if win.pending || !(win.dirty || win.animate || win.entrance.is_some()) {
                 continue;
             }
-            if win.animate
-                && win.kind == Kind::Bar
-                && !bar
-                && (matches!(m.tray_since,Some(s) if s.elapsed()<Duration::from_millis(600))
-                    || win.hover.is_some())
-            {
-                win.dirty = true;
+            let mut workspace = None;
+            let mut sliding = false;
+            if win.kind == Kind::Bar && !bar {
+                let active = m.desktops.active.get(&win.name).copied().unwrap_or(1);
+                let (pos, moving) = win.slide.sample(
+                    active as f32,
+                    std::time::Instant::now(),
+                    m.desktop.seconds(),
+                );
+                workspace = Some(pos);
+                sliding = moving;
+                // Paint the final callback too, including after the pointer has left.
+                win.dirty |= win.animate;
             }
             win.animate = false;
             let phase = if m.desktop.motion == 0 {
@@ -464,12 +516,9 @@ impl Shell {
             } else {
                 1.
             };
-            let hover_motion = rail
-                && matches!(
-                    win.hover,
-                    Some(Action::TrayOpen(_) | Action::Toggle(Page::Tray))
-                );
+            let hover_motion = rail && win.hover.is_some();
             let v = View {
+                workspace,
                 tray_phase,
                 model: &self.app.m,
                 fonts: &self.app.fonts,
@@ -533,9 +582,13 @@ impl Shell {
                 }
             }
             let stride = w as usize * 4;
-            let shift = offset.unsigned_abs() as usize * stride;
-            if shift > 0 {
-                canvas.fill(0);
+            let shift = (offset.unsigned_abs() as usize * stride).min(canvas.len());
+            // Only the uncovered strip needs clearing. The rest is overwritten below.
+            if offset > 0 {
+                canvas[..shift].fill(0);
+            } else if offset < 0 {
+                let end = canvas.len() - shift;
+                canvas[end..].fill(0);
             }
             let start = if offset > 0 { shift } else { 0 };
             let source = if offset < 0 { shift } else { 0 };
@@ -549,7 +602,8 @@ impl Shell {
                     *d = (u16::from(*s) * alpha / 255) as u8;
                 }
             }
-            let mut next = win.entrance.is_some()
+            let mut next = sliding
+                || win.entrance.is_some()
                 || ((bar || hover_motion || app_hover) && phase < 1.)
                 || tray_phase < 1.;
             if let Some((old, since)) = &win.previous {
