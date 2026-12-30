@@ -6,14 +6,7 @@ if [[ ${1:-} == --off ]]; then
     if [[ -L $dst ]]; then unlink "$dst"; fi
     exit 0
 fi
-song=${1:-}
-if [[ -z $song ]]; then
-    for folder in "$HOME/Downloads" "$HOME/Music" "$HOME/Desktop"; do
-        [[ -d $folder ]] || continue
-        song=$(find -H "$folder" -type f -iname '*katamari*.mp3' -print -quit)
-        [[ -z $song ]] || break
-    done
-fi
+song=${1:-"$(dirname -- "$0")/assets/Ember.mp3"}
 [[ -f $song ]] || { echo 'Укажи путь: bash login-song.sh "/путь/трек.mp3"'; exit 1; }
 command -v ffmpeg >/dev/null || { echo 'Нужен ffmpeg'; exit 1; }
 song=$(realpath "$song")
