@@ -1,0 +1,25 @@
+{
+  "theme": {
+    "mode": 1,
+    "engine": "dynamicTheme",
+    "brightness": 100,
+    "contrast": 100,
+    "grayscale": 0,
+    "sepia": 0,
+    "useFont": false,
+    "fontFamily": "sans-serif",
+    "textStroke": 0,
+    "styleSystemControls": true,
+    "immediateModify": false,
+    "scrollbarColor": "#daa6ff",
+    "selectionColor": "#daa6ff",
+    "stylesheet": "",
+    "lightColorScheme": "Default",
+    "lightSchemeBackgroundColor": "#efeaf1",
+    "lightSchemeTextColor": "#352e40",
+    "darkColorScheme": "Default",
+    "darkSchemeBackgroundColor": "#241933",
+    "darkSchemeTextColor": "#f7ebff"
+  },
+  "changeBrowserTheme": false
+}

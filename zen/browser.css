@@ -46,4 +46,30 @@
       transition: background-color 160ms ease, box-shadow 160ms ease !important;
     }
   }
+  /* Zen can derive dark icons from the system even on a dark custom sidebar. */
+  #main-window :is(#navigator-toolbox, #nav-bar, #TabsToolbar, #zen-sidebar-top-buttons, #zen-sidebar-bottom-buttons, #zen-workspaces-button) {
+    --toolbarbutton-icon-fill: @text@ !important;
+    --toolbarbutton-icon-fill-attention: @button@ !important;
+    --toolbarbutton-icon-fill-opacity: 1 !important;
+    --button-text-color: @text@ !important;
+    --zen-toolbar-text-color: @text@ !important;
+    --toolbarbutton-active-background: @highlight@ !important;
+  }
+  #main-window :is(#back-button, #forward-button, #reload-button, #stop-button,
+    #new-tab-button, #tabs-newtab-button, #zen-sidebar-top-buttons, #zen-sidebar-bottom-buttons,
+    #zen-workspaces-button, #navigator-toolbox toolbarbutton, .zen-current-workspace-indicator) {
+    color: @text@ !important;
+    fill: currentColor !important;
+  }
+  #main-window #navigator-toolbox :is(.toolbarbutton-icon, .toolbarbutton-text, .zen-workspace-name, .tab-close-button) {
+    color: inherit !important;
+    fill: currentColor !important;
+    fill-opacity: 1 !important;
+  }
+  #main-window #navigator-toolbox toolbarbutton[disabled="true"] {
+    opacity: .66 !important;
+  }
+  #main-window #navigator-toolbox toolbarbutton:not([disabled="true"]):hover {
+    color: @button@ !important;
+  }
 }
