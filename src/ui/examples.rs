@@ -121,3 +121,53 @@ fn tray_themes() {
         sheet.save_png(path).unwrap();
     }
 }
+
+#[test]
+#[ignore = "manual CPU benchmark: cargo test --release frame_cost -- --ignored --nocapture"]
+fn frame_cost() {
+    let mut m = Model::new(Config::parse(DEFAULT).unwrap());
+    m.config.panel = Panel::Rail;
+    m.config.theme = Theme::Fireside;
+    m.stats.volume = Some(68);
+    m.page = Some(Page::Dash);
+    m.tab = 0;
+    let fonts = Fonts::load(&m.config.font).unwrap();
+    let view = View {
+        workspace: Some(1.5),
+        phase: 0.6,
+        tray_phase: 1.,
+        model: &m,
+        fonts: &fonts,
+        photo: None,
+        hover: Some(Terminal),
+    };
+    for (kind, w, h) in [
+        (Kind::Bar, 46, 1080),
+        (Kind::Bar, 46, 1440),
+        (Kind::Popup, 866, 386),
+    ] {
+        let mut times = Vec::new();
+        for i in 0..220 {
+            let start = std::time::Instant::now();
+            let (mut pix, hits) = view.render(kind, "DP", w, h, 1);
+            for px in pix.data_mut().chunks_exact_mut(4) {
+                px.swap(0, 2);
+            }
+            let elapsed = start.elapsed().as_nanos();
+            if i >= 20 {
+                times.push(elapsed);
+            }
+            if i == 0 {
+                println!(
+                    "pixels {w}x{h} {:x}",
+                    pix.data()
+                        .iter()
+                        .fold(0u64, |acc, &b| acc.wrapping_mul(31).wrapping_add(b as u64))
+                );
+            }
+            std::hint::black_box((pix, hits));
+        }
+        times.sort_unstable();
+        println!("{w}x{h} median {} ns p95 {} ns", times[100], times[189]);
+    }
+}

@@ -10,7 +10,35 @@ pub const TILE: u32 = 0x2d2936;
 pub const TEXT: u32 = 0xf5f2ee;
 pub const MUTED: u32 = 0xbfb8c8;
 pub const INK: u32 = 0x1b1821;
-pub struct Fonts([Font; 3]);
+// Shared between outputs, invalidated with the font set. Only alpha is cached.
+#[derive(Default)]
+struct Glyphs {
+    masks: std::collections::HashMap<(usize, i32, char), (fontdue::Metrics, Vec<u8>)>,
+    bytes: usize,
+}
+impl Glyphs {
+    fn get(
+        &mut self,
+        fonts: &[Font; 3],
+        index: usize,
+        px: i32,
+        ch: char,
+    ) -> &(fontdue::Metrics, Vec<u8>) {
+        const LIMIT: usize = 2 * 1024 * 1024;
+        let key = (index, px, ch);
+        if !self.masks.contains_key(&key) {
+            let glyph = fonts[index].rasterize(ch, px as f32);
+            if self.bytes + glyph.1.len() > LIMIT || self.masks.len() >= 4096 {
+                self.masks.clear();
+                self.bytes = 0;
+            }
+            self.bytes += glyph.1.len();
+            self.masks.insert(key, glyph);
+        }
+        &self.masks[&key]
+    }
+}
+pub struct Fonts([Font; 3], std::cell::RefCell<Glyphs>);
 impl Fonts {
     pub fn load(name: &str) -> Result<Self> {
         let load = |style: &str| -> Result<Font> {
@@ -39,15 +67,18 @@ impl Fonts {
                 .find(|f| f.has_glyph('Я') && f.has_glyph('a'))
                 .context("Установи Noto Sans или DejaVu Sans")
         };
-        Ok(Self([
-            load("Regular")?,
-            load("Bold")?,
-            Font::from_bytes(
-                include_bytes!("../../assets/icons.ttf") as &[u8],
-                Default::default(),
-            )
-            .map_err(anyhow::Error::msg)?,
-        ]))
+        Ok(Self(
+            [
+                load("Regular")?,
+                load("Bold")?,
+                Font::from_bytes(
+                    include_bytes!("../../assets/icons.ttf") as &[u8],
+                    Default::default(),
+                )
+                .map_err(anyhow::Error::msg)?,
+            ],
+            Default::default(),
+        ))
     }
 }
 #[derive(Clone, Copy)]
@@ -200,11 +231,13 @@ impl<'a> Canvas<'a> {
     pub fn label(&mut self, x: i32, y: i32, max: i32, s: &str, size: i32, bold: bool, color: u32) {
         let s = super::i18n::tr(self.language, s);
         let px = (size * self.scale) as f32;
-        let f = &self.fonts.0[if s.starts_with(|ch: char| (0xf000..0xf300).contains(&(ch as u32))) {
+        let index = if s.starts_with(|ch: char| (0xf000..0xf300).contains(&(ch as u32))) {
             2
         } else {
             bold as usize
-        }];
+        };
+        let f = &self.fonts.0[index];
+        let mut cache = self.fonts.1.borrow_mut();
         let mut pen = (x * self.scale) as f32;
         let end = ((x + max) * self.scale) as f32;
         let base = y * self.scale + (px * 0.35).round() as i32;
@@ -221,26 +254,35 @@ impl<'a> Canvas<'a> {
             if cut {
                 ch = '…'
             }
-            let (m, alpha) = f.rasterize(ch, px);
+            let (m, alpha) = cache.get(&self.fonts.0, index, size * self.scale, ch);
             if pen + m.advance_width > end + 0.5 {
                 break;
             }
-            for (j, &a) in alpha.iter().enumerate() {
-                if a == 0 {
+            let left = pen.round() as i32 + m.xmin;
+            let top = base - m.ymin - m.height as i32;
+            for (row, mask) in alpha.chunks_exact(m.width.max(1)).enumerate() {
+                let v = top + row as i32;
+                if v < 0 || v >= h {
                     continue;
                 }
-                let u = pen.round() as i32 + m.xmin + (j % m.width) as i32;
-                let v = base - m.ymin - m.height as i32 + (j / m.width) as i32;
-                if u < 0 || u >= w || v < 0 || v >= h {
-                    continue;
+                for (col, &a) in mask.iter().enumerate() {
+                    let u = left + col as i32;
+                    if a == 0 || u < 0 || u >= w {
+                        continue;
+                    }
+                    let k = ((v * w + u) * 4) as usize;
+                    if a == 255 {
+                        data[k..k + 3].copy_from_slice(&ink);
+                        data[k + 3] = 255;
+                        continue;
+                    }
+                    for l in 0..3 {
+                        data[k + l] = ((ink[l] as u32 * a as u32
+                            + data[k + l] as u32 * (255 - a as u32))
+                            / 255) as u8;
+                    }
+                    data[k + 3] = (a as u16 + data[k + 3] as u16 * (255 - a as u16) / 255) as u8;
                 }
-                let k = ((v * w + u) * 4) as usize;
-                for l in 0..3 {
-                    data[k + l] = ((ink[l] as u32 * a as u32
-                        + data[k + l] as u32 * (255 - a as u32))
-                        / 255) as u8;
-                }
-                data[k + 3] = (a as u16 + data[k + 3] as u16 * (255 - a as u16) / 255) as u8;
             }
             if cut {
                 break;
@@ -346,4 +388,24 @@ impl Canvas<'_> {
             Some(&mask),
         );
     }
+}
+
+#[test]
+fn glyphs_preserve_masks_across_scales_and_faces() {
+    let fonts = Fonts::load("Manrope").unwrap();
+    let mut masks = Glyphs::default();
+    for px in [14, 28, 14] {
+        for index in 0..3 {
+            for ch in ['А', 'A', '…', ' ', ''] {
+                let (metrics, alpha) = masks.get(&fonts.0, index, px, ch);
+                let (reference, mask) = fonts.0[index].rasterize(ch, px as f32);
+                assert_eq!(metrics.advance_width, reference.advance_width);
+                assert_eq!(*alpha, mask);
+            }
+        }
+    }
+    assert_eq!(masks.masks.len(), 30);
+    masks.bytes = 2 * 1024 * 1024;
+    masks.get(&fonts.0, 0, 20, 'B');
+    assert_eq!(masks.masks.len(), 1);
 }

@@ -354,7 +354,14 @@ impl Controller {
     }
     pub fn act(&mut self, a: Action) {
         use Action::*;
-        self.dirty = true;
+        // Rail has no volume readout. A drag only invalidates the open popup.
+        if matches!(a, Set("fade", _))
+            || (matches!(a, Set("vol", _)) && self.m.config.panel == crate::config::Panel::Rail)
+        {
+            self.dash_dirty = true;
+        } else {
+            self.dirty = true;
+        }
         let c = &self.m.config;
         if crate::dev::isolated() && matches!(a, Mixer) {
             self.toast("Для микшера запусти nivra dev --devices");
