@@ -4,6 +4,15 @@ cd "$(dirname -- "$0")"
 entry=/boot/loader/entries/arch.conf
 conf=/etc/mkinitcpio.conf
 fail() { echo "$*" >&2; exit 1; }
+if [[ ${1:-} == --preview ]]; then
+    echo "Параметры текущей загрузки"
+    tr ' ' '\n' </proc/cmdline | grep -E '^(splash$|plymouth\.)' || true
+    echo "Графика и Plymouth"
+    journalctl -qb -o short-monotonic --no-pager 2>/dev/null |
+        grep -Ei 'Initialized (simpledrm|nvidia-drm)|Show Plymouth Boot Screen|Terminate Plymouth Boot Screen|Flip event timeout|plymouthd.*(error|failed)' |
+        tail -14 || true
+    exec /usr/bin/python3 plymouth/preview.py
+fi
 if [[ ${1:-} == --status ]]; then
     echo "Тема Plymouth"
     sudo plymouth-set-default-theme

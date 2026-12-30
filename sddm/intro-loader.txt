@@ -1,0 +1,19 @@
+    Loader {
+        id: welcome
+        anchors.fill: parent
+        z: 50
+        focus: true
+        source: "Intro.qml"
+        onLoaded: item.forceActiveFocus()
+        function finish() {
+            active = false
+            if (!root.busy) (account.text ? password : account).forceActiveFocus()
+        }
+        onStatusChanged: if (status === Loader.Error) finish()
+        Connections {
+            target: welcome.item
+            ignoreUnknownSignals: true
+            function onFinished() { welcome.finish() }
+        }
+        Timer { interval: 11000; running: welcome.active; onTriggered: welcome.finish() }
+    }
