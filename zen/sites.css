@@ -1,0 +1,57 @@
+@-moz-document domain("chatgpt.com"), domain("chat.openai.com"), domain("fandom.com") {
+  :root {
+    --nivra-bg: var(--darkreader-neutral-background, @main@) !important;
+    --nivra-fg: var(--darkreader-neutral-text, @text@) !important;
+    --nivra-panel: color-mix(in srgb, var(--nivra-bg) 94%, var(--nivra-fg)) !important;
+    --nivra-hover: color-mix(in srgb, var(--nivra-bg) 86%, var(--nivra-fg)) !important;
+    --nivra-muted: color-mix(in srgb, var(--nivra-fg) 82%, var(--nivra-bg)) !important;
+  }
+  :root:not([data-darkreader-mode]) { color-scheme: @scheme@ !important; }
+  :root, body, main {
+    background-color: var(--nivra-bg) !important;
+    color: var(--nivra-fg) !important;
+  }
+}
+@-moz-document domain("chatgpt.com"), domain("chat.openai.com") {
+  :root, body, .light, .dark, [data-theme] {
+    --bg-primary: var(--nivra-bg) !important;
+    --bg-secondary: var(--nivra-panel) !important;
+    --bg-tertiary: var(--nivra-hover) !important;
+    --main-surface-primary: var(--nivra-bg) !important;
+    --main-surface-secondary: var(--nivra-panel) !important;
+    --main-surface-tertiary: var(--nivra-hover) !important;
+    --sidebar-surface-primary: var(--nivra-panel) !important;
+    --sidebar-surface-secondary: var(--nivra-hover) !important;
+    --text-primary: var(--nivra-fg) !important;
+    --text-secondary: var(--nivra-muted) !important;
+    --text-tertiary: var(--nivra-muted) !important;
+    --icon-primary: var(--nivra-fg) !important;
+    --icon-secondary: var(--nivra-muted) !important;
+    --message-surface: var(--nivra-panel) !important;
+    --composer-surface: var(--nivra-panel) !important;
+  }
+  #__next, #root, #page-header, #thread, #thread-bottom, .bg-token-bg-primary,
+  .bg-token-main-surface-primary, .bg-white:not(button) {
+    background-color: var(--nivra-bg) !important;
+    color: var(--nivra-fg) !important;
+  }
+  #stage-slideover-sidebar, #sidebar-header, nav, [data-testid="composer"],
+  form:has(#prompt-textarea), .bg-token-sidebar-surface-primary, .bg-token-bg-secondary {
+    background-color: var(--nivra-panel) !important;
+    color: var(--nivra-fg) !important;
+  }
+  nav a:hover, nav a[aria-current="page"] { background-color: var(--nivra-hover) !important; }
+  #prompt-textarea, .text-token-text-primary, nav a, .markdown { color: var(--nivra-fg) !important; }
+  .text-token-text-secondary, .text-token-text-tertiary { color: var(--nivra-muted) !important; }
+}
+@-moz-document domain("fandom.com") {
+  body, .main-container, .page, .page__main, .page-content, .global-navigation,
+  .category-page__members, .category-page__members-wrapper, .category-page__first-char {
+    background-color: var(--nivra-bg) !important;
+    color: var(--nivra-fg) !important;
+  }
+  .page-content a, .category-page__member-link, .global-navigation a {
+    color: var(--nivra-fg) !important;
+    text-decoration: underline !important;
+  }
+}

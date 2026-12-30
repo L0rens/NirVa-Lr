@@ -87,6 +87,7 @@ if name not in pal.sections():
 chrome = profile / "chrome"
 chrome.mkdir(exist_ok=True)
 for path, line in [
+    (chrome / "userContent.css", '@import url("nivra-sites.css");'),
     (chrome / "userChrome.css", '@import url("nivra-zen.css");'),
     (profile / "user.js", 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true); // Nivra'),
 ]:
@@ -98,9 +99,10 @@ for path, line in [
         shutil.copy2(path, backup)
     path.write_text(line + "\n" + data if path.suffix == ".css" else data + "\n" + line + "\n")
 p = pal[name]
-css = (repo / "zen/browser.css").read_text()
-css = css.replace("@scheme@", "dark" if name in {"Fireside", "Sumire", "Momo"} else "light")
-for key in ("main","text","highlight","main-elevated","button"):
-    css = css.replace("@" + key + "@", "#" + p[key])
-(chrome / "nivra-zen.css").write_text(css)
+for source, target in [("browser.css", "nivra-zen.css"), ("sites.css", "nivra-sites.css")]:
+    css = (repo / "zen" / source).read_text()
+    css = css.replace("@scheme@", "dark" if name in {"Fireside", "Sumire", "Momo"} else "light")
+    for key in ("main","text","highlight","main-elevated","button"):
+        css = css.replace("@" + key + "@", "#" + p[key])
+    (chrome / target).write_text(css)
 print(f"Zen · {name} · {profile.name} — полностью перезапусти браузер")
