@@ -44,12 +44,12 @@ scale=[max(1,sorted(col)[int(.98*len(col))]) for col in zip(*levels)]
 data=bytes(min(255,int(240*v/scale[k])) for row in levels for k,v in enumerate(row))
 del raw,samples,block
 
-p.mixer.pre_init(44100,-16,2,512)
-p.init()
-W,H=1280,720
-screen=p.display.set_mode((W,H),p.SCALED|p.RESIZABLE)
-p.display.set_caption('Nivra   /   KATAMARI    •    Esc exit')
-p.mouse.set_visible(False)
+# Arch's GTK bindings are installed system-wide by Nivra Winter.
+sys.path.append(f'/usr/lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages')
+import cairo
+from bisect import bisect_right
+p.mixer.init(44100,-16,2,512)
+p.font.init()
 fonts={}
 def text(dst,msg,x,y,n,color,bold=False):
  key=n,bold
@@ -89,91 +89,148 @@ def dialog(title,msg):
  text(d,'RETRY',220,104,12,bg,True)
  return d
 def setup(name):
- global theme,bg,fg,accent,panel,edge,muted,tiles,back,fx,pcm
+ global theme,bg,fg,accent,panel,edge,muted,tiles,fx,pcm
  theme=name
  b,f,a,hz=themes[name]
  bg,fg,accent=[p.Color('#'+i) for i in (b,f,a)]
  panel=bg.lerp(fg,.055);edge=bg.lerp(accent,.63);muted=bg.lerp(fg,.72)
  tiles=[]
  for d in [dialog('Audio','Buffer overflow'),dialog('System','Signal lost'),dialog('Kernel','Stack overflow'),dialog('Memory','Out of memory')]:
-  tiles.append([p.transform.smoothscale(d,(round(308*r),round(142*r))) for r in (.57,.74,.88,1,1.3)])
- back=p.Surface((W,H));back.fill(bg)
- wall=home/'.local/share/nivra/wallpapers'/(theme+'.png')
- if wall.is_file():
-  try:
-   w=p.transform.smoothscale(p.image.load(str(wall)),(W,H));w.set_alpha(68);back.blit(w,(0,0))
-  except (OSError,p.error):pass
- for x in range(16,W,32):
-  for y in range(8,H,32):circle(back,bg.lerp(accent,.21),(x,y),1)
+  pixels=bytearray(p.image.tobytes(d.premul_alpha(),'BGRA'))
+  tiles.append(cairo.ImageSurface.create_for_data(pixels,cairo.FORMAT_ARGB32,308,142))
  pcm=sound(hz);fx=p.mixer.Sound(buffer=pcm)
-def blit(i,x,y,j):
- d=tiles[i%4][j];screen.blit(d,d.get_rect(center=(round(x),round(y))))
-def frame(t):
- beat=(t-.03)*170/60
- k=max(0,min(len(data)//3-1,int(t*100)))*3
- bass=max(data[max(0,k-21):k+1:3])/255
- hit=max(data[max(0,k-9)+2:k+3:3])/255
- mode=next(i for end,i in [(11.3,0),(24,1),(35.3,2),(46.6,3),(57.9,1),(69.2,4),(80.5,2),(87.6,5),(96,0),(103.1,1),(114.4,3),(125.7,5),(137,4),(148.3,2),(156.8,5),(999,0)] if t<end)
- screen.blit(back,(0,0))
- for j in range(112):
-  m=max(0,min(k+3*(j-56),len(data)-3))
-  h=int(data[m+1]*.19)
-  rect(screen,edge,(82+j*10,360-h,4,h*2),0,2)
- screen.set_clip((0,58,W,604))
- a=beat*pi/8
- n=int(20+10*bass)
- for i in range(n):
-  u=i/n;r=a*2+u*tau;v=beat*.8-u*3
-  if mode==0:break
-  if mode==1:x,y=640+513*sin(v),360+193*sin(2*v)
-  if mode==2:x,y=640+490*cos(r),360+216*sin(r)
-  if mode==3:x,y=640+(i%2*2-1)*(510-445*u),360+200*sin(6*u+a*3)
-  if mode==4:x,y=640+530*u*cos(2*r),360+263*u*sin(2*r)
-  if mode==5:x,y=640+524*sin(v*1.6),360+218*cos(v*2.4)
-  blit(int(beat/8)+i//10,x,y,min(3,i*4//n))
- if mode in (0,2,3,4):
-  if mode==0 and t<11:
-   for j in range(min(9,int(t*2)),0,-1):blit(0,640-17*j,360-16*j,3)
-  blit(int(beat/4),640+hit*5*sin(80*t),360+7*sin(a),4)
- if hit>.85 and mode in (3,5):
-  for i in range(3):
-   y=74+int((t*640+i*173)%540);screen.blit(screen,(int(16*sin(73*t+i)),y),(0,y,W,6))
- screen.set_clip(None)
- rect(screen,bg,(0,0,W,55));rect(screen,bg,(0,665,W,55))
- text(screen,'NIVRA   /   ERROR SYMPHONY',28,17,15,accent,True)
- text(screen,'femtanyl   —   KATAMARI',512,16,17,fg,True)
- text(screen,theme.upper()+'    /    170 BPM',1055,18,14,muted,True)
- rect(screen,edge,(0,664,W,2));rect(screen,accent,(0,663,int(W*t/158.267),4))
- text(screen,'ESC   EXIT      SPACE   PAUSE      F11   FULLSCREEN      T   THEME      M   FX '+('ON' if effects else 'OFF'),28,684,14,fg,True)
- text(screen,'%02d:%02d   /   02:38'%(t//60,t%60),1110,684,14,accent,True)
-def peak(t):
- i=int(t*100)*3
- return i+2<len(data) and data[i+2]>213
-effects=True
+
+# Estimate the phase of the 170 BPM grid from attacks, then snap individual
+# beats to nearby transients. Extra events follow strong off-grid hits.
+flux=data[2::3]
+step=6000/170
+phase=max(range(round(step)),key=lambda j:sum(flux[round(j+k*step)] for k in range(int((len(flux)-j-1)/step))))
+events=[]
+for k in range(int((len(flux)-phase-1)/step)):
+ center=round(phase+k*step)
+ i=max(range(max(0,center-5),min(len(flux),center+6)),key=lambda j:flux[j]-abs(j-center)*9)
+ events.append((i/100,k,False,flux[i]/255))
+ end=min(len(flux),center+24)
+ if end>center+12:
+  j=max(range(center+12,end),key=flux.__getitem__)
+  if flux[j]>165 and j-i>=11:events.append((j/100,k,True,flux[j]/255))
+times=[e[0] for e in events]
 setup(preset())
 p.mixer.music.load(audio,'wav')
 p.mixer.music.set_volume(.7)
-clock=p.time.Clock();paused=False;last=-1;old=-1;running=True
-p.mixer.music.play()
-while running:
- for e in p.event.get():
-  if e.type==p.QUIT:running=False
-  if e.type!=p.KEYDOWN:continue
-  if e.key==p.K_ESCAPE:running=False
-  if e.key==p.K_F11:p.display.toggle_fullscreen()
-  if e.key==p.K_m:effects=not effects
-  if e.key==p.K_t:setup(list(themes)[(list(themes).index(theme)+1)%6])
-  if e.key==p.K_SPACE:
-   paused=not paused
-   if paused:p.mixer.music.pause();fx.stop()
-   else:p.mixer.music.unpause()
- if not paused:
-  if not p.mixer.music.get_busy():break
-  t=max(0,p.mixer.music.get_pos()/1000)
-  if effects and t-last>.23 and any(peak(j/100) for j in range(max(old+1,int(t*100)-5),int(t*100)+1)):
-   fx.play();last=t
-  old=int(t*100);frame(t)
- else:
-  rect(screen,bg,(510,318,260,84),0,16);text(screen,'PAUSED',578,340,29,accent,True)
- p.display.flip();clock.tick(60)
-p.quit()
+t=0
+def paint(c,width,height,t,monitor):
+ c.set_operator(cairo.OPERATOR_CLEAR);c.paint();c.set_operator(cairo.OPERATOR_OVER)
+ c.scale(width/1280,height/720)
+ if monitor%2:c.translate(1280,0);c.scale(-1,1)
+ def stamp(x,y,size,alpha,kind):
+  c.save();c.translate(x,y)
+  c.scale(-size if monitor%2 else size,size)
+  c.set_source_surface(tiles[kind%4],-154,-71)
+  c.paint_with_alpha(alpha);c.restore()
+ for idx in range(bisect_right(times,t-1.1),bisect_right(times,t)):
+  start,k,extra,intensity=events[idx]
+  age=t-start
+  quiet=87.6<start<96
+  mode=(k//8+monitor)%6
+  storm=not quiet and k>=8 and (k%16>=12 or 57.9<start<62)
+  if storm:mode=6
+  side=1 if k%2 else -1
+  life=.32 if extra else (.78 if quiet else .62+.34*intensity)
+  if age>=life:continue
+  n=1 if quiet or k<4 else (4 if extra else 12+int(10*intensity))
+  fade=min(1,(life-age)/.19)
+  for j in range(n):
+   dt=age-j*.011
+   if dt<0:break
+   u=j/max(1,n-1)
+   q=(k%4)/3
+   if quiet or k<4:x,y=640,360
+   elif mode==6:
+    x=158+((k%4)*187)+295*u
+    y=128+430*u if (k//4)%2==0 else 590-430*u
+   elif mode==0:x,y=640+side*(490-800*u),130+460*u
+   elif mode==1:x,y=160+960*u,360+side*185*sin(tau*u+q*pi)
+   elif mode==2:x,y=640+side*(520-465*u),135+450*q
+   elif mode==3:x,y=210+860*q,360+side*(280-530*u)
+   elif mode==4:x,y=640+side*(470-470*u),360+(1 if k%4<2 else -1)*(250-250*u)
+   else:x,y=170+940*u,150+410*abs(2*u-1)
+   if extra:x,y=1280-x,720-y
+   boost=1+.32*exp(-dt*21)
+   size=(.76+.17*u)*boost*(.73 if extra else 1)
+   if n==1:size=boost
+   if not storm:
+    x+=side*dt*42
+    y+=dt*dt*86
+   stamp(x,y,size,fade*(.9+.1*u),k+int(extra))
+   if j==n-1 and intensity>.68 and dt<.13:
+    for band in (-34,12,39):
+     c.save()
+     c.rectangle(x-165,y+band,330,7)
+     c.clip()
+     stamp(x+side*19,y,size,fade,k+int(extra))
+     c.restore()
+ if t<3:
+  c.set_source_rgba(0,0,0,.8);c.rectangle(443,655,394,36);c.fill()
+  c.set_source_rgb(1,.95,.88);c.set_font_size(15);c.move_to(465,679)
+  c.show_text('ESC   exit      SPACE   pause      M   FX      T   theme')
+
+import gi,signal
+gi.require_version('Gtk','3.0')
+gi.require_version('Gdk','3.0')
+gi.require_version('GtkLayerShell','0.1')
+from gi.repository import Gtk,Gdk,GLib,GtkLayerShell as L
+if not L.is_supported():sys.exit('Нужен Hyprland с Wayland')
+paused=False
+effects=True
+last=-1
+def key(w,e):
+ global paused,effects
+ if e.keyval==Gdk.KEY_Escape:Gtk.main_quit()
+ elif e.keyval==Gdk.KEY_space:
+  paused=not paused
+  if paused:p.mixer.music.pause();fx.stop()
+  else:p.mixer.music.unpause()
+ elif e.hardware_keycode==58:effects=not effects
+ elif e.hardware_keycode==28:setup(list(themes)[(list(themes).index(theme)+1)%6])
+ return True
+def tick():
+ global t,last
+ if paused:return True
+ if not p.mixer.music.get_busy():Gtk.main_quit();return False
+ t=max(0,p.mixer.music.get_pos()/1000)
+ now=bisect_right(times,t)-1
+ if now>last:
+  last=now
+  if effects and t-times[now]<.1:fx.play()
+ for w in windows:w.queue_draw()
+ return True
+def draw(w,c,i):
+ paint(c,w.get_allocated_width(),w.get_allocated_height(),t,i)
+ return True
+windows=[]
+display=Gdk.Display.get_default()
+for i in range(display.get_n_monitors()):
+ w=Gtk.Window()
+ windows.append(w)
+ w.set_app_paintable(True)
+ w.set_visual(w.get_screen().get_rgba_visual())
+ L.init_for_window(w)
+ L.set_namespace(w,'nivra-katamari')
+ L.set_monitor(w,display.get_monitor(i))
+ L.set_layer(w,L.Layer.OVERLAY)
+ L.set_keyboard_mode(w,L.KeyboardMode.EXCLUSIVE if i==0 else L.KeyboardMode.NONE)
+ L.set_exclusive_zone(w,-1)
+ for edge in (L.Edge.LEFT,L.Edge.RIGHT,L.Edge.TOP,L.Edge.BOTTOM):L.set_anchor(w,edge,True)
+ w.connect('realize',lambda win:win.input_shape_combine_region(cairo.Region()))
+ w.connect('draw',draw,i)
+ w.connect('key-press-event',key)
+ w.connect('destroy',lambda *_:Gtk.main_quit())
+ w.show_all()
+for sig in (signal.SIGINT,signal.SIGTERM):GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,sig,Gtk.main_quit)
+GLib.timeout_add(16,tick)
+print('Esc — выход, пробел — пауза, M — звук эффектов, T — тема')
+try:
+ p.mixer.music.play()
+ Gtk.main()
+finally:p.quit()
