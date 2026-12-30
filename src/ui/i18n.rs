@@ -112,6 +112,12 @@ pub fn tr(language: u8, s: &str) -> &str {
             "Köszönjük, hogy itt vagy.",
         ],
         "Приложения" => ["Програми", "Applications", "Alkalmazások"],
+        "Игровой режим" => ["Ігровий режим", "Game mode", "Játék mód"],
+        "Выделить и скопировать область" => [
+            "Виділити й скопіювати область",
+            "Select and copy an area",
+            "Terület kijelölése és másolása",
+        ],
         "Найти приложение" => {
             ["Знайти програму", "Find an app", "Alkalmazás keresése"]
         }

@@ -280,7 +280,7 @@ pub fn start(tx: Tx) -> mpsc::Sender<String> {
     thread::spawn(move || watch(d));
     let apps = tx.clone();
     thread::spawn(move || {
-        let _ = apps.send(Event::Apps(super::apps::index()));
+        super::apps::watch(apps);
     });
     let (send, recv) = mpsc::channel::<String>();
     thread::spawn(move || {

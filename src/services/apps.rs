@@ -57,7 +57,14 @@ fn entry(path: &Path, lang: &str) -> Option<App> {
     // GIO interprets field codes, DBusActivatable and quoting according to the XDG spec.
     let mut app = App::new(
         name,
-        get("Name"),
+        &format!(
+            "{} {} {} {} {}",
+            get("Name"),
+            get("GenericName"),
+            get("Keywords"),
+            get("Exec"),
+            path.file_stem()?.to_string_lossy()
+        ),
         &[
             "gio".into(),
             "launch".into(),
@@ -68,30 +75,31 @@ fn entry(path: &Path, lang: &str) -> Option<App> {
     Some(app)
 }
 
-fn walk(root: &Path, dir: &Path, lang: &str, seen: &mut HashSet<String>, out: &mut Vec<App>) {
+fn walk(
+    root: &Path,
+    dir: &Path,
+    seen: &mut HashSet<String>,
+    out: &mut Vec<(PathBuf, Option<std::time::SystemTime>)>,
+) {
     let Ok(items) = fs::read_dir(dir) else { return };
     for item in items.flatten() {
         let path = item.path();
         if item.file_type().is_ok_and(|t| t.is_dir()) {
-            walk(root, &path, lang, seen, out);
+            walk(root, &path, seen, out);
         } else if path.extension().is_some_and(|ext| ext == "desktop") && path.is_file() {
             let id = path
                 .strip_prefix(root)
                 .unwrap()
                 .to_string_lossy()
                 .replace('/', "-");
-            if seen.insert(id)
-                && let Some(a) = entry(&path, lang)
-            {
-                out.push(a)
+            if seen.insert(id) {
+                let modified = path.metadata().and_then(|m| m.modified()).ok();
+                out.push((path, modified));
             }
         }
     }
 }
-pub fn index() -> Vec<App> {
-    let lang = env::var("LC_MESSAGES")
-        .or_else(|_| env::var("LANG"))
-        .unwrap_or_default();
+fn data_dirs() -> Vec<PathBuf> {
     let mut dirs = vec![
         env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
@@ -102,20 +110,62 @@ pub fn index() -> Vec<App> {
     dirs.extend(env::split_paths(
         &env::var_os("XDG_DATA_DIRS").unwrap_or_else(|| "/usr/local/share:/usr/share".into()),
     ));
-    let (mut seen, mut out) = (HashSet::new(), Vec::new());
-    for dir in dirs.iter().filter(|d| d.is_absolute()) {
-        let root = dir.join("applications");
-        walk(
-            &root,
-            &root,
-            lang.split(['_', '.']).next().unwrap_or(""),
-            &mut seen,
-            &mut out,
-        )
+
+    dirs.push(dirs[0].join("flatpak/exports/share"));
+    for root in [
+        "/usr/local/share",
+        "/usr/share",
+        "/var/lib/flatpak/exports/share",
+        "/var/lib/snapd/desktop",
+    ] {
+        dirs.push(root.into());
     }
-    dirs.retain(|d| d.is_absolute());
+    let mut seen = HashSet::new();
+    dirs.retain(|d| d.is_absolute() && seen.insert(d.clone()));
+    dirs
+}
+
+fn snapshot(dirs: &[PathBuf]) -> Vec<(PathBuf, Option<std::time::SystemTime>)> {
+    let (mut seen, mut files) = (HashSet::new(), Vec::new());
+    for dir in dirs {
+        let root = dir.join("applications");
+        walk(&root, &root, &mut seen, &mut files);
+    }
+    files.sort_unstable();
+    files
+}
+
+pub fn watch(tx: super::Tx) {
+    let dirs = data_dirs();
+    let mut last = None;
+    loop {
+        let files = snapshot(&dirs);
+        if last.as_ref() != Some(&files) {
+            if tx.send(super::Event::Apps(load(&dirs, &files))).is_err() {
+                return;
+            }
+            last = Some(files);
+        }
+        std::thread::sleep(std::time::Duration::from_secs(5));
+    }
+}
+
+pub fn index() -> Vec<App> {
+    let dirs = data_dirs();
+    load(&dirs, &snapshot(&dirs))
+}
+
+fn load(dirs: &[PathBuf], files: &[(PathBuf, Option<std::time::SystemTime>)]) -> Vec<App> {
+    let lang = env::var("LC_MESSAGES")
+        .or_else(|_| env::var("LANG"))
+        .unwrap_or_default();
+    let lang = lang.split(['_', '.']).next().unwrap_or("");
+    let mut out: Vec<_> = files
+        .iter()
+        .filter_map(|(path, _)| entry(path, lang))
+        .collect();
     for app in &mut out {
-        app.icon = icon_path(&app.icon_name, &dirs)
+        app.icon = icon_path(&app.icon_name, dirs)
             .and_then(|p| icon(&p))
             .map(std::sync::Arc::new);
     }
@@ -217,4 +267,23 @@ fn svg_icon_from_desktop_entry() {
     let img = icon(&path).unwrap();
     assert_eq!(img.pixel(24, 24).unwrap().red(), 255);
     assert_eq!(img.pixel(0, 0).unwrap().alpha(), 0);
+}
+
+#[test]
+fn desktop_changes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dirs = [tmp.path().to_owned()];
+    let root = tmp.path().join("applications");
+    fs::create_dir(&root).unwrap();
+    assert!(snapshot(&dirs).is_empty());
+    let file = root.join("org.telegram.desktop.desktop");
+    fs::write(
+        &file,
+        "[Desktop Entry]\nType=Application\nName=Messenger\nExec=Telegram -- %u\n",
+    )
+    .unwrap();
+    let apps = load(&dirs, &snapshot(&dirs));
+    assert!(apps[0].detail.contains("Telegram"));
+    fs::remove_file(file).unwrap();
+    assert!(snapshot(&dirs).is_empty());
 }

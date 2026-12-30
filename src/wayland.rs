@@ -450,7 +450,10 @@ impl Shell {
                 (self.app.scan.elapsed().as_secs_f32() / m.desktop.seconds()).min(1.)
             };
             let rail = win.kind == Kind::Bar && !bar && m.desktop.motion != 0;
-            let phase = if rail {
+            let app_hover = win.kind == Kind::Popup
+                && m.desktop.motion != 0
+                && matches!(win.hover, Some(Action::App(_)));
+            let phase = if rail || app_hover {
                 (win.hovered_at.elapsed().as_secs_f32() / 0.16).min(1.)
             } else {
                 phase
@@ -482,6 +485,7 @@ impl Shell {
             let changed = win.palette != palette;
             win.palette = palette;
             let pix = if !win.dirty
+                && !app_hover
                 && !bar
                 && let Some(pix) = win.cached.take()
             {
@@ -545,8 +549,9 @@ impl Shell {
                     *d = (u16::from(*s) * alpha / 255) as u8;
                 }
             }
-            let mut next =
-                win.entrance.is_some() || ((bar || hover_motion) && phase < 1.) || tray_phase < 1.;
+            let mut next = win.entrance.is_some()
+                || ((bar || hover_motion || app_hover) && phase < 1.)
+                || tray_phase < 1.;
             if let Some((old, since)) = &win.previous {
                 let t = (since.elapsed().as_secs_f32() / m.desktop.seconds().max(0.001)).min(1.);
                 if t < 1.

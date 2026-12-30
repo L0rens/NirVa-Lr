@@ -53,7 +53,7 @@ pub fn size(page: Page) -> (i32, i32) {
         Page::Tour | Page::Themes => (626, 488),
         Page::Dash => (866, 386),
         Page::Gallery => (750, 480),
-        Page::Launcher | Page::Windows => (448, 336),
+        Page::Launcher | Page::Windows => (482, 458),
         Page::Player => (456, 158),
         Page::Control => (447, 574),
         Page::Calendar => (364, 346),
@@ -102,7 +102,7 @@ impl View<'_> {
                 Some(Page::Tour) => tour::draw(&mut c, m, self.photo),
                 Some(Page::Dash) => hud::dashboard(&mut c, m),
                 Some(Page::Gallery) => gallery::draw(&mut c, m),
-                Some(Page::Launcher | Page::Windows) => launcher(&mut c, m),
+                Some(Page::Launcher | Page::Windows) => launcher(&mut c, m, self.phase),
                 Some(Page::Control) if m.config.panel == crate::config::Panel::Rail => {
                     rail::control(&mut c, m)
                 }
@@ -146,11 +146,13 @@ impl View<'_> {
         (c.pix, c.hits)
     }
 }
-fn launcher(c: &mut Canvas, m: &Model) {
+fn launcher(c: &mut Canvas, m: &Model, phase: f32) {
+    const ROWS: usize = 8;
     let windows = m.page == Some(Page::Windows);
     let quick = !windows && m.query.starts_with('>');
     let empty = m.query.is_empty();
     c.rect(0, 0, c.w, c.h, 18, BG);
+    c.surface(10, 9, c.w - 20, 44, 13, c.accent, 20);
     c.rect(23, 21, 15, 15, 8, c.accent);
     c.rect(25, 23, 11, 11, 6, BG);
     c.spoke(30.5, 28.5, std::f32::consts::FRAC_PI_4, 7., 6., 2.);
@@ -162,14 +164,14 @@ fn launcher(c: &mut Canvas, m: &Model) {
     c.label(
         55,
         30,
-        c.w - 120,
+        c.w - 194,
         if empty { prompt } else { &m.query },
         17,
         false,
         if empty { MUTED } else { TEXT },
     );
     c.button(Hit(c.w - 46, 14, 31, 31, Close), "×", false);
-    c.rect(18, 58, c.w - 36, 1, 0, LINE);
+
     if !windows && m.query.starts_with('=') {
         let val = crate::calc::eval(&m.query);
         c.label(29, 121, c.w - 58, "Результат", 14, true, c.accent);
@@ -204,18 +206,49 @@ fn launcher(c: &mut Canvas, m: &Model) {
     }
     let start = m
         .selected
-        .saturating_sub(3)
-        .min(matches.len().saturating_sub(6));
-    for (row, &id) in matches.iter().skip(start).take(6).enumerate() {
+        .saturating_sub(4)
+        .min(matches.len().saturating_sub(ROWS));
+    if matches.len() > ROWS {
+        c.center(
+            c.w - 101,
+            30,
+            &format!("{} / {}", m.selected + 1, matches.len()),
+            12,
+            MUTED,
+        );
+        let h = (384 * ROWS as i32 / matches.len() as i32).max(16);
+        let y = 66 + (384 - h) * start as i32 / (matches.len() as i32 - ROWS as i32);
+        c.rect(c.w - 7, y, 3, h, 1, c.accent);
+    }
+    for (row, &id) in matches.iter().skip(start).take(ROWS).enumerate() {
         let app = &m.catalog()[id];
-        let y = 66 + row as i32 * 43;
+        let y = 66 + row as i32 * 48;
         let on = start + row == m.selected;
-        let hot = c.hot(Hit(10, y, c.w - 20, 40, App(id)));
+        let hot = c.hot(Hit(10, y, c.w - 24, 44, App(id)));
+        let ease = if hot {
+            1.0 - (1.0 - phase).powi(3)
+        } else {
+            0.0
+        };
+        let shift = (5.0 * ease).round() as i32;
         if on || hot {
-            c.surface(10, y, c.w - 20, 40, 10, c.accent, if on { 38 } else { 17 });
+            let opacity = if on { 35 } else { 0 };
+            c.surface(
+                10,
+                y,
+                c.w - 24,
+                44,
+                12,
+                c.accent,
+                opacity + (25.0 * ease) as u8,
+            );
         }
+        if on {
+            c.rect(11, y + 12, 3, 20, 2, c.accent);
+        }
+        let y = y + 2;
         if let Some(img) = &app.icon {
-            c.image(20, y + 6, 28, 28, img);
+            c.image(23 + shift, y + 5, 30, 30, img);
         } else {
             let glyph = if windows {
                 ""
@@ -229,12 +262,18 @@ fn launcher(c: &mut Canvas, m: &Model) {
                     _ => "",
                 }
             };
-            c.center(34, y + 20, glyph, 16, if on { c.accent } else { MUTED });
+            c.center(
+                38 + shift,
+                y + 20,
+                glyph,
+                16,
+                if on { c.accent } else { MUTED },
+            );
         }
         c.label(
-            59,
+            67 + shift,
             y + 20,
-            c.w - if empty && on && !windows { 175 } else { 113 },
+            c.w - if empty && on && !windows { 190 } else { 128 },
             &app.name,
             15,
             on,
@@ -244,7 +283,7 @@ fn launcher(c: &mut Canvas, m: &Model) {
             if empty && !windows && m.usage.contains_key(&app.name) {
                 c.label(c.w - 106, y + 20, 65, "Часто", 12, false, MUTED);
             }
-            c.center(c.w - 28, y + 20, "›", 20, c.accent);
+            c.center(c.w - 36 + shift, y + 20, "›", 20, c.accent);
         }
     }
 }

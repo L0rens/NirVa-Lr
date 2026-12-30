@@ -3,6 +3,7 @@ pub const GROUPS: &[(&str, &[Row])] = &[
     (
         "Приложения",
         &[
+            ("Super + G", "Игровой режим"),
             ("Super + A", "Найти приложение"),
             ("Super + Enter", "Открыть Kitty с Fish"),
             ("Super + T", "Открыть Kitty с Fish"),
