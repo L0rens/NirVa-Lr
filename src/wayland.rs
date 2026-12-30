@@ -132,21 +132,30 @@ struct Window {
     entrance: Option<std::time::Instant>,
     section: Option<usize>,
 }
-// A broad feathered front travels down the wallpaper. Rows outside the
-// moving band are copied without recomputing individual color channels.
-fn wave(progress: f32, row: usize, height: usize) -> f32 {
-    let y = row as f32 / height.max(1) as f32;
-    let v = ((progress - 0.78 * y) / 0.22).clamp(0., 1.);
-    v * v * (3. - 2. * v)
+fn crossfade(dst: &mut [u8], old: &[u8], new: &[u8], mix: f32) {
+    let weight = (mix * 256.).round() as u16;
+    match weight {
+        0 => dst.copy_from_slice(old),
+        256 => dst.copy_from_slice(new),
+        _ => {
+            for ((d, &a), &b) in dst.iter_mut().zip(old).zip(new) {
+                *d = ((u16::from(a) * (256 - weight) + u16::from(b) * weight + 128) >> 8) as u8;
+            }
+        }
+    }
 }
 #[test]
-fn wave_reaches_every_row() {
-    for y in 0..1440 {
-        assert_eq!(wave(0., y, 1440), 0.);
-        assert_eq!(wave(1., y, 1440), 1.);
-        assert!(wave(0.7, y, 1440) >= wave(0.3, y, 1440));
+fn uniform_fade_and_retarget() {
+    for h in [1080, 1440] {
+        let old = [0, 20, 40, 255].repeat(h);
+        let new = [200, 220, 240, 255].repeat(h);
+        let mut frame = vec![0; 4 * h];
+        crossfade(&mut frame, &old, &new, 0.5);
+        assert_eq!(frame, [100, 120, 140, 255].repeat(h));
+        let mut origin = new.clone();
+        blend_body(&mut origin, &old, 0, 0.5);
+        assert_eq!(frame, origin);
     }
-    assert!(wave(0.5, 10, 1080) > wave(0.5, 1000, 1080));
 }
 fn theme_mix(motion: u8, elapsed: f32) -> f32 {
     let seconds = match motion {
@@ -211,10 +220,6 @@ fn theme_without_surface_callbacks() {
         let (mix, due) = clock.advance(now, 2);
         if (0.45..0.55).contains(&mix) {
             assert!(due);
-            for h in [1080, 1440] {
-                assert_eq!(wave(mix, h / 4, h), 1.);
-                assert_eq!(wave(mix, h * 3 / 4, h), 0.);
-            }
             crossed = true;
         }
     }
@@ -758,23 +763,7 @@ impl Shell {
                     .filter(|old| old.width() == pix.width() && old.height() == pix.height());
                 if let (Some(base), Some((prior, last))) = (&mut origin, win.previous.take()) {
                     // Continue from the visible blend when another theme interrupts.
-                    if win.kind == Kind::Wallpaper
-                        && base.width() == prior.width()
-                        && base.height() == prior.height()
-                    {
-                        let stride = base.width() as usize * 4;
-                        let height = base.height() as usize;
-                        for (y, (row, old)) in base
-                            .data_mut()
-                            .chunks_exact_mut(stride)
-                            .zip(prior.data().chunks_exact(stride))
-                            .enumerate()
-                        {
-                            blend_body(row, old, 0, wave(last, y, height));
-                        }
-                    } else {
-                        blend_body(base.data_mut(), prior.data(), 0, last);
-                    }
+                    blend_body(base.data_mut(), prior.data(), 0, last);
                 }
                 win.previous = origin.map(|p| (p, 0.));
             }
@@ -829,29 +818,7 @@ impl Shell {
                 && old.height() == pix.height()
             {
                 let prior = &old.data()[source..source + len];
-                for (y, ((row, prev), new)) in dst
-                    .chunks_exact_mut(stride)
-                    .zip(prior.chunks_exact(stride))
-                    .zip(src.chunks_exact(stride))
-                    .enumerate()
-                {
-                    let u = if win.kind == Kind::Wallpaper {
-                        wave(mix, y, h as usize)
-                    } else {
-                        mix
-                    };
-                    let weight = (u * 256.).round() as u16;
-                    match weight {
-                        0 => row.copy_from_slice(prev),
-                        256 => row.copy_from_slice(new),
-                        _ => {
-                            for ((d, &a), &b) in row.iter_mut().zip(prev).zip(new) {
-                                *d = ((u16::from(a) * (256 - weight) + u16::from(b) * weight + 128)
-                                    >> 8) as u8;
-                            }
-                        }
-                    }
-                }
+                crossfade(dst, prior, src, mix);
                 *last = mix;
             } else {
                 win.previous = None;
