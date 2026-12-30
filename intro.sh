@@ -3,6 +3,11 @@ set -euo pipefail
 cd "$(dirname -- "$0")"
 theme=/usr/share/sddm/themes/nivra
 case ${1:---preview} in
+    --setup)
+        if [[ ! -f /usr/lib/qt6/qml/QtMultimedia/qmldir ]]; then
+            sudo pacman -S --needed qt6-multimedia-ffmpeg
+        fi
+        set -- --preview;;
     --off)
         sudo cmp "$theme/Main.qml" "$theme/Main.with-intro" || { echo "Тема изменилась, автоматический откат отменён"; exit 1; }
         sudo mv "$theme/Main.before-intro" "$theme/Main.qml"
@@ -24,7 +29,7 @@ if [[ ${1:-} == --render ]]; then
     cp -r "$stage/." "${2:?Нужен каталог}"
     exit 0
 fi
-[[ -d /usr/lib/qt6/qml/QtMultimedia ]] || { echo 'Нужен sudo pacman -S --needed qt6-multimedia-ffmpeg'; exit 1; }
+[[ -f /usr/lib/qt6/qml/QtMultimedia/qmldir ]] || { echo 'Нужен sudo pacman -S --needed qt6-multimedia-ffmpeg'; exit 1; }
 if [[ ${1:-} != --install ]]; then
     greeter=$(command -v sddm-greeter-qt6 || command -v sddm-greeter) || { echo "Не найден SDDM"; exit 1; }
     echo "Предпросмотр. Пароль не вводи. Выход — закрой окно или подожди 15 секунд."
