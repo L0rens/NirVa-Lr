@@ -124,9 +124,7 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                 MUTED
             },
         );
-        if on {
-            c.rect(x - 34, 60, 68, 3, 1, c.accent);
-        }
+        // The compositor-facing draw pass adds the moving underline.
     }
     let hot = c.hot(Hit(807, 13, 42, 42, Close));
     c.center(828, 34, "×", 21, if hot { TEXT } else { MUTED });

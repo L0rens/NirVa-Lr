@@ -84,7 +84,28 @@ fn continuous_workspace_retarget() {
     );
 }
 
+struct TabFade {
+    old: tiny_skia::Pixmap,
+    start: std::time::Instant,
+}
+fn blend_body(dst: &mut [u8], old: &[u8], start: usize, progress: f32) {
+    if dst.len() != old.len() || start >= dst.len() || progress >= 1. {
+        return;
+    }
+    let mix = (progress * 256.).round() as u16;
+    for (a, b) in dst[start..].iter_mut().zip(&old[start..]) {
+        *a = ((u16::from(*a) * mix + u16::from(*b) * (256 - mix) + 128) >> 8) as u8;
+    }
+}
+#[test]
+fn dashboard_blend_preserves_header_and_opacity() {
+    let mut dst = [6, 7, 8, 255, 140, 100, 20, 255];
+    blend_body(&mut dst, &[0, 0, 0, 0, 40, 20, 10, 255], 4, 0.5);
+    assert_eq!(dst, [6, 7, 8, 255, 90, 60, 15, 255]);
+}
+
 struct Window {
+    tab_fade: Option<TabFade>,
     slide: WorkspaceSlide,
     layer: LayerSurface,
     kind: Kind,
@@ -317,6 +338,7 @@ impl Shell {
             scale: info.scale_factor.max(1),
             hits: vec![],
             hover: None,
+            tab_fade: None,
             slide: Default::default(),
             hovered_at: std::time::Instant::now(),
             dirty: true,
@@ -464,9 +486,33 @@ impl Shell {
                     _ => 0,
                 };
                 if win.section != Some(section) {
+                    if self.app.m.page == Some(Page::Dash) && win.section.is_some() {
+                        win.entrance = None;
+                        if let Some(mut old) = win.cached.take() {
+                            let now = std::time::Instant::now();
+                            let seconds = self.app.m.desktop.seconds();
+                            if seconds > 0. {
+                                if let Some(prev) = win.tab_fade.take() {
+                                    let t = (now.duration_since(prev.start).as_secs_f32()
+                                        / seconds)
+                                        .min(1.);
+                                    let start = old.width() as usize * 4 * 64 * win.scale as usize;
+                                    blend_body(
+                                        old.data_mut(),
+                                        prev.old.data(),
+                                        start,
+                                        1. - (1. - t).powi(3),
+                                    );
+                                }
+                                win.tab_fade = Some(TabFade { old, start: now });
+                            }
+                        }
+                    } else {
+                        win.entrance =
+                            (self.app.m.desktop.motion != 0).then(std::time::Instant::now);
+                        win.cached = None;
+                    }
                     win.section = Some(section);
-                    win.entrance = (self.app.m.desktop.motion != 0).then(std::time::Instant::now);
-                    win.cached = None;
                     win.dirty = true;
                 }
             }
@@ -690,6 +736,48 @@ impl Shell {
                 );
             } else {
                 win.meter = Default::default();
+            }
+            if win.kind == Kind::Popup && m.page == Some(Page::Dash) {
+                let now = std::time::Instant::now();
+                let duration = m.desktop.seconds();
+                let (tab, moving) = win.slide.sample(m.tab as f32, now, duration);
+                next |= moving;
+                if let Some(fade) = &win.tab_fade {
+                    let t = now.duration_since(fade.start).as_secs_f32() / duration.max(0.001);
+                    if duration > 0.
+                        && t < 1.
+                        && fade.old.width() == pix.width()
+                        && fade.old.height() == pix.height()
+                    {
+                        blend_body(
+                            canvas,
+                            fade.old.data(),
+                            stride * 64 * win.scale as usize,
+                            1. - (1. - t).powi(3),
+                        );
+                        next = true;
+                    } else {
+                        win.tab_fade = None;
+                    }
+                }
+                // The shared-memory buffer is BGRA. Keep the header stationary.
+                let k = win.scale as f32;
+                let mut dst = tiny_skia::PixmapMut::from_bytes(canvas, w as u32, h as u32).unwrap();
+                let mut paint = tiny_skia::Paint::default();
+                paint.set_color_rgba8(
+                    m.accent as u8,
+                    (m.accent >> 8) as u8,
+                    (m.accent >> 16) as u8,
+                    alpha as u8,
+                );
+                let line = tiny_skia::Rect::from_xywh(
+                    (74. + 197. * tab) * k,
+                    60. * k + offset as f32,
+                    68. * k,
+                    3. * k,
+                )
+                .unwrap();
+                dst.fill_rect(line, &paint, tiny_skia::Transform::identity(), None);
             }
             win.cached = (retain || meter || win.entrance.is_some()).then_some(pix);
             let surface = win.layer.wl_surface();
