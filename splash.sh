@@ -12,9 +12,14 @@ sudo grep -Eq '^initrd[[:space:]]+/initramfs-linux\.img$' "$entry"
 sudo grep -Eq '^options .*root=LABEL=Arch .*rootflags=subvol=@( |$)' "$entry" || fail "Ожидается профиль Arch с подтомом @"
 hooks=$(grep '^HOOKS=(' "$conf")
 [[ $hooks == *')' && $hooks != *encrypt* && $hooks == *' kms '* ]] || fail "Проверь HOOKS в mkinitcpio.conf"
+if [[ ${2:-} == --check || ${1:-} == --check ]]; then
+    echo "Базовые проверки Nivra пройдены. Изменений нет."
+    exit 0
+fi
 sudo pacman -S --needed plymouth
 sudo install -Dm644 -t /usr/share/plymouth/themes/nivra plymouth/{*.png,nivra.script,nivra.plymouth}
 if [[ ${1:-} == --fireside ]]; then
+    sudo install -m644 assets/marks/Fireside.png /usr/share/plymouth/themes/nivra/mark.png
     sudo install -m644 assets/Fireside-4k.png /usr/share/plymouth/themes/nivra/fireside.png
     sudo install -m644 plymouth/fireside.script /usr/share/plymouth/themes/nivra/nivra.script
 fi

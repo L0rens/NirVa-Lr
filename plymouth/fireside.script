@@ -1,5 +1,5 @@
-Window.SetBackgroundTopColor(0.15, 0.11, 0.13);
-Window.SetBackgroundBottomColor(0.11, 0.08, 0.09);
+Window.SetBackgroundTopColor(0.09, 0.065, 0.08);
+Window.SetBackgroundBottomColor(0.045, 0.032, 0.04);
 cx = Window.GetX() + Window.GetWidth() / 2;
 cy = Window.GetY() + Window.GetHeight() / 2;
 scale = Window.GetHeight() / 900;
@@ -30,12 +30,32 @@ Plymouth.SetDisplayPasswordFunction(ask);
 Plymouth.SetDisplayQuestionFunction(query);
 Plymouth.SetDisplayNormalFunction(normal);
 Plymouth.SetMessageFunction(show);
+size = Math.Int(148 * scale);
+mark = Sprite(Image("mark.png").Scale(size, size));
+mark.SetOpacity(0);
+word = Image.Text("N  I  V  R  A", 1, 0.94, 0.84, 1, "Sans Bold 18");
+title = Sprite(word.Scale(Math.Int(134*scale), Math.Int(32*scale)));
+title.SetOpacity(0);
+dot = Image.Text(".", 1, 0.78, 0.51, 1, "Sans Bold 26");
+for (i = 0; i < 3; i++) {
+    dots[i] = Sprite(dot.Scale(Math.Int(12*scale), Math.Int(36*scale)));
+    dots[i].SetOpacity(0);
+}
 t = 0;
 fun refresh() {
     global.t += 0.02;
     p = global.t;
     if (p > 1) p = 1;
     p = p*p*(3-2*p);
-    art.SetOpacity(0.87*p);
+    global.art.SetOpacity(0.31*p);
+    global.mark.SetPosition(global.cx-global.size/2, global.cy-(111-18*(1-p))*global.scale, 2);
+    global.mark.SetOpacity(p);
+    global.title.SetPosition(global.cx-global.title.GetWidth()/2, global.cy+52*global.scale, 3);
+    global.title.SetOpacity(p*p);
+    for (j = 0; j < 3; j++) {
+        pulse = 0.5+0.5*Math.Sin(global.t*4-j*1.1);
+        global.dots[j].SetPosition(global.cx+((j-1)*21-6)*global.scale, global.cy+(102-5*pulse)*global.scale, 3);
+        global.dots[j].SetOpacity(p*(0.25+0.75*pulse));
+    }
 }
 Plymouth.SetRefreshFunction(refresh);

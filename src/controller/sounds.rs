@@ -74,7 +74,47 @@ impl Sounds {
             scan: Instant::now(),
             usb: devices(),
         };
-        s.play(m, Cue::Start);
+        if !crate::dev::active() && first_login() {
+            let path = crate::services::walls::library().with_file_name("login.mp3");
+            if path.is_file() && m.desktop.sounds && !m.dnd {
+                s.last = Some(Instant::now());
+                std::thread::spawn(move || {
+                    let result = Command::new("ffmpeg")
+                        .args([
+                            "-nostdin",
+                            "-v",
+                            "error",
+                            "-protocol_whitelist",
+                            "file",
+                            "-i",
+                        ])
+                        .arg(path)
+                        .args([
+                            "-vn",
+                            "-t",
+                            "10",
+                            "-af",
+                            "volume=0.28,afade=t=in:d=0.35,afade=t=out:st=8:d=2",
+                            "-ac",
+                            "1",
+                            "-ar",
+                            "48000",
+                            "-f",
+                            "s16le",
+                            "pipe:1",
+                        ])
+                        .output();
+                    match result {
+                        Ok(data) if data.status.success() && !data.stdout.is_empty() => {
+                            output(data.stdout)
+                        }
+                        _ => eprintln!("Nivra: проверь ffmpeg и login.mp3"),
+                    }
+                });
+            } else {
+                s.play(m, Cue::Start);
+            }
+        }
         s
     }
     pub(super) fn poll(&mut self, m: &Model) {
@@ -107,24 +147,40 @@ impl Sounds {
         }
         self.last = Some(Instant::now());
         let theme = m.config.theme;
-        std::thread::spawn(move || {
-            let mut child = Command::new("pw-play")
-                .args(["--format=s16", "--rate=48000", "--channels=1", "-"])
+        std::thread::spawn(move || output(pcm(theme, cue)));
+    }
+}
+fn first_login() -> bool {
+    let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") else {
+        return true;
+    };
+    let session = std::env::var("HYPRLAND_INSTANCE_SIGNATURE")
+        .or_else(|_| std::env::var("XDG_SESSION_ID"))
+        .unwrap_or_default();
+    let id: String = session
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(120)
+        .collect();
+    let file = std::path::PathBuf::from(dir).join(format!("nivra-login-{id}"));
+    !matches!(std::fs::File::create_new(file), Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists)
+}
+fn output(bytes: Vec<u8>) {
+    let mut child = Command::new("pw-play")
+        .args(["--format=s16", "--rate=48000", "--channels=1", "-"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .or_else(|_| {
+            Command::new("paplay")
+                .args(["--raw", "--format=s16le", "--rate=48000", "--channels=1"])
                 .stdin(Stdio::piped())
                 .spawn()
-                .or_else(|_| {
-                    Command::new("paplay")
-                        .args(["--raw", "--format=s16le", "--rate=48000", "--channels=1"])
-                        .stdin(Stdio::piped())
-                        .spawn()
-                });
-            if let Ok(ref mut player) = child {
-                if let Some(mut pipe) = player.stdin.take() {
-                    let _ = pipe.write_all(&pcm(theme, cue));
-                }
-                let _ = player.wait();
-            }
         });
+    if let Ok(ref mut player) = child {
+        if let Some(mut pipe) = player.stdin.take() {
+            let _ = pipe.write_all(&bytes);
+        }
+        let _ = player.wait();
     }
 }
 #[test]
