@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -eu
+name=$("$HOME/.local/bin/nivra-lock-name")
+walls=${XDG_DATA_HOME:-$HOME/.local/share}/nivra/wallpapers
+for image in "$walls/$name"{-4k,-2k,}.png; do
+    [[ -s $image ]] || continue
+    dest=/var/lib/nivra/lock.png
+    cmp -s "$image" "$dest" || cat "$image" > "$dest"
+    echo "Фон входа и блокировки: $name"
+    exit 0
+done
+echo "Нет обоев $name в $walls. Выполни ./walls.sh" >&2
+exit 1

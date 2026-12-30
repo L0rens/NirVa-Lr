@@ -21,6 +21,7 @@ if [[ ! -f ${XDG_CONFIG_HOME:-$HOME/.config}/hypr/.nivra-profile ]]; then
 fi
 sudo pacman -S --needed sddm xorg-server qt6-declarative
 sudo install -Dm644 -t "$theme" sddm/{Main.qml,metadata.desktop,theme.conf}
+./lock.sh
 sudo install -d /etc/sddm.conf.d
 echo "$settings" | sudo tee "$cfg" >/dev/null
 sudo systemctl enable sddm.service
