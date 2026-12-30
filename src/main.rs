@@ -15,6 +15,7 @@ use anyhow::{Result, bail};
 fn main() -> Result<()> {
     let key = std::env::args().nth(1).unwrap_or_default();
     match key.as_str() {
+        "test-login" => controller::login_sound(),
         "dev" => dev::run(),
         "install" | "restore" if dev::active() => bail!("Установка отключена в режиме dev"),
         "theme" if std::env::args().nth(2).is_some() => {

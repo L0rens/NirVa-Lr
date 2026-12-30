@@ -4,6 +4,15 @@ cd "$(dirname -- "$0")"
 entry=/boot/loader/entries/arch.conf
 conf=/etc/mkinitcpio.conf
 fail() { echo "$*" >&2; exit 1; }
+if [[ ${1:-} == --status ]]; then
+    echo "Тема Plymouth"
+    sudo plymouth-set-default-theme
+    echo "Содержимое initramfs-linux.img"
+    sudo lsinitcpio /boot/initramfs-linux.img | grep -E 'plymouth/themes/.*(plymouth|script|fireside.png|mark.png)$|nvidia[_-]drm.ko' || echo "Совпадений нет"
+    echo "Запуск Plymouth"
+    sudo journalctl -b -u plymouth-start.service -u plymouth-quit.service --no-pager -n 12
+    exit 0
+fi
 mountpoint -q /boot || fail "Проверь монтирование /boot"
 sudo test -s /boot/initramfs-linux-lts.img
 sudo test -s /boot/vmlinuz-linux-lts

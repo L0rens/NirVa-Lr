@@ -8,6 +8,7 @@ use crate::{
 };
 use anyhow::Result;
 use chrono::Timelike;
+pub(crate) use sounds::login_sound;
 use sounds::{Cue, Sounds};
 use std::{
     sync::mpsc::Sender,

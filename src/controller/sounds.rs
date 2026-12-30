@@ -3,7 +3,7 @@ use std::{
     collections::BTreeSet,
     ffi::OsString,
     io::Write,
-    process::{Command, Stdio},
+    process::Command,
     time::{Duration, Instant},
 };
 
@@ -79,36 +79,8 @@ impl Sounds {
             if path.is_file() && m.desktop.sounds && !m.dnd {
                 s.last = Some(Instant::now());
                 std::thread::spawn(move || {
-                    let result = Command::new("ffmpeg")
-                        .args([
-                            "-nostdin",
-                            "-v",
-                            "error",
-                            "-protocol_whitelist",
-                            "file",
-                            "-i",
-                        ])
-                        .arg(path)
-                        .args([
-                            "-vn",
-                            "-t",
-                            "10",
-                            "-af",
-                            "volume=0.28,afade=t=in:d=0.35,afade=t=out:st=8:d=2",
-                            "-ac",
-                            "1",
-                            "-ar",
-                            "48000",
-                            "-f",
-                            "s16le",
-                            "pipe:1",
-                        ])
-                        .output();
-                    match result {
-                        Ok(data) if data.status.success() && !data.stdout.is_empty() => {
-                            output(data.stdout)
-                        }
-                        _ => eprintln!("Nivra: проверь ffmpeg и login.mp3"),
+                    if let Err(e) = login_sound() {
+                        eprintln!("Nivra: {e}");
                     }
                 });
             } else {
@@ -147,7 +119,11 @@ impl Sounds {
         }
         self.last = Some(Instant::now());
         let theme = m.config.theme;
-        std::thread::spawn(move || output(pcm(theme, cue)));
+        std::thread::spawn(move || {
+            if let Err(e) = output(pcm(theme, cue)) {
+                eprintln!("Nivra: {e}");
+            }
+        });
     }
 }
 fn first_login() -> bool {
@@ -165,23 +141,62 @@ fn first_login() -> bool {
     let file = std::path::PathBuf::from(dir).join(format!("nivra-login-{id}"));
     !matches!(std::fs::File::create_new(file), Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists)
 }
-fn output(bytes: Vec<u8>) {
-    let mut child = Command::new("pw-play")
-        .args(["--format=s16", "--rate=48000", "--channels=1", "-"])
-        .stdin(Stdio::piped())
-        .spawn()
-        .or_else(|_| {
-            Command::new("paplay")
-                .args(["--raw", "--format=s16le", "--rate=48000", "--channels=1"])
-                .stdin(Stdio::piped())
-                .spawn()
-        });
-    if let Ok(ref mut player) = child {
-        if let Some(mut pipe) = player.stdin.take() {
-            let _ = pipe.write_all(&bytes);
-        }
-        let _ = player.wait();
+pub(crate) fn login_sound() -> anyhow::Result<()> {
+    let path = crate::services::walls::library().with_file_name("login.mp3");
+    anyhow::ensure!(path.is_file(), "Нет файла {}", path.display());
+    let data = Command::new("ffmpeg")
+        .args([
+            "-nostdin",
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "file",
+            "-i",
+        ])
+        .arg(path)
+        .args([
+            "-vn",
+            "-t",
+            "10",
+            "-af",
+            "volume=0.28,afade=t=in:d=0.35,afade=t=out:st=8:d=2",
+            "-ac",
+            "1",
+            "-ar",
+            "48000",
+            "-f",
+            "s16le",
+            "pipe:1",
+        ])
+        .output()?;
+
+    anyhow::ensure!(
+        data.status.success() && !data.stdout.is_empty(),
+        "ffmpeg: {}",
+        String::from_utf8_lossy(&data.stderr)
+    );
+    output(data.stdout)
+}
+fn output(bytes: Vec<u8>) -> anyhow::Result<()> {
+    let mut wav = tempfile::Builder::new().suffix(".wav").tempfile()?;
+    let len = bytes.len() as u32;
+    wav.write_all(b"RIFF")?;
+    wav.write_all(&(36 + len).to_le_bytes())?;
+    wav.write_all(b"WAVEfmt ")?;
+    for v in [16u32, 0x00010001, 48000, 96000, 0x00100002] {
+        wav.write_all(&v.to_le_bytes())?;
     }
+    wav.write_all(b"data")?;
+    wav.write_all(&len.to_le_bytes())?;
+    wav.write_all(&bytes)?;
+    for player in ["pw-play", "paplay"] {
+        match Command::new(player).arg(wav.path()).status() {
+            Ok(s) if s.success() => return Ok(()),
+            Ok(s) => eprintln!("{player}: {s}"),
+            Err(e) => eprintln!("{player}: {e}"),
+        }
+    }
+    anyhow::bail!("Не удалось воспроизвести звук через PipeWire или PulseAudio")
 }
 #[test]
 fn impacts_are_quiet_and_distinct() {
