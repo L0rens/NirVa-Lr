@@ -148,19 +148,52 @@ animations:enabled = {anim}
             )
         };
         if anim {
-            for (leaf, speed, style) in [
-                ("windows", 2.0, "popin 96%"),
-                ("workspaces", 1.7, "slide"),
-                ("layers", 1.2, "fade"),
-                ("specialWorkspace", 1.9, "slidevert"),
-            ] {
-                let speed = speed * if motion == 2 { 1.6 } else { 1. };
+            // Hyprland uses tenths of a second. Keep closing and focus changes short.
+            let fast = [
+                ("windows", 2.0, "nivra", "popin 96%"),
+                ("workspaces", 1.7, "nivra", "slide"),
+                ("layers", 1.2, "nivra", "fade"),
+                ("specialWorkspace", 1.9, "nivra", "slidevert"),
+            ];
+            let smooth = [
+                ("windows", 2.4, "nivra", "popin 97%"),
+                ("windowsIn", 2.4, "nivra", "popin 97%"),
+                ("windowsOut", 1.6, "nivra", "popin 98%"),
+                ("windowsMove", 2.0, "nivraGlide", ""),
+                ("workspaces", 2.8, "nivraGlide", "slide"),
+                ("specialWorkspace", 2.4, "nivraGlide", "slidevert"),
+                ("layers", 1.2, "nivra", "fade"),
+                ("fadeIn", 1.6, "nivra", ""),
+                ("fadeOut", 1.6, "nivra", ""),
+                ("border", 1.6, "nivra", ""),
+            ];
+            let rules = if motion == 2 {
+                s += if lua {
+                    "hl.curve(\"nivraGlide\", { type = \"bezier\", points = {{0.22, 0.62}, {0.24, 1}} })\n"
+                } else {
+                    "bezier = nivraGlide, 0.22, 0.62, 0.24, 1\n"
+                };
+                smooth.as_slice()
+            } else {
+                fast.as_slice()
+            };
+            for &(leaf, speed, curve, style) in rules {
                 if lua {
+                    let suffix = if style.is_empty() {
+                        String::new()
+                    } else {
+                        format!(",style=\"{style}\"")
+                    };
                     s += &format!(
-                        "hl.animation({{leaf=\"{leaf}\",enabled=true,speed={speed:.1},bezier=\"nivra\",style=\"{style}\"}})\n"
+                        "hl.animation({{leaf=\"{leaf}\",enabled=true,speed={speed:.1},bezier=\"{curve}\"{suffix}}})\n"
                     );
                 } else {
-                    s += &format!("animation = {leaf}, 1, {speed:.1}, nivra, {style}\n");
+                    let suffix = if style.is_empty() {
+                        String::new()
+                    } else {
+                        format!(", {style}")
+                    };
+                    s += &format!("animation = {leaf}, 1, {speed:.1}, {curve}{suffix}\n");
                 }
             }
         }
@@ -242,6 +275,29 @@ mod tests {
             assert!(!text.contains("popin"));
         }
         assert!(d.sway().contains("gaps inner 9"));
+    }
+    #[test]
+    fn smooth_profile() {
+        for lua in [true, false] {
+            let smooth = Desktop {
+                motion: 2,
+                ..Default::default()
+            }
+            .hypr(lua);
+            assert!(smooth.find("nivraGlide").unwrap() < smooth.find("windowsMove").unwrap());
+            for leaf in [
+                "windowsIn",
+                "windowsOut",
+                "windowsMove",
+                "workspaces",
+                "border",
+                "fadeOut",
+            ] {
+                assert!(smooth.lines().any(|line| line.contains(leaf)));
+            }
+            assert!(!smooth.contains("style=\"\""));
+            assert!(!Desktop::default().hypr(lua).contains("nivraGlide"));
+        }
     }
     #[test]
     fn persisted() {
