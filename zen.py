@@ -104,5 +104,7 @@ for source, target in [("browser.css", "nivra-zen.css"), ("sites.css", "nivra-si
     css = css.replace("@scheme@", "dark" if name in {"Fireside", "Sumire", "Momo"} else "light")
     for key in ("main","text","highlight","main-elevated","button"):
         css = css.replace("@" + key + "@", "#" + p[key])
+    if source == "sites.css" and "--no-sites" in sys.argv[2:]:
+        css = "/* Nivra reading mode disabled */\n"
     (chrome / target).write_text(css)
 print(f"Zen · {name} · {profile.name} — полностью перезапусти браузер")
