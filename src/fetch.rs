@@ -13,7 +13,27 @@ pub fn logo(t: Theme) -> &'static [u8] {
         _ => include_bytes!("../assets/marks/Sumire.png"),
     }
 }
-fn profile(path: &Path, color: u32) -> serde_json::Value {
+fn cpu_name(info: &str) -> Option<String> {
+    let model = info
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .find(|(key, _)| key.trim() == "model name")?
+        .1
+        .trim();
+    let model = model
+        .split_once(" Gen ")
+        .map(|(_, rest)| rest)
+        .filter(|s| s.starts_with("Intel"))
+        .unwrap_or(model);
+    let clean = model
+        .split(" @ ")
+        .next()?
+        .replace("(R)", "")
+        .replace("(TM)", "");
+    (!clean.is_empty()).then_some(clean)
+}
+
+fn profile(path: &Path, color: u32, cpu: Option<&str>, mounts: &str) -> serde_json::Value {
     let accent = format!(
         "{{#38;2;{};{};{}}}",
         color >> 16,
@@ -38,21 +58,31 @@ fn profile(path: &Path, color: u32) -> serde_json::Value {
             ("Terminal", "terminal", "{pretty-name<-28}"),
         ],
         &[
-            ("CPU", "cpu", "{name<-28}"),
+            ("CPU", "cpu", cpu.unwrap_or("{name}")),
             ("GPU", "gpu", "{name<-28}"),
             ("Memory", "memory", "{used} / {total}"),
-            ("Storage", "disk", "{size-used} / {size-total}"),
         ],
     ] {
         modules.push(json!({"type":"custom","format":format!("{muted}{}{reset}", "─".repeat(34))}));
         for &(key, kind, value) in rows {
             let text = format!("{accent}{key:<11}{reset}{accent}{value}{reset}");
-            let mut row = json!({"type":kind,"key":" ","format":text});
-            if kind == "disk" {
-                row["folders"] = json!("/");
-            }
-            modules.push(row);
+            modules.push(json!({"type":kind,"key":" ","format":text}));
         }
+    }
+    for (key, folder) in [
+        ("System", "/"),
+        ("SSD", "/mnt/ssd"),
+        ("Storage", "/mnt/storage"),
+    ] {
+        if folder != "/"
+            && !mounts
+                .lines()
+                .any(|line| line.split_whitespace().nth(4) == Some(folder))
+        {
+            continue;
+        }
+        let text = format!("{accent}{key:<11}{reset}{accent}{{size-used}} / {{size-total}}{reset}");
+        modules.push(json!({"type":"disk","key":" ","folders":folder,"format":text}));
     }
     json!({"logo":{"type":"kitty-direct","source":path,"width":32,"height":16,"padding":{"right":4,"top":0}},"modules":modules})
 }
@@ -66,7 +96,11 @@ fn write(dir: &Path, t: Theme) -> Result<()> {
     }
     fs::create_dir_all(dir)?;
     let path = dir.join(format!("nivra-{}.png", t.name()));
-    let settings = profile(&path, t.accent());
+    let cpu = fs::read_to_string("/proc/cpuinfo")
+        .ok()
+        .and_then(|s| cpu_name(&s));
+    let mounts = fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
+    let settings = profile(&path, t.accent(), cpu.as_deref(), &mounts);
     let mut image = tempfile::NamedTempFile::new_in(dir)?;
     image.write_all(logo(t))?;
     image.persist(path)?;
@@ -96,4 +130,27 @@ fn profiles() {
     fs::write(&p, "custom").unwrap();
     assert!(write(tmp.path(), Theme::Momo).is_ok());
     assert_eq!(fs::read_to_string(&p).unwrap(), "custom");
+}
+
+#[test]
+fn hardware_rows() {
+    let cpu = cpu_name("model name: 12th Gen Intel(R) Core(TM) i7-12700F");
+    assert_eq!(cpu.as_deref(), Some("Intel Core i7-12700F"));
+    for t in Theme::STYLES {
+        let config = profile(
+            Path::new("logo"),
+            t.accent(),
+            cpu.as_deref(),
+            "1 0 8:1 / /mnt/storage rw\n2 0 8:17 / /mnt/ssd rw\n3 0 0:1 / /home rw",
+        );
+        let rows = config["modules"].as_array().unwrap();
+        assert!(rows.iter().any(|r| {
+            r["format"]
+                .as_str()
+                .unwrap()
+                .contains("Intel Core i7-12700F")
+        }));
+        let disks: Vec<_> = rows.iter().filter_map(|r| r["folders"].as_str()).collect();
+        assert_eq!(disks, ["/", "/mnt/ssd", "/mnt/storage"]);
+    }
 }
