@@ -60,6 +60,94 @@ impl Stats {
 pub fn percent(value: Option<u16>) -> String {
     value.map_or_else(|| "--".into(), |v| format!("{v}%"))
 }
+pub struct Banner {
+    pub notice: Notice,
+    from: (f32, f32),
+    to: (f32, f32),
+    since: Instant,
+}
+impl Banner {
+    pub fn sample(&self, now: Instant) -> (f32, f32, bool) {
+        let t = (now.duration_since(self.since).as_secs_f32() / 0.20).min(1.);
+        let u = 1. - (1. - t).powi(3);
+        (
+            self.from.0 + (self.to.0 - self.from.0) * u,
+            self.from.1 + (self.to.1 - self.from.1) * u,
+            t < 1. && self.from != self.to,
+        )
+    }
+}
+impl Model {
+    pub fn sync_banners(&mut self, now: Instant) -> bool {
+        if self.dnd || self.page.is_some() || self.toast.is_some() {
+            let changed = !self.banners.is_empty();
+            self.banners.clear();
+            return changed;
+        }
+        let mut ids = [None; 3];
+        for (slot, n) in ids.iter_mut().zip(
+            self.notices
+                .iter()
+                .filter(|n| self.active.contains_key(&n.id)),
+        ) {
+            *slot = Some(n.id);
+        }
+        let mut changed = false;
+        let animate = self.desktop.motion != 0;
+        self.banners.retain_mut(|b| {
+            let (y, a, running) = b.sample(now);
+            let target = ids.iter().position(|id| *id == Some(b.notice.id));
+            if target.is_none() && (!animate || (b.to.1 == 0. && !running)) {
+                changed = true;
+                return false;
+            }
+            if let Some(n) = self.notices.iter().find(|n| n.id == b.notice.id)
+                && (b.notice.title != n.title || b.notice.body != n.body || b.notice.app != n.app)
+            {
+                b.notice = n.clone();
+                changed = true;
+            }
+            let to = target.map_or((b.to.0, 0.), |i| (i as f32 * 96., 1.));
+            if b.to != to || (!animate && running) {
+                b.from = if animate { (y, a) } else { to };
+                b.to = to;
+                b.since = now;
+                changed = true;
+            }
+            true
+        });
+        for (i, id) in ids.into_iter().flatten().enumerate() {
+            if self.banners.iter().any(|b| b.notice.id == id) {
+                continue;
+            }
+            let n = self.notices.iter().find(|n| n.id == id).unwrap();
+            let to = (i as f32 * 96., 1.);
+            self.banners.push(Banner {
+                notice: n.clone(),
+                since: now,
+                from: if animate { (to.0, 0.) } else { to },
+                to,
+            });
+            changed = true;
+        }
+        if self.banners.len() > 6 {
+            self.banners.sort_by_key(|b| b.to.1 == 0.);
+            self.banners.truncate(6);
+        }
+        changed
+    }
+    pub fn song_phase(&self, now: Instant) -> (f32, bool) {
+        let Some(since) = self.song_since else {
+            return (0., false);
+        };
+        let t = now.duration_since(since).as_secs_f32();
+        if self.desktop.motion == 0 {
+            return (if t < 3. { 1. } else { 0. }, false);
+        }
+        let u = (t.min(3.2 - t) / 0.24).clamp(0., 1.);
+        (u * u * (3. - 2. * u), t < 0.24 || (2.96..3.2).contains(&t))
+    }
+}
 #[derive(Clone, Debug)]
 pub struct Notice {
     pub id: u32,
@@ -146,6 +234,8 @@ pub struct Model {
     pub tab: usize,
     pub samples: VecDeque<crate::services::metrics::Sample>,
     pub focus: Option<Instant>,
+    pub song_since: Option<Instant>,
+    pub banners: Vec<Banner>,
     pub track: crate::services::media::Track,
     pub square_cover: bool,
     pub spectrum: [f32; 32],
@@ -187,6 +277,8 @@ impl Model {
             tab: 0,
             samples: VecDeque::new(),
             focus: None,
+            song_since: None,
+            banners: vec![],
             track: Default::default(),
             square_cover: false,
             spectrum: [0.; 32],
@@ -355,6 +447,7 @@ impl Model {
         }
         None
     }
+    #[cfg(test)]
     pub fn current(&self) -> Option<&Notice> {
         if self.dnd || self.page.is_some() {
             return None;
@@ -394,6 +487,52 @@ mod tests {
         assert_eq!(m.enter(), None);
         m.toggle(Page::Launcher);
         assert_eq!(m.page, None);
+    }
+    #[test]
+    fn stack_moves_and_expires() {
+        let mut m = model();
+        let now = Instant::now();
+        for id in 1..=4 {
+            m.push(Notice {
+                id,
+                app: "App".into(),
+                title: id.to_string(),
+                body: String::new(),
+                expires: None,
+            });
+        }
+        m.sync_banners(now);
+        assert_eq!(m.banners.len(), 3);
+        let later = now + std::time::Duration::from_secs(1);
+        m.active.remove(&4);
+        m.sync_banners(later);
+        let middle = later + std::time::Duration::from_millis(100);
+        let (y, a, moving) = m
+            .banners
+            .iter()
+            .find(|b| b.notice.id == 3)
+            .unwrap()
+            .sample(middle);
+        assert!(moving && a == 1. && y > 0. && y < 96.);
+        m.sync_banners(later + std::time::Duration::from_secs(1));
+        assert_eq!(m.banners.len(), 3);
+        m.dnd = true;
+        m.sync_banners(later);
+        assert!(m.banners.is_empty());
+    }
+    #[test]
+    fn song_collapses() {
+        let mut m = model();
+        let now = Instant::now();
+        m.song_since = Some(now);
+        assert_eq!(
+            m.song_phase(now + std::time::Duration::from_secs(1)),
+            (1., false)
+        );
+        assert_eq!(
+            m.song_phase(now + std::time::Duration::from_secs(4)),
+            (0., false)
+        );
     }
     #[test]
     fn limits() {

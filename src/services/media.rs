@@ -23,8 +23,11 @@ pub struct Track {
     pub duration: f32,
     pub art: Option<Arc<Pixmap>>,
 }
-pub struct Monitor(Arc<AtomicBool>, Arc<AtomicBool>);
+pub struct Monitor(Arc<AtomicBool>, Arc<AtomicBool>, Arc<AtomicBool>);
 impl Monitor {
+    pub fn island(&self, enabled: bool) {
+        self.2.store(enabled, Ordering::Relaxed);
+    }
     pub fn set(&self, v: bool, metadata: bool) {
         self.1.store(v || metadata, Ordering::Relaxed);
         self.0.store(v, Ordering::Relaxed)
@@ -43,7 +46,7 @@ fn decode_path(uri: &str) -> Option<String> {
     }
     String::from_utf8(bytes).ok().filter(|p| p.starts_with('/'))
 }
-fn current(cache: &mut Cache) -> Option<Track> {
+fn current(cache: &mut Cache, detailed: bool) -> Option<Track> {
     let fmt = "{{title}}\t{{artist}}\t{{playerName}}\t{{status}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}\t{{album}}";
     let out = command("playerctl")
         .args(["metadata", "--format", fmt])
@@ -69,6 +72,9 @@ fn current(cache: &mut Cache) -> Option<Track> {
     let album = parts.next().unwrap_or_default();
     let source = uri.to_owned();
     track.art = cache.art.update(uri, move || artwork(&source)).cloned();
+    if !detailed {
+        return Some(track);
+    }
     let spotify = matches!(
         track
             .player
@@ -185,23 +191,28 @@ pub fn start(tx: Tx) -> Monitor {
     });
     let metadata = Arc::new(AtomicBool::new(false));
     let enabled = metadata.clone();
+    let island = Arc::new(AtomicBool::new(false));
+    let background = island.clone();
     thread::spawn(move || {
         let mut cache = Default::default();
         loop {
-            if enabled.load(Ordering::Relaxed) {
+            let detailed = enabled.load(Ordering::Relaxed);
+            if detailed || background.load(Ordering::Relaxed) {
                 if tx
-                    .send(Event::Media(current(&mut cache).unwrap_or_default()))
+                    .send(Event::Media(
+                        current(&mut cache, detailed).unwrap_or_default(),
+                    ))
                     .is_err()
                 {
                     break;
                 }
-                thread::sleep(Duration::from_millis(350));
+                thread::sleep(Duration::from_millis(if detailed { 350 } else { 1000 }));
             } else {
                 thread::sleep(Duration::from_millis(140))
             }
         }
     });
-    Monitor(flag, metadata)
+    Monitor(flag, metadata, island)
 }
 #[test]
 fn silent() {

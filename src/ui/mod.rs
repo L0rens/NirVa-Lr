@@ -84,7 +84,7 @@ impl View<'_> {
         }
         let mut c = Canvas::new(w, h, s, self.fonts, m.accent, self.hover);
         c.base_accent = m.config.theme.accent();
-        if matches!(kind, Kind::Popup | Kind::Toast) {
+        if kind == Kind::Popup || (kind == Kind::Toast && m.toast.is_some()) {
             c.card();
         }
         match kind {
@@ -135,16 +135,41 @@ impl View<'_> {
                 if let Some((msg, _)) = &m.toast {
                     c.logo(19, c.h / 2, c.accent);
                     c.label(54, c.h / 2, c.w - 70, msg, 15, true, TEXT);
-                } else if let Some(n) = m.current() {
-                    c.hot(Hit(0, 0, w, h, Dismiss(n.id)));
-                    c.label(18, 20, w - 55, &n.app, 12, true, c.accent);
-                    if m.desktop.previews {
-                        c.label(18, 43, w - 36, &n.title, 15, true, TEXT);
-                        c.label(18, 67, w - 36, &n.body, 13, false, MUTED);
-                    } else {
-                        c.label(18, 51, w - 36, "Новое уведомление", 15, true, TEXT);
+                } else {
+                    let now = std::time::Instant::now();
+                    for banner in &m.banners {
+                        let (y, opacity, _) = banner.sample(now);
+                        let n = &banner.notice;
+                        let mut card = Canvas::new(w, 88, s, self.fonts, m.accent, None);
+                        card.language = c.language;
+                        card.base_accent = c.base_accent;
+                        card.card();
+                        card.label(18, 20, w - 55, &n.app, 12, true, card.accent);
+                        if m.desktop.previews {
+                            card.label(18, 43, w - 36, &n.title, 15, true, TEXT);
+                            card.label(18, 67, w - 36, &n.body, 13, false, MUTED);
+                        } else {
+                            card.label(18, 51, w - 36, "Новое уведомление", 15, true, TEXT);
+                        }
+                        card.center(w - 22, 20, "×", 18, MUTED);
+                        let x = ((1. - opacity) * 38.).round() as i32;
+                        let y = y.round() as i32;
+                        c.pix.draw_pixmap(
+                            x * s,
+                            y * s,
+                            card.pix.as_ref(),
+                            &tiny_skia::PixmapPaint {
+                                opacity: opacity.clamp(0., 1.),
+                                ..Default::default()
+                            },
+                            tiny_skia::Transform::identity(),
+                            None,
+                        );
+                        if opacity > 0.25 && m.active.contains_key(&n.id) {
+                            c.hot(Hit(x, y, w - x, 88, Dismiss(n.id)));
+                        }
                     }
-                    c.center(w - 22, 20, "×", 18, MUTED);
+                    c.hits.reverse();
                 }
             }
             _ => {}

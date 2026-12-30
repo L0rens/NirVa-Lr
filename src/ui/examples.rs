@@ -171,3 +171,48 @@ fn frame_cost() {
         println!("{w}x{h} median {} ns p95 {} ns", times[100], times[189]);
     }
 }
+
+#[test]
+fn check_island_stack() {
+    let mut m = Model::new(Config::parse(DEFAULT).unwrap());
+    m.config.theme = Theme::Fireside;
+    m.accent = m.config.theme.accent();
+    let f = Fonts::load(&m.config.font).unwrap();
+    let start = std::time::Instant::now() - std::time::Duration::from_secs(1);
+    m.song_since = Some(start);
+    m.track.title = "KATAMARI".into();
+    m.track.artist = "femtanyl".into();
+    for (id, app, title, body) in [
+        (1, "Telegram", "Избранное", "Ссылка сохранена"),
+        (2, "Nivra", "Снимок экрана", "Скопирован в буфер обмена"),
+        (3, "Steam", "Загрузка завершена", "Можно играть"),
+    ] {
+        m.push(crate::model::Notice {
+            id,
+            app: app.into(),
+            title: title.into(),
+            body: body.into(),
+            expires: None,
+        });
+    }
+    m.sync_banners(start);
+    let v = View {
+        model: &m,
+        fonts: &f,
+        photo: None,
+        workspace: None,
+        phase: 1.,
+        tray_phase: 1.,
+        hover: None,
+    };
+    let (a, hits) = v.render(Kind::Island, "DP", 336, 64, 1);
+    assert_eq!(hits.len(), 1);
+    let (b, hits) = v.render(Kind::Toast, "DP", 356, 280, 1);
+    assert_eq!(hits.len(), 3);
+    if let Some(dir) = std::env::var_os("NIVRA_STACK_PREVIEW") {
+        a.save_png(std::path::Path::new(&dir).join("island.png"))
+            .unwrap();
+        b.save_png(std::path::Path::new(&dir).join("stack.png"))
+            .unwrap();
+    }
+}

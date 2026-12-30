@@ -105,6 +105,7 @@ fn dashboard_blend_preserves_header_and_opacity() {
 }
 
 struct Window {
+    song_phase: f32,
     tab_fade: Option<TabFade>,
     slide: WorkspaceSlide,
     layer: LayerSurface,
@@ -130,6 +131,22 @@ struct Window {
     animate: bool,
     entrance: Option<std::time::Instant>,
     section: Option<usize>,
+}
+// A broad feathered front travels down the wallpaper. Rows outside the
+// moving band are copied without recomputing individual color channels.
+fn wave(progress: f32, row: usize, height: usize) -> f32 {
+    let y = row as f32 / height.max(1) as f32;
+    let v = ((progress - 0.46 * y) / 0.54).clamp(0., 1.);
+    v * v * (3. - 2. * v)
+}
+#[test]
+fn wave_reaches_every_row() {
+    for y in 0..1440 {
+        assert_eq!(wave(0., y, 1440), 0.);
+        assert_eq!(wave(1., y, 1440), 1.);
+        assert!(wave(0.7, y, 1440) >= wave(0.3, y, 1440));
+    }
+    assert!(wave(0.5, 10, 1080) > wave(0.5, 1000, 1080));
 }
 fn theme_mix(motion: u8, elapsed: f32) -> f32 {
     let seconds = match motion {
@@ -213,7 +230,14 @@ pub fn run() -> Result<()> {
         toast: None,
     };
     loop {
-        ev.dispatch(Duration::from_millis(180), &mut shell)?;
+        let idle = Duration::from_millis(180);
+        let wait = shell
+            .app
+            .m
+            .song_since
+            .and_then(|start| Duration::from_millis(2960).checked_sub(start.elapsed()))
+            .map_or(idle, |left| left.min(idle));
+        ev.dispatch(wait, &mut shell)?;
         shell.app.tick();
         shell.sync(&qh);
         shell.draw(&qh)?;
@@ -257,7 +281,7 @@ impl Shell {
             }
             Kind::Island => {
                 layer.set_anchor(Anchor::TOP);
-                layer.set_size(175, 27);
+                layer.set_size(336, 64);
                 layer.set_margin(9, 0, 0, 0);
             }
             Kind::Wallpaper => {
@@ -345,7 +369,7 @@ impl Shell {
                 );
             }
             Kind::Toast => {
-                layer.set_size(356, if self.app.m.toast.is_some() { 54 } else { 88 });
+                layer.set_size(356, if self.app.m.toast.is_some() { 54 } else { 280 });
                 layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
                 layer.set_margin(6, 12, 0, 0);
             }
@@ -361,6 +385,7 @@ impl Shell {
             scale: info.scale_factor.max(1),
             hits: vec![],
             hover: None,
+            song_phase: 0.,
             tab_fade: None,
             slide: Default::default(),
             hovered_at: std::time::Instant::now(),
@@ -471,8 +496,23 @@ impl Shell {
         {
             self.add(qh, output, kind)
         }
+        let now = std::time::Instant::now();
+        if self.app.m.dnd {
+            self.app.m.song_since = None;
+        }
+        let song = self.app.m.song_phase(now).0;
+        let notices = self.app.m.sync_banners(now);
+        for w in &mut self.windows {
+            if w.kind == Kind::Island && w.song_phase != song {
+                w.song_phase = song;
+                w.dirty = true;
+            }
+            if w.kind == Kind::Toast && notices {
+                w.dirty = true;
+            }
+        }
         let toast = (self.app.m.page.is_none()
-            && (self.app.m.toast.is_some() || self.app.m.current().is_some()))
+            && (self.app.m.toast.is_some() || !self.app.m.banners.is_empty()))
         .then_some((self.app.m.toast.is_some(), out.clone()));
         if toast != self.toast {
             self.windows.retain(|w| w.kind != Kind::Toast);
@@ -503,7 +543,7 @@ impl Shell {
             }
             let dirty = match win.kind {
                 Kind::Wallpaper => self.app.background,
-                Kind::Island => self.app.dirty,
+                Kind::Island => self.app.dirty || self.app.dash_dirty,
                 Kind::Bar if self.panel == crate::config::Panel::Rail => self.app.dirty,
                 Kind::Graph | Kind::Clock | Kind::Bar => self.app.dirty || self.app.hud_dirty,
                 Kind::Popup
@@ -560,7 +600,14 @@ impl Shell {
                 && (m.page == Some(Page::Player) || (m.page == Some(Page::Dash) && m.tab == 1))
                 && !(m.track.player.is_empty() && m.track.title.is_empty());
             let bar = win.kind == Kind::Bar && self.panel != crate::config::Panel::Rail;
-            win.dirty |= dirty;
+            let now = std::time::Instant::now();
+            let live = match win.kind {
+                Kind::Toast => m.banners.iter().any(|b| b.sample(now).2),
+                Kind::Island => m.song_phase(now).1,
+                _ => false,
+            };
+            win.dirty |=
+                dirty || live || (win.animate && matches!(win.kind, Kind::Toast | Kind::Island));
             win.animate |= meter && self.app.meter_dirty;
             if win.pending || !(win.dirty || win.animate || win.entrance.is_some()) {
                 continue;
@@ -636,6 +683,17 @@ impl Shell {
                 for px in pix.data_mut().as_chunks_mut::<4>().0 {
                     px.swap(0, 2);
                 }
+                if matches!(win.kind, Kind::Toast | Kind::Island)
+                    && let Ok(region) =
+                        smithay_client_toolkit::compositor::Region::new(&self.compositor)
+                {
+                    for hit in &hits {
+                        region.add(hit.0, hit.1, hit.2, hit.3);
+                    }
+                    win.layer
+                        .wl_surface()
+                        .set_input_region(Some(region.wl_region()));
+                }
                 win.hits = hits;
                 pix
             };
@@ -646,7 +704,23 @@ impl Shell {
                     .filter(|old| old.width() == pix.width() && old.height() == pix.height());
                 if let (Some(base), Some((prior, last))) = (&mut origin, win.previous.take()) {
                     // Continue from the visible blend when another theme interrupts.
-                    blend_body(base.data_mut(), prior.data(), 0, last);
+                    if win.kind == Kind::Wallpaper
+                        && base.width() == prior.width()
+                        && base.height() == prior.height()
+                    {
+                        let stride = base.width() as usize * 4;
+                        let height = base.height() as usize;
+                        for (y, (row, old)) in base
+                            .data_mut()
+                            .chunks_exact_mut(stride)
+                            .zip(prior.data().chunks_exact(stride))
+                            .enumerate()
+                        {
+                            blend_body(row, old, 0, wave(last, y, height));
+                        }
+                    } else {
+                        blend_body(base.data_mut(), prior.data(), 0, last);
+                    }
                 }
                 win.previous = origin.map(|p| (p, 0.));
             }
@@ -690,7 +764,8 @@ impl Shell {
             let len = canvas.len() - shift;
             let dst = &mut canvas[start..start + len];
             let src = &pix.data()[source..source + len];
-            let mut next = sliding
+            let mut next = live
+                || sliding
                 || win.entrance.is_some()
                 || ((bar || hover_motion || app_hover) && phase < 1.)
                 || tray_phase < 1.;
@@ -699,10 +774,29 @@ impl Shell {
                 && old.width() == pix.width()
                 && old.height() == pix.height()
             {
-                let weight = (mix * 256.).round() as u16;
                 let prior = &old.data()[source..source + len];
-                for ((d, &a), &b) in dst.iter_mut().zip(prior).zip(src) {
-                    *d = ((u16::from(a) * (256 - weight) + u16::from(b) * weight + 128) >> 8) as u8;
+                for (y, ((row, prev), new)) in dst
+                    .chunks_exact_mut(stride)
+                    .zip(prior.chunks_exact(stride))
+                    .zip(src.chunks_exact(stride))
+                    .enumerate()
+                {
+                    let u = if win.kind == Kind::Wallpaper {
+                        wave(mix, y, h as usize)
+                    } else {
+                        mix
+                    };
+                    let weight = (u * 256.).round() as u16;
+                    match weight {
+                        0 => row.copy_from_slice(prev),
+                        256 => row.copy_from_slice(new),
+                        _ => {
+                            for ((d, &a), &b) in row.iter_mut().zip(prev).zip(new) {
+                                *d = ((u16::from(a) * (256 - weight) + u16::from(b) * weight + 128)
+                                    >> 8) as u8;
+                            }
+                        }
+                    }
                 }
                 *last = mix;
                 next = true;

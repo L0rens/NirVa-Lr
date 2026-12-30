@@ -173,6 +173,8 @@ impl Controller {
         }
         let playing =
             self.m.page == Some(Page::Player) || self.m.page == Some(Page::Dash) && self.m.tab == 1;
+        self.media
+            .island(self.m.config.panel == crate::config::Panel::Rail && self.m.config.rail.clock);
         self.media.set(
             playing && self.m.desktop.spectrum,
             playing
@@ -255,8 +257,20 @@ impl Controller {
                 return;
             }
             Event::Media(t) => {
+                let changed = self.m.track.title != t.title
+                    || self.m.track.artist != t.artist
+                    || self.m.track.player != t.player;
+                if changed && t.playing && !t.title.trim().is_empty() && !self.m.dnd {
+                    self.m.song_since = Some(Instant::now());
+                } else if !t.playing {
+                    self.m.song_since = None;
+                }
+                let art_changed = self.m.track.art.is_some() != t.art.is_some();
                 self.m.track = t;
-                self.dash_dirty = true;
+                self.dash_dirty |= changed
+                    || art_changed
+                    || matches!(self.m.page, Some(Page::Player | Page::Control))
+                    || (self.m.page == Some(Page::Dash) && self.m.tab == 1);
                 return;
             }
             Event::Thumb(g, i, pix) => {

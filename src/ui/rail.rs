@@ -179,18 +179,69 @@ pub fn draw(
     }
 }
 pub fn island(c: &mut Canvas, m: &Model) {
-    c.surface(0, 0, c.w, c.h, 10, BG, 220);
-    let hot = c.hot(Hit(0, 0, 30, 27, Toggle(Page::Player)));
-    c.center(15, 13, "", 12, if hot { TEXT } else { c.accent });
-    let hot = c.hot(Hit(30, 0, 87, 27, Tab(0)));
+    let phase = m.song_phase(std::time::Instant::now()).0;
+    let width = 175 + (161. * phase).round() as i32;
+    let height = 27 + (37. * phase).round() as i32;
+    let left = (c.w - width) / 2;
+    c.surface(
+        left,
+        0,
+        width,
+        height,
+        10 + (8. * phase) as i32,
+        BG,
+        220 + (25. * phase) as u8,
+    );
+    if phase > 0. {
+        c.hot(Hit(left, 0, width, height, Toggle(Page::Player)));
+        let d = height - 12;
+        if let Some(art) = m.track.art.as_deref() {
+            c.image(left + 6, 6, d, d, art);
+        } else {
+            c.center(left + 6 + d / 2, height / 2, "", 16, c.accent);
+        }
+        let start = left + d + 16;
+        let space = width - d - 34;
+        let two = height >= 48;
+        c.label(
+            start,
+            if two { height / 2 - 10 } else { height / 2 },
+            space,
+            &m.track.title,
+            15,
+            true,
+            TEXT,
+        );
+        if two {
+            c.label(
+                start,
+                height / 2 + 10,
+                space,
+                &m.track.artist,
+                13,
+                false,
+                c.accent,
+            );
+        }
+        return;
+    }
+    let x = left;
+    let hot = c.hot(Hit(x, 0, 30, 27, Toggle(Page::Player)));
+    c.center(x + 15, 13, "", 12, if hot { TEXT } else { c.accent });
+    let hot = c.hot(Hit(x + 30, 0, 87, 27, Tab(0)));
     let date = format!(
         "{}  {}",
         DAYS[m.clock.weekday().num_days_from_monday() as usize],
         m.clock.format("%d.%m")
     );
-    let song = m.stats.music.trim_matches([' ', '·']);
+    let song = if m.track.title.is_empty() {
+        m.stats.music.as_str()
+    } else {
+        m.track.title.as_str()
+    };
+    let song = song.trim_matches([' ', '·']);
     c.label(
-        33,
+        x + 33,
         13,
         80,
         if song.is_empty() { &date } else { song },
@@ -198,10 +249,10 @@ pub fn island(c: &mut Canvas, m: &Model) {
         false,
         if hot { c.accent } else { TEXT },
     );
-    c.rect(117, 7, 1, 13, 0, LINE);
-    let hot = c.hot(Hit(118, 0, 57, 27, Toggle(Page::Calendar)));
+    c.rect(x + 117, 7, 1, 13, 0, LINE);
+    let hot = c.hot(Hit(x + 118, 0, 57, 27, Toggle(Page::Calendar)));
     c.center(
-        146,
+        x + 146,
         13,
         &m.clock.format("%H:%M").to_string(),
         12,
