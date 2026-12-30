@@ -73,3 +73,35 @@
     color: @button@ !important;
   }
 }
+
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  /* Zen Library inherits toolbar text over a transparent panel. */
+  #main-window zen-library {
+    --toolbar-color-scheme: @scheme@ !important;
+    color-scheme: @scheme@ !important;
+    color: @text@ !important;
+  }
+  #main-window #zen-library-panel {
+    background: @main@ !important;
+    color: @text@ !important;
+  }
+  #main-window #zen-library-side,
+  #main-window zen-library .zen-library-search-box {
+    background: @main-elevated@ !important;
+    color: @text@ !important;
+  }
+  #main-window zen-library .zen-library-search-box:focus-within {
+    outline: 2px solid @button@ !important;
+  }
+  #main-window zen-library .zen-library-search-box input::placeholder {
+    color: @text@ !important;
+    opacity: 1 !important;
+  }
+  #main-window #zen-library-side .zen-library-tab[active]::before {
+    background: @main@ !important;
+    box-shadow: inset 0 -3px @button@ !important;
+  }
+  #main-window #zen-library-side .zen-library-tab:hover {
+    color: @button@ !important;
+  }
+}

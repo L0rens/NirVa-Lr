@@ -99,6 +99,7 @@ for path, line in [
     path.write_text(line + "\n" + data if path.suffix == ".css" else data + "\n" + line + "\n")
 p = pal[name]
 css = (repo / "zen/browser.css").read_text()
+css = css.replace("@scheme@", "dark" if name in {"Fireside", "Sumire", "Momo"} else "light")
 for key in ("main","text","highlight","main-elevated","button"):
     css = css.replace("@" + key + "@", "#" + p[key])
 (chrome / "nivra-zen.css").write_text(css)
