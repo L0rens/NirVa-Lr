@@ -3,6 +3,15 @@ set -euo pipefail
 cd "$(dirname -- "$0")"
 theme=/usr/share/sddm/themes/nivra
 case ${1:---preview} in
+    --audio-status)
+        sudo journalctl -b --no-pager _SYSTEMD_UNIT=sddm.service + _UID="$(id -u sddm)" |
+            grep -Ei 'Nivra.*Ember|Ember.qml|qt.multimedia|PulseAudio|audio output|pipewire|soundeffect' | tail -25 || true
+        exit 0;;
+    --fix-audio)
+        cmp -s "$theme/Main.qml" "$theme/Main.with-intro" || { echo "Не найдена активная заставка Nivra"; exit 1; }
+        sudo install -m644 -t "$theme" sddm/{Ember.qml,Intro.qml}
+        echo "Обновлены только файлы заставки. SDDM не перезапускался."
+        set -- --preview;;
     --setup)
         if [[ ! -f /usr/lib/qt6/qml/QtMultimedia/qmldir ]]; then
             sudo pacman -S --needed qt6-multimedia-ffmpeg

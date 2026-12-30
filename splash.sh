@@ -29,7 +29,7 @@ if [[ ${1:-} == --retire ]]; then
     echo "Старая заставка и мелодия после входа отключены"
     exit 0
 fi
-if [[ ${1:-} == --early || ${1:-} == --undo-early ]]; then
+if [[ ${1:-} == --quiet || ${1:-} == --undo-quiet || ${1:-} == --early || ${1:-} == --undo-early ]]; then
     exec sudo /usr/bin/python3 -I plymouth/early.py "$1"
 fi
 if [[ ${1:-} == --refresh-fireside ]]; then

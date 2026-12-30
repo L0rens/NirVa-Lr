@@ -73,7 +73,8 @@ FocusScope {
     }
     Loader {
         id: music
-        active: intro.Window.window && intro.Window.window.active && !intro.closing
+        active: !intro.closing && Qt.application.screens.length > 0 && (Qt.application.screens.length === 1 || intro.Screen.name === Qt.application.screens[0].name)
+        onStatusChanged: if (status === Loader.Error) console.warn("Nivra Ember: module failed")
         source: "Ember.qml"
     }
     Component.onCompleted: forceActiveFocus()

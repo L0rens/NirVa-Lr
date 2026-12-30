@@ -5,7 +5,10 @@ import os, re, sys, tempfile
 FLAGS = b" plymouth.use-simpledrm=1 plymouth.splash-delay=0"
 
 
-def edit(data, undo=False, retire=False):
+QUIET = b" loglevel=4 systemd.show_status=error rd.systemd.show_status=error rd.udev.log_level=err udev.log_level=err"
+
+
+def edit(data, undo=False, retire=False, quiet=None):
     lines = data.splitlines(keepends=True)
     options = [i for i, line in enumerate(lines) if re.match(rb"^options[ \t]+", line)]
     if len(options) != 1 or not any(line.split() == [b"linux", b"/vmlinuz-linux"] for line in lines):
@@ -13,7 +16,23 @@ def edit(data, undo=False, retire=False):
     i = options[0]
     line = lines[i].rstrip(b"\r\n")
     ending = lines[i][len(line):]
-    if retire:
+    if quiet is not None:
+        if b'"' in line or b"'" in line or b"\0" in data:
+            raise SystemExit("Нестандартные options")
+        if line.endswith(QUIET):
+            if quiet:
+                return data
+            line = line[:-len(QUIET)]
+        elif not quiet:
+            raise SystemExit("Нет параметров тихой загрузки Nivra")
+        else:
+            keys = {arg.split(b"=")[0] for arg in QUIET.split()}
+            if any(arg.split(b"=")[0] in keys for arg in line.split()):
+                raise SystemExit("Есть свои настройки журнала. Изменений нет.")
+            if b"quiet" not in line.split():
+                raise SystemExit("Ожидается профиль Arch с quiet")
+            line += QUIET
+    elif retire:
         if b'"' in line or b"'" in line or b"\0" in data:
             raise SystemExit("Нестандартные options. Изменений нет.")
         for flag in [b"splash", *FLAGS.split()]:
@@ -33,7 +52,7 @@ def edit(data, undo=False, retire=False):
 
 
 def main():
-    if sys.argv[1:] not in (["--early"], ["--undo-early"], ["--retire"]):
+    if sys.argv[1:] not in (["--early"], ["--undo-early"], ["--retire"], ["--quiet"], ["--undo-quiet"]):
         raise SystemExit("Укажи --early или --undo-early")
     var = Path("/sys/firmware/efi/efivars/LoaderEntrySelected-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f")
     if not var.exists():
@@ -45,7 +64,8 @@ def main():
     if not entry.is_file() or entry.is_symlink():
         raise SystemExit(f"Нет обычного файла {entry}")
     old = entry.read_bytes()
-    new = edit(old, sys.argv[1] == "--undo-early", sys.argv[1] == "--retire")
+    new = edit(old, sys.argv[1] == "--undo-early", sys.argv[1] == "--retire",
+               {"--quiet": True, "--undo-quiet": False}.get(sys.argv[1]))
     if new == old:
         print("Изменения не нужны")
         return
