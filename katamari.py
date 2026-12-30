@@ -73,20 +73,34 @@ def sound(freq):
   v=int(3100*min(1,u*600)*exp(-32*u)*(sin(q)+.37*sin(2.07*q)+.24*sin(4*q)))
   a.extend([v,v])
  return a.tobytes()
-def dialog(title,msg):
- d=p.Surface((308,142),p.SRCALPHA)
- rect(d,(0,0,0,52),(4,6,304,136),0,13)
- rect(d,panel,(0,0,304,136),0,12)
- rect(d,edge,(0,0,304,136),2,12)
- line(d,edge,(1,35),(302,35))
- text(d,'✦  Nivra   /   '+title,14,8,14,accent,True)
- text(d,'×',276,3,21,fg)
- polygon(d,accent,[(21,85),(39,52),(57,85)])
- text(d,'!',35,60,19,bg,True)
- text(d,msg,70,53,16,fg,True)
- text(d,'KATAMARI.exe    •    0x00FF',70,77,12,muted)
- rect(d,accent,(199,100,90,25),0,7)
- text(d,'RETRY',220,104,12,bg,True)
+def dialog(title,msg,classic):
+ d=p.Surface((414,158),p.SRCALPHA)
+ ink=p.Color('#292330')
+ paper=p.Color('#fffdfa').lerp(accent,.06)
+ rim=bg.lerp(accent,.48)
+ rect(d,(0,0,0,90),(4,5,410,153),0,6)
+ rect(d,rim,(0,0,410,153),0,5)
+ for y in range(2,29):
+  line(d,bg.lerp(accent,.28*(1-y/29)),(3,y),(406,y))
+ rect(d,paper,(5,29,400,119))
+ rect(d,paper.lerp(rim,.15),(5,106,400,42))
+ text(d,'Nivra  —  '+title,10,5,14,fg,True)
+ rect(d,'#be3d3a',(360,2,43,21),0,3)
+ text(d,'×',374,0,17,'white',True)
+ circle(d,'#bd3636',(39,67),18)
+ for z in (-1,1):line(d,'white',(32,67-z*7),(46,67+z*7),4)
+ text(d,msg,72,45,15,ink,True)
+ text(d,'KATAMARI.exe  •  Exception 0xC0000005',72,70,14,ink)
+ rect(d,paper,(300,114,91,26),0,3)
+ rect(d,rim,(300,114,91,26),2,3)
+ text(d,'OK',335,118,14,ink)
+ if classic:
+  rect(d,'#cacaca',(0,0,410,153),3)
+  rect(d,'#33225c',(3,3,404,24))
+  text(d,title,9,5,14,'white',True)
+  rect(d,'#cacaca',(381,5,22,19))
+  text(d,'×',385,3,16,ink,True)
+  line(d,'white',(301,115),(389,115),2)
  return d
 def setup(name):
  global theme,bg,fg,accent,panel,edge,muted,tiles,fx,pcm
@@ -95,9 +109,10 @@ def setup(name):
  bg,fg,accent=[p.Color('#'+i) for i in (b,f,a)]
  panel=bg.lerp(fg,.055);edge=bg.lerp(accent,.63);muted=bg.lerp(fg,.72)
  tiles=[]
- for d in [dialog('Audio','Buffer overflow'),dialog('System','Signal lost'),dialog('Kernel','Stack overflow'),dialog('Memory','Out of memory')]:
+ for j in range(8):
+  d=dialog(['Audio','System','Kernel','Memory'][j%4],['Audio buffer overflow','Signal lost','Stack overflow','Out of memory'][j%4],j>=4)
   pixels=bytearray(p.image.tobytes(d.premul_alpha(),'BGRA'))
-  tiles.append(cairo.ImageSurface.create_for_data(pixels,cairo.FORMAT_ARGB32,308,142))
+  tiles.append(cairo.ImageSurface.create_for_data(pixels,cairo.FORMAT_ARGB32,414,158))
  pcm=sound(hz);fx=p.mixer.Sound(buffer=pcm)
 
 # Estimate the phase of the 170 BPM grid from attacks, then snap individual
@@ -119,62 +134,69 @@ setup(preset())
 p.mixer.music.load(audio,'wav')
 p.mixer.music.set_volume(.7)
 t=0
+# Musical time interpolated between detected attacks. Each phrase owns
+# its trails, so old windows remain pinned until the next cut.
+beats=[a for a,k,extra,v in events if not extra]
 def paint(c,width,height,t,monitor):
  c.set_operator(cairo.OPERATOR_CLEAR);c.paint();c.set_operator(cairo.OPERATOR_OVER)
+ i=bisect_right(beats,t)-1
+ if i<0:return
+ span=beats[i+1]-beats[i] if i+1<len(beats) else step/100
+ beat=i+min(1,(t-beats[i])/span)
  c.scale(width/1280,height/720)
- if monitor%2:c.translate(1280,0);c.scale(-1,1)
- def stamp(x,y,size,alpha,kind):
-  c.save();c.translate(x,y)
-  c.scale(-size if monitor%2 else size,size)
-  c.set_source_surface(tiles[kind%4],-154,-71)
-  c.paint_with_alpha(alpha);c.restore()
- for idx in range(bisect_right(times,t-1.1),bisect_right(times,t)):
-  start,k,extra,intensity=events[idx]
-  age=t-start
-  quiet=87.6<start<96
-  mode=(k//8+monitor)%6
-  storm=not quiet and k>=8 and (k%16>=12 or 57.9<start<62)
-  if storm:mode=6
-  side=1 if k%2 else -1
-  life=.32 if extra else (.78 if quiet else .62+.34*intensity)
-  if age>=life:continue
-  n=1 if quiet or k<4 else (4 if extra else 12+int(10*intensity))
-  fade=min(1,(life-age)/.19)
-  for j in range(n):
-   dt=age-j*.011
-   if dt<0:break
-   u=j/max(1,n-1)
-   q=(k%4)/3
-   if quiet or k<4:x,y=640,360
-   elif mode==6:
-    x=158+((k%4)*187)+295*u
-    y=128+430*u if (k//4)%2==0 else 590-430*u
-   elif mode==0:x,y=640+side*(490-800*u),130+460*u
-   elif mode==1:x,y=160+960*u,360+side*185*sin(tau*u+q*pi)
-   elif mode==2:x,y=640+side*(520-465*u),135+450*q
-   elif mode==3:x,y=210+860*q,360+side*(280-530*u)
-   elif mode==4:x,y=640+side*(470-470*u),360+(1 if k%4<2 else -1)*(250-250*u)
-   else:x,y=170+940*u,150+410*abs(2*u-1)
-   if extra:x,y=1280-x,720-y
-   boost=1+.32*exp(-dt*21)
-   size=(.76+.17*u)*boost*(.73 if extra else 1)
-   if n==1:size=boost
-   if not storm:
-    x+=side*dt*42
-    y+=dt*dt*86
-   stamp(x,y,size,fade*(.9+.1*u),k+int(extra))
-   if j==n-1 and intensity>.68 and dt<.13:
-    for band in (-34,12,39):
-     c.save()
-     c.rectangle(x-165,y+band,330,7)
-     c.clip()
-     stamp(x+side*19,y,size,fade,k+int(extra))
-     c.restore()
- if t<3:
-  c.set_source_rgba(0,0,0,.8);c.rectangle(443,655,394,36);c.fill()
-  c.set_source_rgb(1,.95,.88);c.set_font_size(15);c.move_to(465,679)
-  c.show_text('ESC   exit      SPACE   pause      M   FX      T   theme')
-
+ def stamp(x,y,kind,size=1,angle=0):
+  c.save()
+  c.translate(round(1280-x if monitor%2 else x),round(y))
+  if angle:c.rotate(angle)
+  c.scale(size,size)
+  c.set_source_surface(tiles[kind%4+era],-207,-79)
+  if not angle:c.get_source().set_filter(cairo.FILTER_FAST)
+  c.rectangle(-207,-79,414,158);c.fill();c.restore()
+ era=4 if (i//64)%2 else 0
+ hit=bisect_right(times,t)-1
+ age=t-times[hit]
+ pulse=exp(-19*age)*(.35+.65*events[hit][3])
+ section=i//8
+ mode=(0,1,2,3,4,1,5,2,6,3,1,7,2,5,4,7)[(section+3*(section//16))%16]
+ b=beat%8
+ if 87.6<t<96 or i<4:
+  stamp(640,360,i,1+.07*pulse)
+  return
+ if i<8:b=beat-4
+ if mode==0:
+  for m,(x,y) in enumerate([(610,320),(874,200),(85,70),(210,440)]):
+   for j in range(min(16,int((b-m)*3.25)+1) if b>=m else 0):
+    stamp(x+j*19,y+j*18,m)
+ elif mode in (1,2,3,4):
+  # Stagger the entrances, then cut to a new pair every four beats.
+  u=b%4
+  for m in range(3):
+   if u<m:continue
+   for j in range(min(31,1+int((u-m)*11))):
+    v=j/30
+    if mode==1:x,y=130+700*v+225*m,85+515*v-110*m
+    elif mode==2:x,y=130+1010*v,355+210*sin(tau*v+m*pi*.66)
+    elif mode==3:x,y=180+420*m+105*sin(pi*v),90+540*v
+    else:x,y=635+430*cos(pi*v+m*2.1),360+245*sin(pi*v+m*2.1)
+    if int(b//4):x=1280-x
+    if mode==3 and m==1:y=720-y
+    stamp(x,y,m+i//4,.83 if mode==3 else .94)
+ elif mode==5:
+  for j in range(14):
+   u=(b*1.6+j)%14/14
+   stamp(640+(j%5-2)*310*u,360+((j*7)%9-4)*105*u,j,.22+1.55*u*u,.12*sin(j+b))
+ elif mode==6:
+  for j in range(int(b%4*10)+1):
+   stamp(170+j*24,145+390*abs(sin(j*.115)),j//10,.81)
+  for j in range(5):
+   stamp(170+((hit-j)*281)%950,100+((hit-j)*137)%520,hit-j,.79)
+ else:
+  for m in range(2):
+   for j in range(24):
+    v=(j+int(b*12))%48
+    stamp(100+v*23,360+(1-2*m)*225*sin(v*pi/24),m,.83)
+ if events[hit][2] and age<.12 or i%8==7 and age<.22:
+  stamp(640,360,hit,1.15+.22*pulse)
 import gi,signal
 gi.require_version('Gtk','3.0')
 gi.require_version('Gdk','3.0')
