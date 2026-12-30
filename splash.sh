@@ -8,12 +8,42 @@ if [[ ${1:-} == --status ]]; then
     echo "Тема Plymouth"
     sudo plymouth-set-default-theme
     echo "Содержимое initramfs-linux.img"
-    sudo lsinitcpio /boot/initramfs-linux.img | grep -E 'plymouth/themes/.*(plymouth|script|fireside.png|mark.png)$|nvidia[_-]drm.ko' || echo "Совпадений нет"
+    sudo lsinitcpio /boot/initramfs-linux.img | grep -E 'plymouth/themes/.*(plymouth|script|fireside.png|mark.png|snow.png)$|nvidia[_-]drm.ko' || echo "Совпадений нет"
     echo "Запуск Plymouth"
     sudo journalctl -b -u plymouth-start.service -u plymouth-quit.service --no-pager -n 12
     exit 0
 fi
 mountpoint -q /boot || fail "Проверь монтирование /boot"
+if [[ ${1:-} == --refresh-fireside ]]; then
+    [[ $(sudo plymouth-set-default-theme) == nivra ]] || fail "Тема nivra не активна"
+    grep -qw splash /proc/cmdline || fail "Нет splash"
+    sudo test -s /boot/initramfs-linux.img || fail "Нет initramfs-linux.img"
+    sudo test -s /boot/vmlinuz-linux || fail "Нет vmlinuz-linux"
+    theme=/usr/share/plymouth/themes/nivra
+    sudo test -s "$theme/nivra.plymouth" || fail "Тема не установлена"
+    sudo install -d /var/backups
+    backup=$(sudo mktemp -d /var/backups/nivra-XXXXXX)
+    echo "Копия темы и образа: $backup"
+    sudo cp -a "$theme" /boot/initramfs-linux.img "$backup/"
+    sudo install -m644 assets/marks/Fireside.png "$theme/mark.png"
+    sudo install -m644 assets/Fireside-4k.png "$theme/fireside.png"
+    sudo install -m644 plymouth/snow.png "$theme/snow.png"
+    sudo install -m644 plymouth/fireside.script "$theme/nivra.script"
+    verify_image() {
+        local files asset
+        files=$(sudo lsinitcpio /boot/initramfs-linux.img) || return 1
+        for asset in nivra.script nivra.plymouth fireside.png mark.png snow.png; do
+            grep -Fq "plymouth/themes/nivra/$asset" <<<"$files" || return 1
+        done
+    }
+    if ! sudo mkinitcpio -p linux || ! verify_image; then
+        sudo cp "$backup/initramfs-linux.img" /boot/initramfs-linux.img
+        sudo cp -a "$backup/nivra/." "$theme/"
+        fail "Ошибка сборки или проверки. Предыдущий образ восстановлен."
+    fi
+    echo "Nivra Fireside · снег и логотип в образе"
+    exit 0
+fi
 sudo test -s /boot/initramfs-linux-lts.img
 sudo test -s /boot/vmlinuz-linux-lts
 sudo test -s /boot/loader/entries/arch-lts.conf

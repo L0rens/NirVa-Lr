@@ -41,14 +41,38 @@ for (i = 0; i < 3; i++) {
     dots[i] = Sprite(dot.Scale(Math.Int(12*scale), Math.Int(36*scale)));
     dots[i].SetOpacity(0);
 }
+flake = Image("snow.png");
+sw = Window.GetWidth();
+sh = Window.GetHeight();
+for (i = 0; i < 3; i++) {
+    side = Math.Int((4+i*2)*scale);
+    if (side < 2) side = 2;
+    sizes[i] = flake.Scale(side, side);
+}
+for (i = 0; i < 54; i++) {
+    depth[i] = i - 3*Math.Int(i/3);
+    snow[i] = Sprite(sizes[depth[i]]);
+    snow[i].SetOpacity(0);
+    xpos[i] = Window.GetX() + sw*(i*0.618034 - Math.Int(i*0.618034));
+    ypos[i] = sh*(i*0.414214 - Math.Int(i*0.414214));
+}
 t = 0;
 fun refresh() {
     global.t += 0.02;
     p = global.t;
     if (p > 1) p = 1;
     p = p*p*(3-2*p);
-    global.art.SetOpacity(0.31*p);
-    global.mark.SetPosition(global.cx-global.size/2, global.cy-(111-18*(1-p))*global.scale, 2);
+    if (global.t < 1.03) global.art.SetOpacity(0.31*p);
+    for (k = 0; k < 54; k++) {
+        z = global.depth[k];
+        y = global.ypos[k] + global.t*(17+11*z)*global.scale;
+        span = global.sh+20;
+        y = Window.GetY()+y-span*Math.Int(y/span)-10;
+        x = global.xpos[k]+global.scale*(13+5*z)*Math.Sin(k*1.7+global.t*0.72);
+        global.snow[k].SetPosition(Math.Int(x),Math.Int(y),2);
+        if (global.t < 1.03) global.snow[k].SetOpacity(p*(0.31+0.20*z));
+    }
+    global.mark.SetPosition(global.cx-global.size/2, global.cy-(111-18*(1-p))*global.scale, 3);
     global.mark.SetOpacity(p);
     global.title.SetPosition(global.cx-global.title.GetWidth()/2, global.cy+52*global.scale, 3);
     global.title.SetOpacity(p*p);
