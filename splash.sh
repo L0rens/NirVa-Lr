@@ -14,6 +14,9 @@ if [[ ${1:-} == --status ]]; then
     exit 0
 fi
 mountpoint -q /boot || fail "Проверь монтирование /boot"
+if [[ ${1:-} == --early || ${1:-} == --undo-early ]]; then
+    exec sudo /usr/bin/python3 -I plymouth/early.py "$1"
+fi
 if [[ ${1:-} == --refresh-fireside ]]; then
     [[ $(sudo plymouth-set-default-theme) == nivra ]] || fail "Тема nivra не активна"
     grep -qw splash /proc/cmdline || fail "Нет splash"
