@@ -132,15 +132,17 @@ pub fn draw(c: &mut Canvas, m: &Model) {
             );
             switch!(247, "Размытие", blur);
             switch!(294, "Тени окон", shadows);
-            switch!(341, "Аудиоспектр в плеере", spectrum);
+            switch!(339, "Аудиоспектр в плеере", spectrum);
+            switch!(383, "Nivra Ambient · частицы на обоях", ambient);
             c.button(
                 Hit(
-                    30,
-                    375,
-                    242,
-                    37,
+                    260,
+                    14,
+                    157,
+                    38,
                     EditDesktop(Desktop {
                         motion: 0,
+                        ambient: false,
                         blur: false,
                         shadows: false,
                         spectrum: false,
@@ -159,6 +161,7 @@ pub fn draw(c: &mut Canvas, m: &Model) {
                 "Показывать текст во всплывающих уведомлениях",
                 previews
             );
+            switch!(233, "Nivra Sounds · системные звуки", sounds);
             for (i, (s, a)) in [
                 ("Панель и часы", Toggle(Page::PanelSettings)),
                 ("Рабочие столы и мониторы", Tab(3)),
@@ -169,8 +172,8 @@ pub fn draw(c: &mut Canvas, m: &Model) {
             .into_iter()
             .enumerate()
             {
-                let y = 235 + 41 * i as i32;
-                let hot = c.hot(Hit(23, y - 19, 586, 39, a));
+                let y = 269 + 35 * i as i32;
+                let hot = c.hot(Hit(23, y - 17, 586, 34, a));
                 c.label(32, y, 430, s, 15, true, if hot { c.accent } else { TEXT });
                 c.center(578, y, "→", 19, c.accent);
             }

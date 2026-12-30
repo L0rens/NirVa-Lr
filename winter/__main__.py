@@ -25,7 +25,7 @@ link=home/'.local/share/icons/NivraWinter'
 link.parent.mkdir(parents=True,exist_ok=True)
 if not link.exists() and not link.is_symlink():link.symlink_to(icons)
 (units/unit).write_text("""[Unit]
-Description=Nivra Fireside snow and cursors
+Description=Nivra Ambient and Fireside cursor
 PartOf=graphical-session.target
 After=nivra-panel.service
 [Service]
@@ -40,4 +40,4 @@ ctl('daemon-reload');ctl('enable','--now',unit)
 import time
 time.sleep(1)
 ctl('is-active',unit)
-print('Nivra Winter · включается с Fireside')
+print('Nivra Ambient · 6 тем')

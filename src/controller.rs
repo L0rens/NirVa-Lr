@@ -1,3 +1,4 @@
+mod sounds;
 use crate::services::dj::Request;
 use crate::{
     config::Config,
@@ -7,6 +8,7 @@ use crate::{
 };
 use anyhow::Result;
 use chrono::Timelike;
+use sounds::{Cue, Sounds};
 use std::{
     sync::mpsc::Sender,
     time::{Duration, Instant},
@@ -14,6 +16,7 @@ use std::{
 use tiny_skia::Pixmap;
 
 pub struct Controller {
+    sounds: Sounds,
     prepare: Sender<(u64, Config)>,
     requested: Option<crate::config::Theme>,
     generation: u64,
@@ -84,6 +87,7 @@ impl Controller {
             }
         });
         Ok(Self {
+            sounds: Sounds::new(&m),
             prepare,
             requested: None,
             generation: 0,
@@ -128,6 +132,7 @@ impl Controller {
         self.appearance = self.appearance.wrapping_add(1);
         self.background = true;
         if !reindex {
+            self.sounds.play(&self.m, Cue::ThemeChange);
             return Ok(());
         }
         let tx = self.tx.clone();
@@ -143,6 +148,7 @@ impl Controller {
         }
     }
     pub fn tick(&mut self) {
+        self.sounds.poll(&self.m);
         let now = Instant::now();
         if self
             .m
@@ -326,6 +332,9 @@ impl Controller {
             }
             Event::Apps(apps) => self.m.index(apps),
             Event::Notice(n) => {
+                if !self.m.active.contains_key(&n.id) {
+                    self.sounds.play(&self.m, Cue::Notice);
+                }
                 if let Some(id) = self.m.push(n) {
                     self.close(id, 2)
                 }
@@ -471,7 +480,11 @@ impl Controller {
             ApplyDesktop => {
                 match self.m.draft.save() {
                     Ok(backend) => {
+                        let enabled = !self.m.desktop.sounds && self.m.draft.sounds;
                         self.m.desktop = self.m.draft;
+                        if enabled {
+                            self.sounds.play(&self.m, Cue::Start);
+                        }
                         if !self.m.desktop.spectrum {
                             self.m.spectrum = [0.; 32];
                         }

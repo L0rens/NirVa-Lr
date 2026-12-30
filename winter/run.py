@@ -4,17 +4,21 @@ import gi,cairo
 gi.require_version('Gtk','3.0')
 gi.require_version('GtkLayerShell','0.1')
 from gi.repository import Gtk,Gdk,GLib,GtkLayerShell as L
-from flakes import draw
+from flakes import ambient
 home=Path.home()
 data=Path(os.getenv('XDG_DATA_HOME',home/'.local/share'))/'nivra'
 config=Path(os.getenv('XDG_CONFIG_HOME',home/'.config'))
-def fireside():
+def preset():
  try:s=(data/'preset').read_text().strip().lower()
  except OSError:s=''
  if s in ('','config'):
   try:s=tomllib.loads((config/'hypr/nivra.toml').read_text()).get('theme','').lower()
-  except (OSError,ValueError):return False
- return s=='fireside'
+  except (OSError,ValueError):return ''
+ return s
+def enabled():
+ try:settings=json.loads((config/'hypr/nivra-desktop.json').read_text())
+ except (OSError,ValueError):return True
+ return isinstance(settings,dict) and settings.get('ambient',True) and settings.get('motion',1)!=0
 def cmd(*args):
  try:return sp.run(args,text=True,capture_output=True,timeout=3).stdout.strip()
  except (OSError,sp.TimeoutExpired):return ''
@@ -25,7 +29,7 @@ def setcursor(name):
  if gtk:cmd('gsettings','set','org.gnome.desktop.interface','cursor-theme',name)
 def paint(win,c,i):
  c.set_operator(cairo.OPERATOR_CLEAR);c.paint();c.set_operator(cairo.OPERATOR_OVER)
- draw(c,win.get_allocated_width(),win.get_allocated_height(),time.monotonic()-start,i)
+ ambient(c,win.get_allocated_width(),win.get_allocated_height(),time.monotonic()-start,i,active)
  return True
 def rebuild(*args):
  for w in windows:w.destroy()
@@ -71,20 +75,23 @@ def update_timer():
   timer=0
 
 def sync():
- global active,gtk,old,size,probing,paused
- new=fireside()
- if new!=active:
-  active=new
-  paused=False
-  if new:
+ global active,gtk,old,size,probing,paused,winter
+ theme=preset()
+ if winter!=(theme=='fireside'):
+  winter=theme=='fireside'
+  if winter:
    gtk=get('cursor-theme')
    old=os.getenv('HYPRCURSOR_THEME') or os.getenv('XCURSOR_THEME') or gtk or 'Adwaita'
    size=os.getenv('HYPRCURSOR_SIZE') or os.getenv('XCURSOR_SIZE') or get('cursor-size') or '24'
    setcursor('NivraWinter')
-  else:
-   restore()
-  rebuild()
-  update_timer()
+  else:restore()
+ new=theme if theme in ('fireside','sakura','momiji','sumire','momo','asa') and enabled() else ''
+ if new!=active:
+  rebuild_needed=bool(new)!=bool(active)
+  active=new
+  if rebuild_needed:
+   rebuild()
+   update_timer()
  if active and not probing and os.getenv('HYPRLAND_INSTANCE_SIGNATURE'):
   probing=True
   threading.Thread(target=probe,daemon=True).start()
@@ -96,7 +103,7 @@ def tick():
  for w in windows:w.queue_draw()
  return True
 paused=False;probing=False;timer=0
-windows=[];active=False;start=time.monotonic()
+windows=[];winter=False;active='';start=time.monotonic()
 display=Gdk.Display.get_default()
 if not L.is_supported():sys.exit('Требуется Wayland с layer-shell')
 for event in ('monitor-added','monitor-removed'):display.connect(event,rebuild)
@@ -104,4 +111,4 @@ GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,Gtk.main_quit)
 GLib.timeout_add_seconds(1,sync)
 try:sync();Gtk.main()
 finally:
- if active:restore()
+ if winter:restore()

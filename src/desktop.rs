@@ -25,6 +25,8 @@ pub struct Desktop {
     pub spectrum: bool,
     pub previews: bool,
     pub quiet: bool,
+    pub sounds: bool,
+    pub ambient: bool,
 }
 impl Default for Desktop {
     fn default() -> Self {
@@ -49,6 +51,8 @@ impl Default for Desktop {
             spectrum: true,
             previews: true,
             quiet: false,
+            sounds: true,
+            ambient: true,
         }
     }
 }
