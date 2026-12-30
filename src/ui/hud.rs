@@ -203,50 +203,14 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
                 c.center(x + 21, y, icon, 17, c.accent);
                 c.label(x + 46, y, 154, name, 15, true, TEXT);
             }
-            for (i, (icon, key, value)) in [
-                (if m.stats.mute { "" } else { "" }, "vol", m.stats.volume),
-                ("", "lux", m.stats.light),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let y = 274 + i as i32 * 51;
-                if value.is_none() {
-                    let (action, glyph, text) = if i == 0 {
-                        (Mixer, "", "Открыть микшер")
-                    } else {
-                        (Lesson(tour::HELP), "", "Сочетания клавиш")
-                    };
-                    let hot = c.hot(Hit(412, y - 19, 410, 38, action));
-                    c.center(432, y, glyph, 17, c.accent);
-                    c.label(
-                        457,
-                        y,
-                        330,
-                        text,
-                        15,
-                        false,
-                        if hot { c.accent } else { TEXT },
-                    );
-                    c.center(804, y, "→", 18, MUTED);
-                    continue;
-                }
-                c.center(432, y, icon, 19, c.accent);
-                if i == 0 {
-                    c.hot(Hit(412, y - 19, 40, 38, Adjust("mute")));
-                }
-                c.rect(463, y - 4, 300, 8, 4, LINE);
-                if let Some(v) = value {
-                    let fill = v.min(100) as i32 * 3;
-                    c.rect(463, y - 4, fill, 8, 4, c.accent);
-                    c.rect(455 + fill, y - 8, 16, 16, 8, TEXT);
-                    for j in 0..=100 {
-                        c.hot(Hit(462 + j * 3, y - 17, 3, 34, Set(key, j as u8)));
-                    }
-                    c.center(805, y, &format!("{v}%"), 14, TEXT);
-                } else {
-                    c.center(805, y, "Нет", 12, MUTED)
-                }
+            let y = 294;
+            if let Some(v) = m.stats.volume {
+                c.center(432, y, if m.stats.mute { "" } else { "" }, 19, c.accent);
+                c.hot(Hit(412, y - 19, 40, 38, Adjust("mute")));
+                volume_track(c, 463, y, 300, v, c.accent);
+                c.center(805, y, &format!("{v}%"), 14, TEXT);
+            } else {
+                c.button(Hit(412, y - 19, 410, 38, Mixer), "Открыть микшер", false);
             }
         }
         1 => {
@@ -626,60 +590,13 @@ pub fn control(c: &mut Canvas, m: &Model) {
         c.center(x, 193, &format!("{val:.0}%"), 15, TEXT);
         c.center(x, 252, key, 13, col)
     }
-    for (i, (name, v, desc, k, less, more, ink)) in [
-        (
-            "VOL",
-            s.volume,
-            s.volume(),
-            "vol",
-            "quieter",
-            "louder",
-            0xbb9aff,
-        ),
-        (
-            "LUX",
-            s.light,
-            percent(s.light),
-            "lux",
-            "dimmer",
-            "brighter",
-            0xffd989,
-        ),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let y = 297 + 46 * i as i32;
-        c.hot(Hit(
-            15,
-            y - 16,
-            52,
-            32,
-            Adjust(if i == 0 { "mute" } else { "brighter" }),
-        ));
-        c.label(20, y, 46, name, 14, true, ink);
-        c.button(Hit(66, y - 15, 30, 30, Adjust(less)), "-", false);
-        c.rect(109, y - 3, 212, 7, 0, LINE);
-        c.rect(
-            109,
-            y - 3,
-            212 * v.unwrap_or(0).min(100) as i32 / 100,
-            7,
-            0,
-            ink,
-        );
-        for j in 0..53 {
-            c.hot(Hit(
-                109 + j * 4,
-                y - 15,
-                4,
-                30,
-                Action::Set(k, (j * 100 / 52) as u8),
-            ));
-        }
-        c.button(Hit(332, y - 15, 30, 30, Adjust(more)), "+", false);
-        c.label(376, y, 62, &desc, 13, true, TEXT);
-    }
+    let ink = 0xbb9aff;
+    c.hot(Hit(15, 281, 51, 32, Adjust("mute")));
+    c.label(20, 297, 46, "VOL", 14, true, ink);
+    c.button(Hit(66, 282, 30, 30, Adjust("quieter")), "-", false);
+    volume_track(c, 109, 297, 212, s.volume.unwrap_or(0), ink);
+    c.button(Hit(332, 282, 30, 30, Adjust("louder")), "+", false);
+    c.label(376, 297, 62, &s.volume(), 13, true, TEXT);
     for (i, (label, a)) in [
         ("Сеть", Network),
         ("BT", Bluetooth),
@@ -692,7 +609,7 @@ pub fn control(c: &mut Canvas, m: &Model) {
     .enumerate()
     {
         c.button(
-            Hit(18 + i as i32 % 3 * 140, 380 + i as i32 / 3 * 48, 130, 39, a),
+            Hit(18 + i as i32 % 3 * 140, 334 + i as i32 / 3 * 48, 130, 39, a),
             label,
             a == Dnd && m.dnd,
         )
@@ -700,7 +617,7 @@ pub fn control(c: &mut Canvas, m: &Model) {
     let y = if let Some(t) = sample.temp {
         c.label(
             20,
-            494,
+            448,
             300,
             &format!("Процессор   {t:.0} °C"),
             14,
@@ -710,14 +627,14 @@ pub fn control(c: &mut Canvas, m: &Model) {
         spark(
             c,
             m,
-            (21, 517, 405, 43),
+            (21, 471, 405, 43),
             |s| s.temp.unwrap_or(0.),
             110.,
             c.accent,
         );
-        583
+        537
     } else {
-        487
+        441
     };
     c.rect(18, y, 412, 60, 14, TILE);
     c.hot(Hit(18, y, 238, 60, Tab(1)));
@@ -861,5 +778,31 @@ fn mini_player_controls() {
             c.hits.iter().find(|h| h.test(x, y)).map(|h| h.4),
             Some(action)
         );
+    }
+}
+
+pub(super) fn volume_track(c: &mut Canvas, x: i32, y: i32, width: i32, v: u16, ink: u32) {
+    let fill = (width * i32::from(v.min(100)) + 50) / 100;
+    c.rect(x, y - 4, width, 8, 4, LINE);
+    if fill > 0 {
+        c.rect(x, y - 4, fill, 8, 4, ink);
+    }
+    c.rect(x + fill - 8, y - 8, 16, 16, 8, TEXT);
+    for dx in -8..=width + 8 {
+        let n = (dx.clamp(0, width) * 100 + width / 2) / width;
+        c.hot(Hit(x + dx, y - 18, 1, 36, Set("vol", n as u8)));
+    }
+}
+
+#[test]
+fn volume_steps() {
+    let m = Model::new(crate::config::Config::parse(crate::config::DEFAULT).unwrap());
+    let f = Fonts::load(&m.config.font).unwrap();
+    for width in [208, 212, 300] {
+        let mut c = Canvas::new(340, 48, 1, &f, m.config.theme.accent(), None);
+        volume_track(&mut c, 20, 24, width, 50, TEXT);
+        for n in 0..=100 {
+            assert!(c.hits.iter().any(|h| h.4 == Set("vol", n)));
+        }
     }
 }

@@ -285,24 +285,12 @@ pub fn control(c: &mut Canvas, m: &Model) {
             );
         }
     }
-    for (y, icon, k, v) in [
-        (372, "", "vol", m.stats.volume),
-        (412, "", "lux", m.stats.light),
-    ] {
-        c.center(36, y, icon, 17, TEXT);
-        if v.is_none() {
-            c.label(64, y, 210, "Недоступно", 13, false, MUTED);
-            continue;
-        }
-        c.rect(64, y - 3, 208, 6, 3, LINE);
-        if let Some(v) = v {
-            let w = 208 * i32::from(v.min(100)) / 100;
-            c.rect(64, y - 3, w, 6, 3, c.accent);
-            c.rect(57 + w, y - 7, 14, 14, 7, TEXT);
-        }
-        for j in 0..53 {
-            c.hot(Hit(62 + j * 4, y - 17, 4, 34, Set(k, (j * 100 / 52) as u8)));
-        }
+    c.center(36, 372, if m.stats.mute { "" } else { "" }, 17, TEXT);
+    c.hot(Hit(16, 354, 40, 36, Adjust("mute")));
+    if let Some(v) = m.stats.volume {
+        hud::volume_track(c, 64, 372, 208, v, c.accent);
+    } else {
+        c.label(64, 372, 210, "Недоступно", 13, false, MUTED);
     }
     let sample = m.samples.back().copied().unwrap_or_default();
     for (x, s, v) in [
@@ -310,10 +298,10 @@ pub fn control(c: &mut Canvas, m: &Model) {
         (150, "RAM", sample.ram),
         (240, "SSD", m.stats.disk as f32),
     ] {
-        c.hot(Hit(x - 41, 447, 82, 90, Tab(2)));
-        hud::ring(c, x, 491, 34, v, c.accent);
-        c.center(x, 484, &format!("{v:.0}%"), 14, TEXT);
-        c.center(x, 502, s, 11, MUTED);
+        c.hot(Hit(x - 41, 407, 82, 90, Tab(2)));
+        hud::ring(c, x, 451, 34, v, c.accent);
+        c.center(x, 444, &format!("{v:.0}%"), 14, TEXT);
+        c.center(x, 462, s, 11, MUTED);
     }
 }
 

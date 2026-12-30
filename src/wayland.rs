@@ -206,7 +206,7 @@ impl Shell {
                 let page = self.app.m.page.unwrap();
                 let narrow =
                     page == Page::Control && self.app.m.config.panel == crate::config::Panel::Rail;
-                let (w, h) = if narrow { (300, 606) } else { ui::size(page) };
+                let (w, h) = if narrow { (300, 566) } else { ui::size(page) };
                 let h = if page == Page::Control
                     && !narrow
                     && self.app.m.samples.back().is_some_and(|s| s.temp.is_some())
@@ -1011,6 +1011,24 @@ impl PointerHandler for Shell {
                 .iter()
                 .find(|h| h.test(x as i32, y as i32))
                 .map(|h| h.4);
+            if self.dragging == Some("vol")
+                && matches!(e.kind, Motion { .. } | Release { button: 272, .. })
+            {
+                if let Some(hit) = w
+                    .hits
+                    .iter()
+                    .filter(|h| matches!(h.4, Action::Set("vol", _)))
+                    .min_by_key(|h| h.0.abs_diff(x as i32))
+                    && let Action::Set(_, n) = hit.4
+                    && self.app.m.stats.volume != Some(n.into())
+                {
+                    self.app.act(hit.4);
+                }
+                if matches!(e.kind, Release { .. }) {
+                    self.dragging = None;
+                }
+                continue;
+            }
             match e.kind {
                 Press { button: 272, .. } => {
                     if let Some(Action::Set(k, _)) = a {
@@ -1073,7 +1091,11 @@ impl PointerHandler for Shell {
                 Press { button: 273, .. } => self.app.act(Action::Close),
                 Axis { vertical, .. } if vertical.absolute != 0. => {
                     let delta = if vertical.absolute > 0. { 1 } else { -1 };
-                    if self.app.m.page == Some(Page::Tray) {
+                    if matches!(a, Some(Action::Set("vol", _))) {
+                        let n = i32::from(self.app.m.stats.volume.unwrap_or(0));
+                        self.app
+                            .act(Action::Set("vol", (n - delta * 2).clamp(0, 100) as u8));
+                    } else if self.app.m.page == Some(Page::Tray) {
                         self.app.act(Action::TrayScroll(delta))
                     } else if w.kind == Kind::Bar && matches!(a, Some(Action::Workspace(_))) {
                         let current = self

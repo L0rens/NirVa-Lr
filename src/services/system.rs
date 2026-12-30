@@ -285,15 +285,35 @@ pub fn start(tx: Tx) -> mpsc::Sender<String> {
     let (send, recv) = mpsc::channel::<String>();
     thread::spawn(move || {
         let _ = tx.send(Event::Stats(stats()));
+        let mut pending = None;
+        let mut sliding = false;
         loop {
-            match recv.recv_timeout(Duration::from_secs(5)) {
+            let wait = if sliding {
+                Duration::from_millis(120)
+            } else {
+                Duration::from_secs(5)
+            };
+            match pending
+                .take()
+                .map(Ok)
+                .unwrap_or_else(|| recv.recv_timeout(wait))
+            {
                 Ok(key) if crate::dev::isolated() && !playback(&key) => {
                     let _ = tx.send(Event::Cmd(
                         "osd Для устройств запусти nivra dev --devices".into(),
                     ));
                     continue;
                 }
-                Ok(key) => {
+                Ok(mut key) => {
+                    if key.starts_with("vol") {
+                        while let Ok(next) = recv.try_recv() {
+                            if !next.starts_with("vol") {
+                                pending = Some(next);
+                                break;
+                            }
+                            key = next;
+                        }
+                    }
                     let result = if let Some(v) =
                         key.strip_prefix("vol").and_then(|v| v.parse::<u8>().ok())
                     {
@@ -321,6 +341,11 @@ pub fn start(tx: Tx) -> mpsc::Sender<String> {
                         adjust(&key).map(|(cmd, args)| (cmd, read(cmd, args).is_some()))
                     };
                     if let Some((cmd, ok)) = result {
+                        if ok && key.starts_with("vol") {
+                            sliding = true;
+                            thread::sleep(Duration::from_millis(12));
+                            continue;
+                        }
                         let key = if key.starts_with("vol") {
                             "louder"
                         } else if key.starts_with("lux") {
@@ -338,6 +363,7 @@ pub fn start(tx: Tx) -> mpsc::Sender<String> {
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 Err(mpsc::RecvTimeoutError::Timeout) => {
+                    sliding = false;
                     if tx.send(Event::Stats(stats())).is_err() {
                         break;
                     }

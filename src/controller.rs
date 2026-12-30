@@ -27,6 +27,7 @@ pub struct Controller {
     tx: Tx,
     dj: Sender<Request>,
     dj_poll: Option<Instant>,
+    volume_at: Option<Instant>,
     adjust: Sender<String>,
     closed: Sender<(u32, u32)>,
 }
@@ -65,6 +66,7 @@ impl Controller {
         services::metrics::start(tx.clone());
         Ok(Self {
             scan: Instant::now(),
+            volume_at: None,
             hud_dirty: true,
             dash_dirty: true,
             meter_dirty: false,
@@ -242,7 +244,13 @@ impl Controller {
                     Err(e) => self.m.gallery.status = e.to_string(),
                 }
             }
-            Event::Stats(s) => {
+            Event::Stats(mut s) => {
+                if self
+                    .volume_at
+                    .is_some_and(|at| at.elapsed() < Duration::from_millis(100))
+                {
+                    s.volume = self.m.stats.volume;
+                }
                 if s == self.m.stats {
                     return;
                 }
@@ -444,6 +452,10 @@ impl Controller {
                 return;
             }
             Set(k, n) => {
+                if k == "vol" && !crate::dev::isolated() {
+                    self.m.stats.volume = Some(n.into());
+                    self.volume_at = Some(Instant::now());
+                }
                 let _ = self.adjust.send(format!("{k}{n}"));
                 return;
             }
