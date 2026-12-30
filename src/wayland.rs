@@ -157,6 +157,9 @@ fn uniform_fade_and_retarget() {
         assert_eq!(frame, origin);
     }
 }
+fn wallpaper_mix(motion: u8, elapsed: f32) -> f32 {
+    theme_mix(motion, elapsed * 2.)
+}
 fn theme_mix(motion: u8, elapsed: f32) -> f32 {
     let seconds = match motion {
         0 => return 1.,
@@ -173,6 +176,7 @@ fn theme_curve() {
         assert_eq!(theme_mix(mode, 0.), 0.);
         assert_eq!(theme_mix(mode, seconds * 0.5), 0.5);
         assert_eq!(theme_mix(mode, seconds), 1.);
+        assert_eq!(wallpaper_mix(mode, seconds * 0.25), 0.5);
     }
 }
 // One deadline for every output, independent of frame callbacks on hidden layers.
@@ -595,6 +599,11 @@ impl Shell {
             self.theme_clock.advance(std::time::Instant::now(), motion)
         };
         for win in &mut self.windows {
+            let mix = if win.kind == Kind::Wallpaper && !switching {
+                wallpaper_mix(motion, self.theme_clock.elapsed.as_secs_f32())
+            } else {
+                mix
+            };
             if win.width < 1 || win.height < 1 {
                 continue;
             }
