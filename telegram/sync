@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -eu
+dir=${XDG_DATA_HOME:-$HOME/.local/share}/nivra/telegram
+name=$("$HOME/.local/bin/nivra-telegram-name")
+src="$dir/$name.tdesktop-theme"
+dst="$dir/Nivra.tdesktop-theme"
+cmp -s "$src" "$dst" && exit 0
+tmp=$(mktemp "$dir/.theme.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cp "$src" "$tmp"
+mv -f "$tmp" "$dst"
