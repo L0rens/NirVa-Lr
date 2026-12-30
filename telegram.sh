@@ -20,14 +20,18 @@ PathChanged=$cfg/hypr/nivra.toml
 WantedBy=default.target
 UNIT
 cat > "$units/nivra-telegram.service" <<'UNIT'
+[Unit]
+StartLimitIntervalSec=0
 [Service]
 Type=oneshot
+ExecStartPre=/usr/bin/sleep 0.3
 ExecStart=%h/.local/bin/nivra-telegram
 [Install]
 WantedBy=default.target
 UNIT
 systemctl --user daemon-reload
+systemctl --user reset-failed nivra-telegram.path nivra-telegram.service 2>/dev/null || true
 systemctl --user enable nivra-telegram.{path,service}
 systemctl --user restart nivra-telegram.path
-"$HOME/.local/bin/nivra-telegram"
+systemctl --user restart nivra-telegram.service
 echo "В Telegram выбери локальную тему $dir/Nivra.tdesktop-theme"

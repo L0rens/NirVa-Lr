@@ -1,11 +1,30 @@
-#!/usr/bin/env bash
-set -eu
-dir=${XDG_DATA_HOME:-$HOME/.local/share}/nivra/telegram
-name=$("$HOME/.local/bin/nivra-telegram-name")
-src="$dir/$name.tdesktop-theme"
-dst="$dir/Nivra.tdesktop-theme"
-cmp -s "$src" "$dst" && exit 0
-tmp=$(mktemp "$dir/.theme.XXXXXX")
-trap 'rm -f "$tmp"' EXIT
-cp "$src" "$tmp"
-mv -f "$tmp" "$dst"
+#!/usr/bin/env python3
+"""Keep Telegram's file watch attached across Nivra theme changes."""
+import fcntl
+from io import BytesIO
+import os
+from pathlib import Path
+import subprocess
+from zipfile import ZipFile
+
+home = Path.home()
+directory = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share") / "nivra/telegram"
+with (directory / ".sync.lock").open("a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    name = subprocess.check_output([home / ".local/bin/nivra-telegram-name"], text=True).strip()
+    src = directory / f"{name}.tdesktop-theme"
+    dst = directory / "Nivra.tdesktop-theme"
+    data = src.read_bytes()
+    # Check the archive before changing the live file.
+    with ZipFile(BytesIO(data)) as archive:
+        if not archive.read("colors.tdesktop-theme") or archive.testzip():
+            raise ValueError(f"Invalid theme: {src}")
+    if not dst.is_symlink() and dst.exists() and dst.read_bytes() == data:
+        raise SystemExit(0)
+    # Replacing the inode can detach QFileSystemWatcher. Write and trim
+    # through one descriptor, so IN_CLOSE_WRITE sees the complete archive.
+    fd = os.open(dst, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "r+b") as output:
+        output.write(data)
+        output.truncate()
+        print(f"Nivra Telegram: {name}")
