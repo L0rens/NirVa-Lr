@@ -136,7 +136,7 @@ struct Window {
 // moving band are copied without recomputing individual color channels.
 fn wave(progress: f32, row: usize, height: usize) -> f32 {
     let y = row as f32 / height.max(1) as f32;
-    let v = ((progress - 0.46 * y) / 0.54).clamp(0., 1.);
+    let v = ((progress - 0.78 * y) / 0.22).clamp(0., 1.);
     v * v * (3. - 2. * v)
 }
 #[test]
@@ -151,8 +151,8 @@ fn wave_reaches_every_row() {
 fn theme_mix(motion: u8, elapsed: f32) -> f32 {
     let seconds = match motion {
         0 => return 1.,
-        1 => 0.32,
-        _ => 0.52,
+        1 => 0.58,
+        _ => 0.95,
     };
     let t = (elapsed / seconds).clamp(0., 1.);
     t * t * (3. - 2. * t)
@@ -160,14 +160,68 @@ fn theme_mix(motion: u8, elapsed: f32) -> f32 {
 #[test]
 fn theme_curve() {
     assert_eq!(theme_mix(0, 0.), 1.);
-    for (mode, seconds) in [(1, 0.32), (2, 0.52)] {
+    for (mode, seconds) in [(1, 0.58), (2, 0.95)] {
         assert_eq!(theme_mix(mode, 0.), 0.);
         assert_eq!(theme_mix(mode, seconds * 0.5), 0.5);
         assert_eq!(theme_mix(mode, seconds), 1.);
     }
 }
+// One deadline for every output, independent of frame callbacks on hidden layers.
+#[derive(Default)]
+struct ThemeClock {
+    last: Option<std::time::Instant>,
+    elapsed: Duration,
+}
+impl ThemeClock {
+    const STEP: Duration = Duration::from_millis(12);
+    fn wait(&self) -> Duration {
+        self.last.map_or(Duration::from_millis(180), |last| {
+            Self::STEP.saturating_sub(last.elapsed())
+        })
+    }
+    fn advance(&mut self, now: std::time::Instant, motion: u8) -> (f32, bool) {
+        let Some(last) = self.last else {
+            return (1., false);
+        };
+        let delta = now.saturating_duration_since(last);
+        let due = delta >= Self::STEP || motion == 0;
+        if due {
+            self.elapsed += delta.min(Duration::from_millis(40));
+            self.last = Some(now);
+        }
+        let mix = theme_mix(motion, self.elapsed.as_secs_f32());
+        if mix >= 1. {
+            self.last = None;
+        }
+        (mix, due)
+    }
+}
+#[test]
+fn theme_without_surface_callbacks() {
+    let start = std::time::Instant::now();
+    let mut clock = ThemeClock {
+        last: Some(start),
+        elapsed: Duration::ZERO,
+    };
+    let mut now = start + Duration::from_secs(1);
+    assert!(clock.advance(now, 2).0 < 0.1);
+    let mut crossed = false;
+    for _ in 0..90 {
+        now += ThemeClock::STEP;
+        let (mix, due) = clock.advance(now, 2);
+        if (0.45..0.55).contains(&mix) {
+            assert!(due);
+            for h in [1080, 1440] {
+                assert_eq!(wave(mix, h / 4, h), 1.);
+                assert_eq!(wave(mix, h * 3 / 4, h), 0.);
+            }
+            crossed = true;
+        }
+    }
+    assert!(crossed && clock.last.is_none());
+}
 struct Shell {
-    theme_start: std::time::Instant,
+    theme_clock: ThemeClock,
     target: (u64, crate::config::Theme, u32),
     registry: RegistryState,
     seat: SeatState,
@@ -210,7 +264,7 @@ pub fn run() -> Result<()> {
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let app = Controller::new(tx)?;
     let mut shell = Shell {
-        theme_start: std::time::Instant::now(),
+        theme_clock: ThemeClock::default(),
         target: (app.appearance, app.m.config.theme, app.m.accent),
         rail: app.m.config.rail,
         dragging: None,
@@ -230,7 +284,7 @@ pub fn run() -> Result<()> {
         toast: None,
     };
     loop {
-        let idle = Duration::from_millis(180);
+        let idle = shell.theme_clock.wait();
         let wait = shell
             .app
             .m
@@ -529,13 +583,11 @@ impl Shell {
             self.app.m.accent,
         );
         let switching = self.target != target;
-        let mix = if switching && self.app.m.desktop.motion != 0 {
-            0.
+        let motion = self.app.m.desktop.motion;
+        let (mix, tick) = if switching {
+            (theme_mix(motion, 0.), true)
         } else {
-            theme_mix(
-                self.app.m.desktop.motion,
-                self.theme_start.elapsed().as_secs_f32(),
-            )
+            self.theme_clock.advance(std::time::Instant::now(), motion)
         };
         for win in &mut self.windows {
             if win.width < 1 || win.height < 1 {
@@ -609,7 +661,9 @@ impl Shell {
             win.dirty |=
                 dirty || live || (win.animate && matches!(win.kind, Kind::Toast | Kind::Island));
             win.animate |= meter && self.app.meter_dirty;
-            if win.pending || !(win.dirty || win.animate || win.entrance.is_some()) {
+            let transition = switching || (tick && win.previous.is_some());
+            if !transition && (win.pending || !(win.dirty || win.animate || win.entrance.is_some()))
+            {
                 continue;
             }
             let mut workspace = None;
@@ -799,7 +853,6 @@ impl Shell {
                     }
                 }
                 *last = mix;
-                next = true;
             } else {
                 win.previous = None;
                 dst.copy_from_slice(src);
@@ -913,7 +966,7 @@ impl Shell {
             }
             win.cached = (retain || meter || win.entrance.is_some()).then_some(pix);
             let surface = win.layer.wl_surface();
-            if next {
+            if next && !win.pending {
                 surface.frame(qh, surface.clone());
                 win.pending = true;
             }
@@ -926,7 +979,11 @@ impl Shell {
         if switching {
             // Start the shared clock after preparing both outputs.
             self.target = target;
-            self.theme_start = std::time::Instant::now();
+            self.theme_clock = ThemeClock {
+                last: (motion != 0 && self.windows.iter().any(|w| w.previous.is_some()))
+                    .then(std::time::Instant::now),
+                elapsed: Duration::ZERO,
+            };
         }
         self.app.dirty = false;
         self.app.background = false;
