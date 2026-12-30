@@ -23,6 +23,11 @@ pub enum Event {
     Spectrum([f32; 32]),
     Windows(Vec<apps::App>),
     Thumb(u64, usize, tiny_skia::Pixmap),
+    Prepared(
+        u64,
+        Box<crate::config::Config>,
+        anyhow::Result<Option<tiny_skia::Pixmap>>,
+    ),
     Wallpaper(anyhow::Result<(tiny_skia::Pixmap, PathBuf)>),
     Cmd(String),
     Stats(Stats),

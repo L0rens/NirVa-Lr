@@ -1,4 +1,4 @@
-import os,sys,signal,time,subprocess as sp,tomllib
+import os,sys,signal,time,subprocess as sp,tomllib,json,threading
 from pathlib import Path
 import gi,cairo
 gi.require_version('Gtk','3.0')
@@ -30,7 +30,7 @@ def paint(win,c,i):
 def rebuild(*args):
  for w in windows:w.destroy()
  windows.clear()
- if not active:return
+ if not active or paused:return
  for i in range(display.get_n_monitors()):
   w=Gtk.Window();windows.append(w)
   w.set_app_paintable(True);w.set_visual(w.get_screen().get_rgba_visual())
@@ -41,11 +41,41 @@ def rebuild(*args):
   w.connect('draw',paint,i)
   w.connect('realize',lambda win:win.input_shape_combine_region(cairo.Region()))
   w.show_all()
+def fullscreen(raw):
+ try:
+  info=json.loads(raw)
+  if not isinstance(info,dict):return False
+  state=info.get('fullscreen',0)
+  return state is True or state in (2,3)
+ except (TypeError,ValueError):return False
+
+def probe():
+ state=fullscreen(cmd('hyprctl','-j','activewindow'))
+ GLib.idle_add(finish_probe,state)
+
+def finish_probe(state):
+ global probing,paused
+ probing=False
+ if active and paused!=state:
+  paused=state
+  rebuild()
+  update_timer()
+ return False
+
+def update_timer():
+ global timer
+ if active and not paused:
+  if not timer:timer=GLib.timeout_add(40,tick)
+ elif timer:
+  GLib.source_remove(timer)
+  timer=0
+
 def sync():
- global active,gtk,old,size
+ global active,gtk,old,size,probing,paused
  new=fireside()
  if new!=active:
   active=new
+  paused=False
   if new:
    gtk=get('cursor-theme')
    old=os.getenv('HYPRCURSOR_THEME') or os.getenv('XCURSOR_THEME') or gtk or 'Adwaita'
@@ -54,6 +84,10 @@ def sync():
   else:
    restore()
   rebuild()
+  update_timer()
+ if active and not probing and os.getenv('HYPRLAND_INSTANCE_SIGNATURE'):
+  probing=True
+  threading.Thread(target=probe,daemon=True).start()
  return True
 def restore():
  setcursor(old)
@@ -61,12 +95,13 @@ def restore():
 def tick():
  for w in windows:w.queue_draw()
  return True
+paused=False;probing=False;timer=0
 windows=[];active=False;start=time.monotonic()
 display=Gdk.Display.get_default()
 if not L.is_supported():sys.exit('Требуется Wayland с layer-shell')
 for event in ('monitor-added','monitor-removed'):display.connect(event,rebuild)
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,Gtk.main_quit)
-GLib.timeout_add(40,tick);GLib.timeout_add_seconds(1,sync)
+GLib.timeout_add_seconds(1,sync)
 try:sync();Gtk.main()
 finally:
  if active:restore()

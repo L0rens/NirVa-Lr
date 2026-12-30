@@ -119,7 +119,8 @@ struct Window {
     hovered_at: std::time::Instant,
     dirty: bool,
     cached: Option<tiny_skia::Pixmap>,
-    previous: Option<(tiny_skia::Pixmap, std::time::Instant)>,
+    previous: Option<(tiny_skia::Pixmap, f32)>,
+    appearance: u64,
     palette: (crate::config::Theme, u32),
     record: Option<(usize, tiny_skia::Pixmap)>,
     spin: f32,
@@ -130,7 +131,27 @@ struct Window {
     entrance: Option<std::time::Instant>,
     section: Option<usize>,
 }
+fn theme_mix(motion: u8, elapsed: f32) -> f32 {
+    let seconds = match motion {
+        0 => return 1.,
+        1 => 0.32,
+        _ => 0.52,
+    };
+    let t = (elapsed / seconds).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+#[test]
+fn theme_curve() {
+    assert_eq!(theme_mix(0, 0.), 1.);
+    for (mode, seconds) in [(1, 0.32), (2, 0.52)] {
+        assert_eq!(theme_mix(mode, 0.), 0.);
+        assert_eq!(theme_mix(mode, seconds * 0.5), 0.5);
+        assert_eq!(theme_mix(mode, seconds), 1.);
+    }
+}
 struct Shell {
+    theme_start: std::time::Instant,
+    target: (u64, crate::config::Theme, u32),
     registry: RegistryState,
     seat: SeatState,
     outputs: OutputState,
@@ -172,6 +193,8 @@ pub fn run() -> Result<()> {
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let app = Controller::new(tx)?;
     let mut shell = Shell {
+        theme_start: std::time::Instant::now(),
+        target: (app.appearance, app.m.config.theme, app.m.accent),
         rail: app.m.config.rail,
         dragging: None,
         registry: RegistryState::new(&globals),
@@ -344,6 +367,7 @@ impl Shell {
             dirty: true,
             cached: None,
             previous: None,
+            appearance: self.app.appearance,
             palette: (self.app.m.config.theme, self.app.m.accent),
             record: None,
             spin: 0.,
@@ -459,6 +483,20 @@ impl Shell {
         }
     }
     fn draw(&mut self, qh: &QueueHandle<Self>) -> Result<()> {
+        let target = (
+            self.app.appearance,
+            self.app.m.config.theme,
+            self.app.m.accent,
+        );
+        let switching = self.target != target;
+        let mix = if switching && self.app.m.desktop.motion != 0 {
+            0.
+        } else {
+            theme_mix(
+                self.app.m.desktop.motion,
+                self.theme_start.elapsed().as_secs_f32(),
+            )
+        };
         for win in &mut self.windows {
             if win.width < 1 || win.height < 1 {
                 continue;
@@ -575,9 +613,16 @@ impl Shell {
             let palette = (m.config.theme, m.accent);
             let retain = matches!(
                 win.kind,
-                Kind::Wallpaper | Kind::Bar | Kind::Island | Kind::Popup
+                Kind::Wallpaper
+                    | Kind::Bar
+                    | Kind::Island
+                    | Kind::Popup
+                    | Kind::Clock
+                    | Kind::Graph
             );
-            let changed = win.palette != palette;
+            let changed = win.palette != palette || win.appearance != self.app.appearance;
+            win.appearance = self.app.appearance;
+            win.dirty |= changed;
             win.palette = palette;
             let pix = if !win.dirty
                 && !app_hover
@@ -594,12 +639,16 @@ impl Shell {
                 win.hits = hits;
                 pix
             };
-            if changed && retain && m.desktop.motion != 0 {
-                win.previous = win
+            if changed && retain && mix < 1. {
+                let mut origin = win
                     .cached
                     .take()
-                    .filter(|old| old.width() == pix.width() && old.height() == pix.height())
-                    .map(|old| (old, std::time::Instant::now()));
+                    .filter(|old| old.width() == pix.width() && old.height() == pix.height());
+                if let (Some(base), Some((prior, last))) = (&mut origin, win.previous.take()) {
+                    // Continue from the visible blend when another theme interrupts.
+                    blend_body(base.data_mut(), prior.data(), 0, last);
+                }
+                win.previous = origin.map(|p| (p, 0.));
             }
             let (w, h) = (pix.width() as i32, pix.height() as i32);
             let (buf, canvas) = self
@@ -641,40 +690,29 @@ impl Shell {
             let len = canvas.len() - shift;
             let dst = &mut canvas[start..start + len];
             let src = &pix.data()[source..source + len];
-            if alpha == 255 {
-                dst.copy_from_slice(src);
-            } else {
-                for (d, s) in dst.iter_mut().zip(src) {
-                    *d = (u16::from(*s) * alpha / 255) as u8;
-                }
-            }
             let mut next = sliding
                 || win.entrance.is_some()
                 || ((bar || hover_motion || app_hover) && phase < 1.)
                 || tray_phase < 1.;
-            if let Some((old, since)) = &win.previous {
-                let t = (since.elapsed().as_secs_f32() / m.desktop.seconds().max(0.001)).min(1.);
-                if t < 1.
-                    && m.desktop.motion != 0
-                    && old.width() == pix.width()
-                    && old.height() == pix.height()
-                {
-                    let mut dst =
-                        tiny_skia::PixmapMut::from_bytes(canvas, w as u32, h as u32).unwrap();
-                    dst.draw_pixmap(
-                        0,
-                        0,
-                        old.as_ref(),
-                        &tiny_skia::PixmapPaint {
-                            opacity: 1. - t * t * (3. - 2. * t),
-                            ..Default::default()
-                        },
-                        tiny_skia::Transform::identity(),
-                        None,
-                    );
-                    next = true;
-                } else {
-                    win.previous = None
+            if let Some((old, last)) = &mut win.previous
+                && mix < 1.
+                && old.width() == pix.width()
+                && old.height() == pix.height()
+            {
+                let weight = (mix * 256.).round() as u16;
+                let prior = &old.data()[source..source + len];
+                for ((d, &a), &b) in dst.iter_mut().zip(prior).zip(src) {
+                    *d = ((u16::from(a) * (256 - weight) + u16::from(b) * weight + 128) >> 8) as u8;
+                }
+                *last = mix;
+                next = true;
+            } else {
+                win.previous = None;
+                dst.copy_from_slice(src);
+            }
+            if alpha != 255 {
+                for d in dst {
+                    *d = (u16::from(*d) * alpha / 255) as u8;
                 }
             }
             let vinyl = win.kind == Kind::Popup
@@ -790,6 +828,11 @@ impl Shell {
             buf.attach_to(surface)?;
             win.layer.commit();
             win.dirty = false;
+        }
+        if switching {
+            // Start the shared clock after preparing both outputs.
+            self.target = target;
+            self.theme_start = std::time::Instant::now();
         }
         self.app.dirty = false;
         self.app.background = false;

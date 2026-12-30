@@ -14,6 +14,10 @@ use std::{
 use tiny_skia::Pixmap;
 
 pub struct Controller {
+    prepare: Sender<(u64, Config)>,
+    requested: Option<crate::config::Theme>,
+    generation: u64,
+    pub appearance: u64,
     pub m: Model,
     pub fonts: Fonts,
     pub photo: Option<Pixmap>,
@@ -64,7 +68,26 @@ impl Controller {
         }
         services::tray::start(tx.clone());
         services::metrics::start(tx.clone());
+        let (prepare, queue) = std::sync::mpsc::channel::<(u64, Config)>();
+        let ready = tx.clone();
+        std::thread::spawn(move || {
+            while let Ok(job) = queue.recv() {
+                // Discard superseded selections before allocating another large image.
+                let (id, config) = queue.try_iter().last().unwrap_or(job);
+                let image = walls::from_config(&config);
+                if ready
+                    .send(Event::Prepared(id, Box::new(config), image))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
         Ok(Self {
+            prepare,
+            requested: None,
+            generation: 0,
+            appearance: 0,
             scan: Instant::now(),
             volume_at: None,
             hud_dirty: true,
@@ -85,14 +108,28 @@ impl Controller {
     }
     fn reload(&mut self) -> Result<()> {
         let c = Config::load()?;
-        let photo = photo(&c)?;
+        let id = self.generation.wrapping_add(1);
+        let theme = c.theme;
+        self.prepare
+            .send((id, c))
+            .map_err(|_| anyhow::anyhow!("Загрузчик обоев остановлен"))?;
+        self.generation = id;
+        self.requested = Some(theme);
+        Ok(())
+    }
+    fn finish_reload(&mut self, c: Config, photo: Option<Pixmap>) -> Result<()> {
         if c.font != self.m.config.font {
             self.fonts = Fonts::load(&c.font)?;
         }
+        let reindex = c.theme == self.m.config.theme;
         self.m.config = c;
         walls::apply(&mut self.m, photo.as_ref());
         self.photo = photo;
+        self.appearance = self.appearance.wrapping_add(1);
         self.background = true;
+        if !reindex {
+            return Ok(());
+        }
         let tx = self.tx.clone();
         std::thread::spawn(move || {
             let _ = tx.send(Event::Apps(services::apps::index()));
@@ -228,10 +265,20 @@ impl Controller {
                 }
                 self.m.gallery.thumbs[i] = Some(pix)
             }
+            Event::Prepared(id, c, result) => {
+                if id != self.generation {
+                    return;
+                }
+                self.requested = None;
+                if let Err(e) = result.and_then(|image| self.finish_reload(*c, image)) {
+                    self.toast(&format!("Не удалось применить тему: {e}"));
+                }
+            }
             Event::Wallpaper(r) => {
                 self.m.gallery.busy = false;
                 match r {
                     Ok((img, _)) => {
+                        self.appearance = self.appearance.wrapping_add(1);
                         self.photo = Some(img);
                         walls::apply(&mut self.m, self.photo.as_ref());
                         self.background = true;
@@ -326,7 +373,7 @@ impl Controller {
                 "theme" => self.act(Action::Theme),
                 "dnd" => self.act(Action::Dnd),
                 "reload" => match self.reload() {
-                    Ok(()) => self.toast("Конфигурация загружена"),
+                    Ok(()) => {}
                     Err(e) => {
                         eprintln!("{e:#}");
                         self.toast("Ошибка в конфигурации")
@@ -581,6 +628,8 @@ impl Controller {
                         self.m.selected = 0
                     } else {
                         let tx = self.tx.clone();
+                        self.generation = self.generation.wrapping_add(1);
+                        self.requested = None;
                         g.busy = true;
                         g.status = "Загрузка...".into();
                         std::thread::spawn(move || {
@@ -614,7 +663,7 @@ impl Controller {
                 let styles = crate::config::Theme::STYLES;
                 let next = styles
                     .iter()
-                    .position(|&t| t == c.theme)
+                    .position(|&t| t == self.requested.unwrap_or(c.theme))
                     .map_or(0, |i| (i + 1) % styles.len());
                 self.act(Style(styles[next]));
                 return;
@@ -627,8 +676,6 @@ impl Controller {
                 if let Err(e) = walls::select(name).and_then(|_| self.reload()) {
                     self.toast(&e.to_string());
                 }
-                walls::apply(&mut self.m, self.photo.as_ref());
-                self.background = true;
                 return;
             }
             Adjust(k) => {
