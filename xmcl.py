@@ -21,7 +21,7 @@ roots = [Path(os.getenv("XDG_CONFIG_HOME") or home / ".config") / "xmcl",
 pal = configparser.ConfigParser()
 pal.read(repo / "spicetify/Nivra/color.ini")
 template = (repo / "xmcl/launcher.css").read_text()
-names = ("Asa", "Sakura", "Momiji", "Sumire", "Momo")
+names = ("Asa", "Sakura", "Momiji", "Sumire", "Momo", "Fireside")
 cli = argparse.ArgumentParser()
 cli.add_argument("theme", nargs="?", choices=names)
 cli.add_argument("--restore", action="store_true")
@@ -162,7 +162,7 @@ for folder in targets:
     folder.mkdir(parents=True, exist_ok=True)
     for name in names:
         p = pal[name]
-        dark = name in ("Sumire", "Momo")
+        dark = name in ("Sumire", "Momo", "Fireside")
         asset = f"nirva-{name}.png"
         media = dict(type="image", mimeType="image/png", url="http://launcher/theme-media/" + asset)
         colors = dict(AppBarColor=p["sidebar"]+"ed", SideBarColor=p["main"]+"e6",
@@ -187,7 +187,7 @@ for folder in targets:
                 archive.writestr("theme.css", css)
                 archive.write(walls / f"{name}-4k.png", "assets/" + asset)
         Path(tmp.name).replace(folder / f"Nirva {name}.xtheme")
-    print("5 тем Nirva Launcher →", folder)
+    print("6 тем Nirva Launcher →", folder)
 
 backup.mkdir(exist_ok=True)
 if not (backup / "ready").exists():

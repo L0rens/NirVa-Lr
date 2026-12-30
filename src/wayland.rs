@@ -709,7 +709,7 @@ impl Shell {
                 && key
                     .utf8
                     .as_deref()
-                    .is_some_and(|s| matches!(s, "1" | "2" | "3" | "4" | "5")) =>
+                    .is_some_and(|s| matches!(s, "1" | "2" | "3" | "4" | "5" | "6")) =>
             {
                 let i = (key.utf8.unwrap().as_bytes()[0] - b'1') as usize;
                 if p == Page::Tour && m.lesson == 0 {

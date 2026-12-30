@@ -47,7 +47,7 @@ def palette(p):
 root = Path(sys.argv[1])
 config = configparser.ConfigParser()
 config.read('spicetify/Nivra/color.ini')
-for name in ('Asa', 'Momiji', 'Momo', 'Sakura', 'Sumire'):
+for name in ('Asa', 'Momiji', 'Momo', 'Sakura', 'Sumire', 'Fireside'):
     data = io.BytesIO()
     with zipfile.ZipFile(data, 'w', zipfile.ZIP_DEFLATED) as archive:
         archive.writestr('colors.tdesktop-theme', palette(config[name]))

@@ -110,3 +110,7 @@ body:is([theme=Momo],[theme=Sumire]) .catalog :is(form,.pack) button{color:#2913
 #job{position:fixed;right:16px;top:44px;background:#312437;color:white;font-size:13px;padding:10px 14px;border-radius:6px}
 [hidden]{display:none!important}
 button:disabled{opacity:.42;cursor:default}
+body[theme=Fireside]{--art:url(Fireside.png);--accent:#ffc787;--ink:#fff0db;--paper:#261d22d9;--haze:#25191de6}
+body[theme=Fireside] :is(dialog.glass,dialog.catalog){background:#261d22;color:#fff0db}
+body[theme=Fireside] :is(#play,.catalog form button,.catalog .pack button){color:#301c1d}
+body[theme=Fireside] button:not(#play):hover{background:#ffc78724}

@@ -1,0 +1,41 @@
+Window.SetBackgroundTopColor(0.15, 0.11, 0.13);
+Window.SetBackgroundBottomColor(0.11, 0.08, 0.09);
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+scale = Window.GetHeight() / 900;
+scene = Image("fireside.png");
+s = Window.GetHeight() / scene.GetHeight();
+if (Window.GetWidth() / scene.GetWidth() > s) s = Window.GetWidth() / scene.GetWidth();
+art = Sprite(scene.Scale(Math.Int(scene.GetWidth()*s), Math.Int(scene.GetHeight()*s)));
+art.SetPosition(cx-art.GetWidth()/2, cy-art.GetHeight()/2, 1);
+art.SetOpacity(0);
+caption = Sprite();
+caption.SetZ(5);
+fun message(text) {
+    image = Image.Text(text, 1, 0.88, 0.84);
+    caption.SetImage(image);
+    caption.SetPosition(cx - image.GetWidth()/2, cy + 180*scale, 5);
+}
+fun password(prompt, count) {
+    dots = "";
+    for (i = 0; i < count; i++) dots += "*";
+    message(prompt + "  " + dots);
+}
+fun question(prompt, answer) { message(prompt + "  " + answer); }
+fun normal() { caption.SetOpacity(0); }
+fun show(text) { caption.SetOpacity(1); message(text); }
+fun ask(prompt, count) { caption.SetOpacity(1); password(prompt,count); }
+fun query(prompt, answer) { caption.SetOpacity(1); question(prompt,answer); }
+Plymouth.SetDisplayPasswordFunction(ask);
+Plymouth.SetDisplayQuestionFunction(query);
+Plymouth.SetDisplayNormalFunction(normal);
+Plymouth.SetMessageFunction(show);
+t = 0;
+fun refresh() {
+    global.t += 0.02;
+    p = global.t;
+    if (p > 1) p = 1;
+    p = p*p*(3-2*p);
+    art.SetOpacity(0.87*p);
+}
+Plymouth.SetRefreshFunction(refresh);

@@ -13,6 +13,7 @@ fn options(theme: Theme, accent: u32) -> Vec<String> {
     let bg = match t {
         Theme::Sumire => 0x1c1725,
         Theme::Momo => 0x271e22,
+        Theme::Fireside => 0x211a1e,
         _ => base,
     };
     // tty-clock and Unimatrix default to ANSI green. Both intensities
@@ -22,11 +23,12 @@ fn options(theme: Theme, accent: u32) -> Vec<String> {
         Theme::Momiji => 0x9e3020,
         Theme::Sakura => 0xac2955,
         Theme::Momo => 0xff9991,
+        Theme::Fireside => 0xff8990,
         Theme::Asa => 0x9d345c,
         _ => unreachable!(),
     };
     let mut colors = [accent; 16];
-    colors[0] = if matches!(t, Theme::Sumire | Theme::Momo) {
+    colors[0] = if matches!(t, Theme::Sumire | Theme::Momo | Theme::Fireside) {
         raised
     } else {
         text

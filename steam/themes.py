@@ -15,7 +15,7 @@ for option in list(manifest["Conditions"].values()):
 for key in ("github", "header_image", "splash_image"):
     manifest.pop(key, None)
 
-for name in ("Asa", "Sumire", "Sakura", "Momo", "Momiji"):
+for name in ("Asa", "Sumire", "Sakura", "Momo", "Momiji", "Fireside"):
     # Steam draws light labels and translucent black layers over these surfaces.
     accents = {"Momiji": "ffab89", "Sakura": "ffaacb"}
     accent = accents.get(name, palette[name]["button"])
@@ -25,6 +25,8 @@ for name in ("Asa", "Sumire", "Sakura", "Momo", "Momiji"):
     p = dict(button=accent, main=tint(12, .07), sidebar=tint(9, .05),
              highlight=tint(16, .21), text=tint(255, .28), subtext=tint(190, .26))
     p["main-elevated"] = tint(14, .12)
+    if name == "Fireside":
+        p = dict(palette[name], text="fff0db", subtext="dec0ab")
     if name == "Asa":
         p = dict(palette[name])
         p.update(sidebar=p["main"], subtext=p["text"], **{"main-elevated": "e8e1ed"})

@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 if ! command -v unzip >/dev/null; then sudo pacman -S --needed unzip; fi
 dest="${XDG_DATA_HOME:-$HOME/.local/share}/nivra/wallpapers"
+install -Dm644 assets/Fireside-4k.png "$dest/Fireside-4k.png"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 curl -fL --retry 2 https://codeload.github.com/L0rens/NirVa-Lr/zip/refs/tags/walls-4k -o "$tmp/pack.zip"

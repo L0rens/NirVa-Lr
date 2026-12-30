@@ -8,6 +8,7 @@ pub fn logo(t: Theme) -> &'static [u8] {
         Theme::Momiji => include_bytes!("../assets/marks/Momiji.png"),
         Theme::Sakura => include_bytes!("../assets/marks/Sakura.png"),
         Theme::Momo => include_bytes!("../assets/marks/Momo.png"),
+        Theme::Fireside => include_bytes!("../assets/marks/Fireside.png"),
         Theme::Asa => include_bytes!("../assets/marks/Asa.png"),
         _ => include_bytes!("../assets/marks/Sumire.png"),
     }

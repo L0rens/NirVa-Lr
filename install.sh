@@ -29,5 +29,6 @@ if ! cargo --version || ! rustc --version; then
 fi
 cargo install --locked --path . --root "$HOME/.local"
 "$HOME/.local/bin/nivra" doctor
+install -Dm644 assets/Fireside-4k.png "${XDG_DATA_HOME:-$HOME/.local/share}/nivra/wallpapers/Fireside-4k.png"
 ./tray.sh --stage
 echo "Сборка готова. Для установки профиля Hyprland выполни ~/.local/bin/nivra install"

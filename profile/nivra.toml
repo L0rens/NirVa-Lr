@@ -1,7 +1,7 @@
 hud = false
 focus_minutes = 25
 panel = "rail"
-# Темы: sumire, momiji, sakura, momo, asa. Поддерживаются PNG, JPEG и WebP.
+# Темы: sumire, momiji, sakura, momo, asa, fireside. Поддерживаются PNG, JPEG и WebP.
 theme = "sumire"
 font = "Manrope"
 workspaces = 5

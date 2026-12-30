@@ -58,7 +58,7 @@ async function run(op){
   openPanel('Настройки')
   btn('О Nirva',()=>{openPanel('О Nirva');note('Nirva Launcher · 1.1');note('Разработчик — emptyroom из Украины 🇺🇦');note('Лаунчер для Minecraft с поддержкой сборок Modrinth и CurseForge.');btn('Назад',()=>run('settings'))})
   btn('Каталоги и ключ CurseForge',packSettings)
-  for(const theme of ['Asa','Sakura','Momiji','Sumire','Momo'])btn(theme,()=>{document.body.setAttribute('theme',theme);localStorage.theme=theme;modal.close()})
+  for(const theme of ['Asa','Sakura','Momiji','Sumire','Momo','Fireside'])btn(theme,()=>{document.body.setAttribute('theme',theme);localStorage.theme=theme;modal.close()})
   btn('Как в системе',()=>{localStorage.removeItem('theme');load()});return
  }
  if(op==='new'||(!current&&['play','options','folder'].includes(op))){

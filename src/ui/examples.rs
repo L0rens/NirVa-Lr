@@ -53,7 +53,7 @@ fn tray_themes() {
     let mut m = Model::new(Config::parse(DEFAULT).unwrap());
     m.config.panel = Panel::Rail;
     let fonts = Fonts::load(&m.config.font).unwrap();
-    let mut sheet = Pixmap::new(740, 660).unwrap();
+    let mut sheet = Pixmap::new(888, 660).unwrap();
     sheet.fill(tiny_skia::Color::from_rgba8(53, 46, 57, 255));
     for (i, t) in Theme::STYLES.into_iter().enumerate() {
         m.config.theme = t;

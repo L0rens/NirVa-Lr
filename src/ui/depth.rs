@@ -23,6 +23,7 @@ pub fn paint(p: &mut Pixmap, m: &Model, fonts: &Fonts, photo: &Pixmap) {
         ),
         Theme::Sakura => (&[149, 139, 135, 130, 131, 136, 135, 140, 132], 70, 0x562343),
         Theme::Momo => (&[122, 117, 108, 100, 86, 98, 94, 105, 98], 65, 0x471a29),
+        Theme::Fireside => (&[122, 126, 128, 130, 130, 133, 136, 139, 141], 55, 0xfff1d8),
         Theme::Asa => (&[105, 108, 113, 115, 116, 117, 118, 119, 119], 75, 0xfff9f0),
         _ => return,
     };

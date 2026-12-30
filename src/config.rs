@@ -19,6 +19,7 @@ pub enum Theme {
     Sakura,
     Momo,
     Asa,
+    Fireside,
     Yume,
     Sumi,
     Ember,
@@ -26,12 +27,13 @@ pub enum Theme {
     Iris,
 }
 impl Theme {
-    pub const STYLES: [Self; 5] = [
+    pub const STYLES: [Self; 6] = [
         Self::Sumire,
         Self::Momiji,
         Self::Sakura,
         Self::Momo,
         Self::Asa,
+        Self::Fireside,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -40,6 +42,7 @@ impl Theme {
             Self::Sakura => "Sakura",
             Self::Momo => "Momo",
             Self::Asa => "Asa",
+            Self::Fireside => "Fireside",
             Self::Sumi => "Sumi",
             Self::Yume => "Yume",
             Self::Mint => "Mint",
@@ -60,6 +63,7 @@ impl Theme {
             Self::Momiji => [0xf5ebd9, 0xe9dcc6, 0x332925, 0x705548, 0xfff8ea, 0xd4c0aa],
             Self::Sakura => [0xfff4f8, 0xf3dfea, 0x422a40, 0x76546b, 0xfff7fa, 0xe4c6d6],
             Self::Momo => [0x312426, 0x493237, 0xffede4, 0xe0bfb4, 0x311e23, 0x64484a],
+            Self::Fireside => [0x261d22, 0x453032, 0xfff0db, 0xdec0ab, 0x301c1d, 0x694447],
             Self::Asa => [0xefeaf1, 0xe1d9e8, 0x352e40, 0x685870, 0xfff9ff, 0xcbbcd2],
             _ => unreachable!("only named tour styles have swatches"),
         }
@@ -68,7 +72,13 @@ impl Theme {
     pub fn tint(self, index: u8) -> u32 {
         let dark = matches!(
             self,
-            Self::Sumire | Self::Momo | Self::Yume | Self::Iris | Self::Mint | Self::Ember
+            Self::Sumire
+                | Self::Momo
+                | Self::Fireside
+                | Self::Yume
+                | Self::Iris
+                | Self::Mint
+                | Self::Ember
         );
         match (index, dark) {
             (1, true) => 0xffacc8,
@@ -89,6 +99,7 @@ impl Theme {
             Self::Momiji => 0xad3f25,
             Self::Sakura => 0xa33164,
             Self::Momo => 0xffb397,
+            Self::Fireside => 0xffc787,
             Self::Asa => 0x765887,
             Self::Yume => 0xf2bcda,
             Self::Sumi => 0x9d4736,

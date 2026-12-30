@@ -3,6 +3,12 @@ const fs=require('node:fs'), path=require('node:path'), {spawn}=require('node:ch
 const config=require('./config.json'), root=config.root
 const file=name=>path.join(__dirname,name)
 const read=(p,otherwise)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch{return otherwise}}
+function desktopTheme(){
+  try {
+    const preset=fs.readFileSync(path.join(__dirname,"..","preset"),"utf8").trim().toLowerCase()
+    return ["Asa","Sakura","Momiji","Sumire","Momo","Fireside"].find(t=>t.toLowerCase()===preset)||config.theme
+  } catch {return config.theme}
+}
 function instanceRoot(){
   let base=root
   try {base=fs.readFileSync(path.join(root,'root'),'utf8').trim()||root} catch{}
@@ -61,7 +67,7 @@ else app.whenReady().then(()=>{
  w.webContents.on('will-navigate',e=>e.preventDefault())
  ipcMain.handle('action',async(e,op,arg)=>{
    if(e.sender!==w.webContents)return
-   if(op==='list')return {items:folders(),theme:config.theme}
+   if(op==='list')return {items:folders(),theme:desktopTheme()}
    if(op==='close')w.close()
    if(op==='min')w.minimize()
    if(op==='max')w.isMaximized()?w.unmaximize():w.maximize()

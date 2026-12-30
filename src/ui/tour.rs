@@ -18,7 +18,7 @@ pub fn next(i: usize) -> usize {
 
 pub(crate) fn mark(t: Palette) -> &'static Pixmap {
     use std::sync::OnceLock;
-    static MARKS: [OnceLock<Pixmap>; 5] = [const { OnceLock::new() }; 5];
+    static MARKS: [OnceLock<Pixmap>; 6] = [const { OnceLock::new() }; 6];
     let i = Palette::STYLES.iter().position(|&x| x == t).unwrap_or(0);
     MARKS[i].get_or_init(|| Pixmap::decode_png(crate::fetch::logo(t)).expect("bundled logo"))
 }
@@ -38,10 +38,10 @@ fn appearance(c: &mut Canvas, m: &Model, photo: bool) {
     let r = m.config.rail;
     let g = &m.gallery;
     for (j, p) in Palette::STYLES.into_iter().enumerate() {
-        let x = 89 + 112 * j as i32;
-        let hot = c.hot(Hit(x - 51, 74, 102, 89, Style(p)));
+        let x = 79 + 94 * j as i32;
+        let hot = c.hot(Hit(x - 45, 74, 90, 89, Style(p)));
         if t == p || hot {
-            c.rect(x - 50, 74, 100, 89, 12, TILE);
+            c.rect(x - 44, 74, 88, 89, 12, TILE);
         }
         c.image(x - 24, 82, 48, 48, mark(p));
         c.center(x, 144, p.name(), 14, if t == p { c.accent } else { TEXT });
@@ -354,6 +354,6 @@ pub(super) fn themes(c: &mut Canvas, m: &Model, photo: bool) {
     link(c, Hit(565, 13, 44, 44, Close), "×");
     appearance(c, m, photo);
     c.rect(30, 423, 566, 1, 0, LINE);
-    c.label(34, 456, 340, "1–5   ·   Esc", 14, false, MUTED);
+    c.label(34, 456, 340, "1–6   ·   Esc", 14, false, MUTED);
     c.button(Hit(460, 436, 136, 40, Close), "Готово", true);
 }

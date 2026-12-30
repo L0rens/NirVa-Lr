@@ -11,6 +11,7 @@ case "${scheme,,}" in
     asa) scheme=Asa ;;
     sumire) scheme=Sumire ;;
     momo) scheme=Momo ;;
+    fireside) scheme=Fireside ;;
     sakura) scheme=Sakura ;;
     *) scheme=Sumire ;;
 esac

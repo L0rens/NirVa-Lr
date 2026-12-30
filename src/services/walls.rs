@@ -95,7 +95,7 @@ pub fn preset() -> Option<config::Theme> {
 pub fn select(name: &str) -> Result<()> {
     ensure!(
         name == "config" || config::Theme::named(name).is_some(),
-        "nivra theme sumire | momiji | sakura | momo | asa | config"
+        "nivra theme sumire | momiji | sakura | momo | asa | fireside | config"
     );
     fs::create_dir_all(library())?;
     fs::write(library().with_file_name("preset"), name)?;
@@ -377,6 +377,10 @@ fn decode_photos_and_thumbnails() {
 #[cfg(nivra_walls)]
 const BUNDLE: &[(&str, &[u8])] = &[
     (
+        "Fireside-4k.png",
+        include_bytes!("../../assets/Fireside-4k.png"),
+    ),
+    (
         "Sumire.jpg",
         include_bytes!(concat!(env!("NIVRA_WALL_DIR"), "/Sumire.jpg")),
     ),
@@ -419,7 +423,7 @@ fn bundle_roundtrip() {
     let dir = tempfile::tempdir().unwrap();
     unpack(dir.path()).unwrap();
     for t in config::Theme::STYLES {
-        load(&dir.path().join(format!("{}.jpg", t.name())), true).unwrap();
+        load(&preset_image(dir.path(), t, true).unwrap(), true).unwrap();
     }
     let file = dir.path().join("Asa.jpg");
     fs::write(&file, b"local").unwrap();

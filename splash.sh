@@ -14,6 +14,10 @@ hooks=$(grep '^HOOKS=(' "$conf")
 [[ $hooks == *')' && $hooks != *encrypt* && $hooks == *' kms '* ]] || fail "Проверь HOOKS в mkinitcpio.conf"
 sudo pacman -S --needed plymouth
 sudo install -Dm644 -t /usr/share/plymouth/themes/nivra plymouth/{*.png,nivra.script,nivra.plymouth}
+if [[ ${1:-} == --fireside ]]; then
+    sudo install -m644 assets/Fireside-4k.png /usr/share/plymouth/themes/nivra/fireside.png
+    sudo install -m644 plymouth/fireside.script /usr/share/plymouth/themes/nivra/nivra.script
+fi
 sudo plymouth-set-default-theme nivra
 sudo cp --update=none "$conf" "$conf.before-nivra"
 sudo cp --update=none "$entry" "$entry.before-nivra"

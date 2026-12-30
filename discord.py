@@ -16,8 +16,8 @@ dest.mkdir(exist_ok=True)
 pal = configparser.ConfigParser()
 pal.read(repo / "spicetify/Nivra/color.ini")
 template = (repo / "vesktop/theme.css").read_text()
-for name in ("Asa", "Sumire", "Sakura", "Momiji", "Momo"):
-    scheme = "dark" if name in ("Sumire", "Momo") else "light"
+for name in ("Asa", "Sumire", "Sakura", "Momiji", "Momo", "Fireside"):
+    scheme = "dark" if name in ("Sumire", "Momo", "Fireside") else "light"
     css = template.replace("@NAME@", name).replace("@SCHEME@", scheme)
     for key, value in pal[name].items():
         css = css.replace(f"@{key}@", "#" + value)
