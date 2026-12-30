@@ -416,8 +416,8 @@ Flatpak и Snap. Скрытые и несовместимые с Hyprland ярл
 ### Nivra Reader · автосмена цветов сайтов
 
 Установи [Violentmonkey](https://addons.mozilla.org/firefox/addon/violentmonkey/),
-отключи отдельное расширение Dark Reader и выполни `./reader.sh`. В открывшейся
-панели нажми «Установить скрипт в Violentmonkey» и подтверди установку.
+отключи отдельное расширение Dark Reader и выполни `./reader.sh`. В открывшемся
+окне Violentmonkey подтверди установку.
 Перезагрузи открытые сайты. Перетащи ссылку Nivra на панель закладок Zen
 или выбери «Nivra · темы» в меню Violentmonkey на обычном сайте.
 

@@ -23,6 +23,10 @@ UNIT
 systemctl --user daemon-reload
 systemctl --user enable nivra-reader.service
 systemctl --user restart nivra-reader.service
-curl -fsS --retry 3 --retry-connrefused http://127.0.0.1:19438/theme >/dev/null
+for attempt in {1..30}; do
+    if curl -fs --max-time 1 http://127.0.0.1:19438/theme > /dev/null; then break; fi
+    sleep .2
+done
+curl -fsS --max-time 3 http://127.0.0.1:19438/theme >/dev/null
 echo 'Nivra → http://127.0.0.1:19438/'
-xdg-open http://127.0.0.1:19438/
+xdg-open http://127.0.0.1:19438/nivra.user.js

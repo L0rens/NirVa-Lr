@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name Nivra · Dark Reader
 // @namespace nivra.local
-// @version 1.0.0
+// @version 1.1.0
 // @match https://*/*
 // @match http://*/*
 // @exclude http://127.0.0.1:19438/*
 // @inject-into content
+// @grant GM_addStyle
 // @grant GM_xmlhttpRequest
 // @grant GM_openInTab
 // @grant GM_registerMenuCommand
@@ -16,15 +17,44 @@
 // @run-at document-end
 // ==/UserScript==
 (() => {
+// Keep the library's runtime shim local in Firefox content sandboxes.
+const chrome = {};
+let engine;
+try {
 const exports = {}, module = {exports};
 // ENGINE
-const engine = module.exports;
+engine = module.exports;
+engine.setFetchMethod(url => fetch(url, {credentials:'omit', referrerPolicy:'no-referrer'}));
+} catch (error) { console.warn('Nivra Reader', error); }
+let override;
+function fandom(t) {
+    if (!/(^|\.)fandom\.com$/i.test(location.hostname)) return;
+    const prefix = t.mode ? 'dark' : 'light';
+    const bg = t[prefix+'SchemeBackgroundColor'], fg = t[prefix+'SchemeTextColor'];
+    override?.remove();
+    override = GM_addStyle(`
+      html body, html body :is(.main-container,.page,.page__main,.page-content,.page__right-rail,
+        .global-navigation,.global-navigation__content,.fandom-sticky-header,.category-page__members,
+        .category-page__members-wrapper,.category-page__first-char,.wds-dropdown__content) {
+        --theme-page-background-color:${bg} !important;
+        --theme-page-text-color:${fg} !important;
+        --theme-link-color:${t.scrollbarColor} !important;
+        background-color:${bg} !important;
+        color:${fg} !important;
+      }
+      html body :is(.category-page__member-link,.page-content a,.global-navigation a,.page-header__title) {
+        color:${t.scrollbarColor} !important;
+      }
+    `);
+    override?.classList.add("darkreader");
+}
 const key = 'skip:' + location.hostname;
 let active = '', busy = false;
 function sync() {
     if (document.hidden || busy) return;
     if (GM_getValue(key, false)) {
-        if (active) engine.disable();
+        override?.remove();
+        if (active) engine?.disable();
         active = '';
         return;
     }
@@ -33,6 +63,7 @@ function sync() {
         method:'GET', url:'http://127.0.0.1:19438/theme', timeout:3000,
         anonymous:true,
         onload(r) {
+            busy = false;
             if (r.status !== 200 || GM_getValue(key,false)) return;
             const [name,t] = JSON.parse(r.responseText);
             if (active === name) return;
@@ -41,9 +72,17 @@ function sync() {
                 if (!/^#[a-f0-9]{6}$/i.test(t[k])) return;
                 opts[k] = t[k];
             }
-            engine.enable(opts);
+            override?.remove();
+            try {
+                if (active) engine?.disable();
+                engine?.enable(opts);
+            }
+            catch (error) { console.warn('Nivra Reader', error); }
+            fandom(opts);
             active = name;
         },
+        onerror(){ busy = false; },
+        ontimeout(){ busy = false; },
         onloadend(){ busy = false; }
     });
 }
