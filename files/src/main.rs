@@ -982,7 +982,7 @@ fn set_logo(logo: &gtk::Image, css: &str) {
 fn build(app: &gtk::Application, initial: File) {
     let win = gtk::ApplicationWindow::builder()
         .application(app)
-        .title("Nivra Files")
+        .title("Нивра Файлс")
         .default_width(1140)
         .default_height(726)
         .build();
@@ -1092,7 +1092,7 @@ fn build(app: &gtk::Application, initial: File) {
     brand.set_width_request(205);
     logo.set_pixel_size(36);
     brand.append(&logo);
-    let title = label("Nivra Files");
+    let title = label("Нивра Файлс");
     title.add_css_class("brand");
     brand.append(&title);
     top.append(&brand);

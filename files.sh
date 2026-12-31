@@ -11,7 +11,7 @@ mkdir -p "$apps"
 cat > "$apps/io.nivra.Files.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Nivra Files
+Name=Нивра Файлс
 Exec="$HOME/.local/bin/nivra-files" %f
 Icon=system-file-manager
 Categories=System;FileManager;
