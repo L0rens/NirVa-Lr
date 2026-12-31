@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Nivra Browser</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+PALETTE
+body{margin:0;display:grid;place-items:center;min-height:100vh;color:var(--nf);background:radial-gradient(ellipse at 50% 0%,var(--np),transparent 65%),var(--nb);font:16px Manrope,system-ui,sans-serif}
+main{text-align:center;width:min(90%,620px);padding-bottom:8vh}
+svg{width:88px;height:88px}
+h1{font-size:clamp(38px,7vw,60px);letter-spacing:-.055em;margin:4px 0 32px}
+form{display:flex;padding:7px;background:var(--np);border-radius:22px;border:1px solid color-mix(in srgb,var(--nf) 16%,transparent)}
+form:focus-within{outline:2px solid var(--na)}
+input{padding:0 16px;flex:1;min-width:0;background:none;color:inherit;font:inherit;border:none;outline:none}
+input::placeholder{color:inherit;opacity:.72}
+button{color:var(--nb);background:var(--na);border:0;border-radius:16px;width:50px;height:46px;font-size:24px;cursor:pointer}
+p{margin-top:24px;color:var(--na);letter-spacing:.18em;font-size:12px;text-transform:uppercase}
+</style>
+<main>MARK<h1>Nivra Browser</h1>
+<form action="https://duckduckgo.com/" method="get">
+<input name="q" placeholder="Поиск в DuckDuckGo" aria-label="Поиск" required>
+<button aria-label="Найти">→</button></form>
+<p>PRESET</p></main></html>

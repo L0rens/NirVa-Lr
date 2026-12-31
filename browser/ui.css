@@ -1,0 +1,29 @@
+:root {
+  --toolbar-bgcolor: var(--nb) !important;
+  --toolbar-color: var(--nf) !important;
+  --toolbar-field-background-color: var(--np) !important;
+  --toolbar-field-color: var(--nf) !important;
+  --toolbar-field-focus-background-color: var(--np) !important;
+  --toolbar-field-focus-color: var(--nf) !important;
+  --sidebar-background-color: var(--nb) !important;
+  --sidebar-text-color: var(--nf) !important;
+  --tab-border-radius: 11px !important;
+}
+#nav-bar, #sidebar-main, #vertical-tabs, #TabsToolbar {
+  background: var(--nb) !important;
+  color: var(--nf) !important;
+}
+#urlbar-background {border-radius: 14px !important;}
+#urlbar[focused] #urlbar-background {outline: 2px solid var(--na) !important;}
+#urlbar[open] #urlbar-background {background:var(--np) !important;}
+.urlbarView, #urlbar-input {color:var(--nf) !important;}
+.urlbarView-row[selected] .urlbarView-row-inner {
+  background:var(--na) !important; color:var(--nb) !important;
+}
+.tabbrowser-tab {color:var(--nf) !important;}
+.tab-background {transition: background-color 140ms ease-out !important;}
+.tabbrowser-tab:hover .tab-background {background-color:var(--np) !important;}
+.tab-background[selected] {
+  background:var(--np) !important;
+  box-shadow:inset 3px 0 var(--na) !important;
+}
