@@ -6,6 +6,7 @@
   <a href="#пробный-запуск">Пробный запуск</a>　·　
   <a href="#установка">Установка</a>　·　
   <a href="docs/guide.md">Руководство</a>　·　
+  <a href="browser/README.md">Nivra Browser</a>　·　
   <a href="docs/architecture.md">Архитектура</a>
 </p>
 

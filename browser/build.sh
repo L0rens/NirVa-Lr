@@ -1,49 +1,76 @@
 #!/usr/bin/env bash
+# Build the pinned Nivra fork with the native Arch toolchain.
 set -euo pipefail
-cd "$(dirname -- "$0")/.."
-root=$PWD
-base=${XDG_DATA_HOME:-"$HOME/.local/share"}/nivra/browser
-mkdir -p "$base"
-exec 9>"$base/build.lock"
-flock -n 9 || exit 1
-for tool in rsvg-convert clang rustc cargo node nasm pkg-config; do
-    command -v "$tool" >/dev/null || { echo "Missing $tool — see browser/README.md"; exit 1; }
+export LC_ALL=C.UTF-8
+root=$(cd "$(dirname -- "$0")/.." && pwd)
+code="$root/browser"
+[[ $(uname -sm) == 'Linux x86_64' ]] || { echo 'Требуется Linux x86_64'; exit 1; }
+[[ $EUID != 0 ]] || { echo 'Запусти сборку без sudo'; exit 1; }
+for tool in python3 curl tar xz sha512sum git rsvg-convert clang clang++ llvm-ar ld.lld rustc cargo cbindgen node nasm pkg-config make flock zip unzip; do
+    command -v "$tool" >/dev/null || { echo "Не найден $tool. Зависимости перечислены в browser/README.md"; exit 1; }
 done
-version=$(curl -fsSL https://product-details.mozilla.org/1.0/firefox_versions.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["LATEST_FIREFOX_VERSION"])')
-[[ $version =~ ^[0-9.]+$ ]]
-dir="$base/build-$version"
-mkdir -p "$dir"
-cd "$dir"
-url="https://archive.mozilla.org/pub/firefox/releases/$version"
-src="firefox-$version.source.tar.xz"
-if [[ ! -f source/.unpacked ]]; then
-    (( $(df -Pk . | awk 'END{print $4}') > 52428800 )) || { echo 'Нужно 50 ГиБ свободного места для сборки'; exit 1; }
-    curl -fsSL --retry 3 "$url/SHA512SUMS" -o SHA512SUMS
-    hash=$(awk -v path="source/$src" '$2==path{print $1}' SHA512SUMS)
-    [[ $hash =~ ^[0-9a-f]{128}$ ]]
-    curl -fL --retry 3 -C - "$url/source/$src" -o "$src"
-    printf '%s  %s\n' "$hash" "$src" | sha512sum -c -
-    mkdir -p source
-    tar -xf "$src" --strip-components=1 -C source
-    touch source/.unpacked
+python3 -c 'import sys, tarfile; sys.exit(not hasattr(tarfile, "data_filter") or sys.version_info < (3, 11))' || { echo 'Обнови Python до 3.12 или новее'; exit 1; }
+wasi=${WASI_SYSROOT:-/usr/share/wasi-sysroot}
+[[ -d $wasi ]] || { echo 'Нужны wasi-libc, wasi-compiler-rt, wasi-libc++ и wasi-libc++abi'; exit 1; }
+version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$code/fork/version.json")
+read -r digest revision < <(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["source_sha512"],d["ru_revision"])' "$code/fork/version.json")
+[[ $version =~ ^[0-9.]+$ && $digest =~ ^[a-f0-9]{128}$ && $revision =~ ^[0-9a-f]{40}$ ]]
+work=${NIVRA_BUILD_DIR:-${XDG_CACHE_HOME:-"$HOME/.cache"}/nivra/gecko}/$version
+mkdir -p "$work"
+cd "$work"
+work=$PWD
+if [[ $work == *[[:space:]]* ]]; then echo 'Задай NIVRA_BUILD_DIR без пробелов'; exit 1; fi
+exec 9>build.lock
+flock -n 9 || { echo 'Сборка уже идёт'; exit 1; }
+if [[ ! -f src/.nivra-source ]]; then
+    [[ ! -e src ]] || { echo "Проверь каталог $work/src"; exit 1; }
+    (( $(df -Pk . | awk 'END{print $4}') >= 20971520 )) || { echo 'Освободи 20 ГиБ под сборку'; exit 1; }
+    archive="firefox-$version.source.tar.xz"
+    url="https://archive.mozilla.org/pub/firefox/releases/$version/source/$archive"
+    if [[ ! -f $archive ]]; then
+        curl -fL --proto '=https' --retry 3 -C - "$url" -o "$archive.part"
+        printf '%s  %s\n' "$digest" "$archive.part" | sha512sum -c -
+        mv "$archive.part" "$archive"
+    else
+        printf '%s  %s\n' "$digest" "$archive" | sha512sum -c -
+    fi
+    tmp=$(mktemp -d "$work/.source.XXXXXXXX")
+    tar -xf "$archive" --strip-components=1 -C "$tmp"
+    test -x "$tmp/mach"
+    printf '%s\n' "$digest" > "$tmp/.nivra-source"
+    mv -T "$tmp" src
 fi
-cd source
-python3 "$root/browser/brand.py" .
-cat > .mozconfig <<'CONFIG'
-mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-nivra
-ac_add_options --enable-application=browser
-ac_add_options --with-branding=browser/branding/unofficial
-ac_add_options --disable-updater
-ac_add_options --disable-debug-symbols
-ac_add_options --disable-tests
-CONFIG
-export MOZCONFIG="$PWD/.mozconfig"
-./mach --no-interactive bootstrap --application-choice browser --no-system-changes
+[[ $(cat src/.nivra-source) == "$digest" && $(cat src/browser/config/version.txt) == "$version" ]]
+if [[ ! -d l10n/.git ]]; then
+    git init -q l10n
+    git -C l10n sparse-checkout init --cone
+    git -C l10n sparse-checkout set ru
+fi
+if ! git -C l10n rev-parse --verify -q HEAD >/dev/null; then
+    git -C l10n remote get-url origin >/dev/null 2>&1 || git -C l10n remote add origin https://github.com/mozilla-l10n/firefox-l10n.git
+    git -C l10n fetch --depth=1 --filter=blob:none origin "$revision"
+    git -C l10n checkout --detach FETCH_HEAD
+fi
+[[ $(git -C l10n rev-parse HEAD) == "$revision" ]]
+python3 "$code/brand.py" src l10n
+export MOZCONFIG="$work/mozconfig"
+{
+    cat "$code/fork/mozconfig"
+    printf 'mk_add_options MOZ_OBJDIR=%s/obj\nac_add_options --with-l10n-base=%s/l10n\nac_add_options --with-wasi-sysroot=%s\n' "$work" "$work" "$wasi"
+} > "$MOZCONFIG.new"
+if ! cmp -s "$MOZCONFIG.new" "$MOZCONFIG"; then mv "$MOZCONFIG.new" "$MOZCONFIG"; fi
+cd src
+unset CARGO_TARGET_DIR
 ./mach build -j "${NIVRA_JOBS:-6}"
-bin="$PWD/obj-nivra/dist/bin/firefox"
-"$bin" --version | grep -i nivra
-ln -s "$bin" "$base/.built-$$"
-mv -Tf "$base/.built-$$" "$base/built"
-flock -u 9
-cd "$root"
-exec bash browser.sh
+"$work/obj/dist/bin/nivra-browser" --version | grep -F "Nivra Browser $version"
+# Package Russian first and keep Gecko's required en-US fallback. The build
+# alone may still contain en-US symlinks in the ru chrome and Fluent trees.
+make -C "$work/obj/browser/locales" chrome-ru chrome-en-US
+LOCALES=ru ./mach package
+./mach python "$code/verify.py" "$work/obj"
+package="$work/obj/dist/$(cat "$work/obj/dist/package_name.txt")"
+test -f "$package"
+echo "Сборка готова · $package"
+if [[ ${1:-} != --package-only ]]; then
+    python3 "$code/install.py" --local-build "$package"
+fi

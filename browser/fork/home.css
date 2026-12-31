@@ -1,0 +1,104 @@
+:root {
+  --nb:#261d22;
+  --nf:#fff0db;
+  --np:#453032;
+  --na:#ffc787;
+  --wall:linear-gradient(135deg,#402c35,#20181e);
+  --nivra-lynx:url("about-logo.svg");
+  color-scheme:var(--nivra-scheme,dark);
+  font-family:NivraManrope,system-ui,sans-serif;
+  background:var(--nb);
+  color:var(--nf);
+}
+body {
+  margin:0;
+  min-height:100vh;
+  display:flow-root;
+  isolation:isolate;
+}
+body::before {
+  content:"";
+  position:fixed;
+  inset:var(--nivra-insets,0);
+  z-index:-1;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse 35% 42% at 21% 31%,#160d18bd 0%,#1d101953 56%,transparent 100%),
+    var(--nb) var(--wall) center/cover no-repeat;
+}
+main {
+  width:clamp(344px,28vw,460px);
+  max-width:calc(100% - 44px);
+  margin:clamp(44px,11vh,165px) 0 28px clamp(36px,7vw,160px);
+}
+.nivra-island {
+  font:500 17px/1.15 NivraManrope,system-ui,sans-serif;
+  color:#fff6e9;
+  text-shadow:0 2px 12px #130a16aa,0 1px 3px #16091288;
+  margin-bottom:clamp(22px,3.8vh,38px);
+}
+h1 {
+  display:flex;
+  align-items:center;
+  font-size:clamp(16px,1.22vw,21px);
+  font-weight:700;
+  letter-spacing:-.03em;
+  margin:0 0 6px;
+  gap:8px;
+}
+h1::before {
+  content:"";
+  background:var(--nivra-lynx) center/contain no-repeat;
+  width:1.9em;
+  height:1.9em;
+}
+time {
+  display:block;
+  font-weight:700;
+  font-size:clamp(58px,7.3vw,132px);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.062em;
+  padding-inline-end:.062em;
+  line-height:1.12;
+  min-height:1.12em;
+  margin-inline-start:-.025em;
+}
+#date {
+  margin:6px 0 0 .24em;
+  font-size:clamp(16px,1.32vw,23px);
+  min-height:1.15em;
+}
+#date::first-letter {text-transform:uppercase}
+.search-inner-wrapper {
+  display:flex;
+  height:clamp(48px,3.2vw,56px);
+  width:100%;
+  color:var(--nf);
+  --content-search-handoff-ui-background-color:var(--nb);
+  --content-search-handoff-ui-color:var(--nf);
+  --content-search-handoff-ui-fill:var(--na);
+  --content-search-handoff-ui-caret-color:var(--na);
+  --content-search-handoff-ui-border-radius:32px;
+  --content-search-handoff-ui-engine-icon:url("chrome://global/skin/icons/search-glass.svg");
+  --content-search-handoff-ui-unfocused-border-color:color-mix(in srgb,var(--nf) 14%,transparent);
+  --content-search-handoff-ui-fakefocus-border-color:var(--na);
+  --content-search-handoff-ui-fakefocus-box-shadow-inner:transparent;
+  --content-search-handoff-ui-fakefocus-box-shadow-outer:transparent;
+  --caret-blink-count:infinite;
+  --caret-blink-time:1134ms;
+  --font-size-root:14px;
+}
+@media (width < 720px), (height < 540px) {
+  main {margin:clamp(20px,12vh,80px) auto}
+  .nivra-island {text-align:center}
+  h1 {justify-content:center}
+}
+@media (height < 360px) {
+  main {margin-block-start:18px}
+  .nivra-island {margin-bottom:14px}
+  time,#date {display:none}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .nivra-island {animation:nivra-arrive .22s cubic-bezier(.16,.88,.36,1) both}
+  @keyframes nivra-arrive {from{opacity:0;transform:translateY(6px)}}
+}

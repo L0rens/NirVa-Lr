@@ -1,5 +1,6 @@
 @-moz-document url("chrome://browser/content/browser.xhtml") {
 :root {
+  --tabpanel-background-color:var(--nb)!important;
   --toolbar-bgcolor:var(--nb)!important;
   --toolbar-color:var(--nf)!important;
   --toolbar-field-background-color:var(--np)!important;
@@ -30,14 +31,43 @@
 #nav-bar,#TabsToolbar,#sidebar-main,#vertical-tabs,.tabbrowser-tab,.tab-label {
  color:var(--nf)!important;
 }
+/* Gecko uses the desktop colour for these SVGs, even in a dark Island. */
+.tab-icon-image:is([src^="chrome://"],[src^="resource://"],:not([src])) {
+ color-scheme:var(--nivra-scheme,dark)!important;
+ color:var(--nf)!important;
+ fill:var(--nf)!important;
+}
 #sidebar-main,#vertical-tabs,#TabsToolbar {background:var(--nb)!important}
-#urlbar-background {background:var(--nb)!important;border-radius:20px!important}
-#urlbar[focused] #urlbar-background {outline:1px solid var(--na)!important}
-#urlbar[open] #urlbar-background {box-shadow:0 12px 30px #13091045!important}
-.urlbarView,#urlbar-input,#identity-box,#urlbar-searchmode-switcher {color:var(--nf)!important}
-.urlbarView {--urlbarView-highlight-background:var(--np)!important;--urlbarView-highlight-color:var(--nf)!important}
+/* Gecko 162 draws the two halves of the urlbar popover separately. */
+#urlbar, #searchbar, .urlbarView {
+  --urlbar-background-color:var(--nb)!important;
+  --urlbar-background-color-focus:var(--nb)!important;
+  --toolbar-field-text-color:var(--nf)!important;
+  --toolbar-field-text-color-focus:var(--nf)!important;
+  --toolbar-field-border-color:transparent!important;
+  --toolbar-field-border-color-focus:var(--na)!important;
+  --urlbar-background-box-shadow-open:0 12px 30px #13091045!important;
+  --urlbarview-text-color-action:var(--na)!important;
+  --urlbarView-highlight-background:var(--np)!important;
+  --urlbarView-highlight-color:var(--nf)!important;
+  --text-color:var(--nf)!important;
+  --text-color-deemphasized:color-mix(in srgb,var(--nf) 78%,var(--nb))!important;
+  --link-color:var(--na)!important;
+  --focus-outline-color:var(--na)!important;
+  --lwt-toolbar-field-highlight:var(--na)!important;
+  --lwt-toolbar-field-highlight-text:var(--nb)!important;
+  color:var(--nf)!important;
+}
+#urlbar > .urlbar-background, .urlbarView-background {
+  background-color:var(--nb)!important;
+}
+#urlbar .urlbar-input, .urlbarView, .tab-label, #PersonalToolbar {
+  font-family:NivraManrope,system-ui,sans-serif!important;
+  font-weight:500;
+}
+#urlbar-input,#identity-box,#urlbar-searchmode-switcher,.urlbarView-title {color:var(--nf)!important}
 .urlbarView-url,.urlbarView-action {color:var(--na)!important}
-.urlbarView-row[selected] .urlbarView-row-inner {background:var(--np)!important;color:var(--nf)!important}
+.urlbarView-row:is([selected],:hover) .urlbarView-row-inner {background:var(--np)!important;color:var(--nf)!important}
 .tabbrowser-tab:hover .tab-background {background:var(--np)!important}
 .tab-background[selected] {background:var(--np)!important;box-shadow:inset 3px 0 var(--na)!important}
 #sidebar-main {border-inline-end:0!important}
@@ -63,14 +93,22 @@
   }
   #nav-bar {box-shadow:0 5px 25px #190e193d!important}
   #sidebar-container {
-    margin:clamp(12px,21vh,240px) 8px 21vh 14px!important;
+    margin:clamp(10px,min(21vh,50vh - 118px),240px) 8px clamp(10px,min(21vh,50vh - 118px),240px) 14px!important;
     border-radius:22px!important;
     background:var(--nb)!important;
     overflow:clip;
     box-shadow:0 6px 24px #17091442;
   }
   #tabbrowser-tabbox {border-radius:16px!important;margin:0 8px 8px 0!important}
-  &:has(.tabbrowser-tab[selected][label="Nivra Browser"]) #tabbrowser-tabbox {border-radius:0!important;margin:0!important}
+  &[nivra-home] #tabbrowser-tabbox {border-radius:0!important;margin:0!important}
+  &[nivra-home] #tabbrowser-tabpanels > :not(.split-view-panel) .browserContainer {
+    border:0!important;border-radius:0!important;
+  }
+  &[nivra-home] :is(#navigator-toolbox,#browser) {
+    background:
+      radial-gradient(ellipse 35% 42% at 21% 31%,#160d18bd 0%,#1d101953 56%,transparent 100%) fixed,
+      var(--nb) var(--wall) center/cover fixed!important;
+  }
 }
 }
 @-moz-document url("chrome://browser/content/browser.xhtml") {
@@ -80,17 +118,34 @@
  }
 }
 
-/* Hide Firefox's built-in VPN shortcut only in the Nivra toolbar. */
+/* Keep the optional VPN shortcut out of the default toolbar. */
 @-moz-document url("chrome://browser/content/browser.xhtml") {
   #nav-bar #ipprotection-button { display: none !important; }
 }
 @-moz-document url("chrome://browser/content/browser.xhtml") {
- #nav-bar::before {content:"";display:block;width:26px;margin-inline:8px 2px;background:url("nivra-browser.svg") center/contain no-repeat}
- .tabbrowser-tab:is([label="Новая вкладка"],[label="New Tab"],[label="Nivra Browser"]) .tab-icon-image:is([src^="chrome://branding/"],[src^="chrome://browser/skin/new-tab"],:not([src])) {content:url("nivra-browser.svg")!important}
+ #nav-bar::before {content:"";display:block;width:26px;margin-inline:8px 2px;background:var(--nivra-lynx) center/contain no-repeat}
+ .tabbrowser-tab:is([label="Новая вкладка"],[label="New Tab"],[label="Nivra Browser"]) .tab-icon-image:is([src^="chrome://branding/"],[src^="chrome://browser/skin/new-tab"],:not([src])) {content:var(--nivra-lynx)!important}
 }
 
 @-moz-document url("chrome://browser/content/browser.xhtml") {
- #appMenu-popup, #downloadsPanel, #unified-extensions-panel, #widget-overflow {
+ #appMenu-popup, #downloadsPanel, #unified-extensions-panel, #widget-overflow,
+ #appMenu-multiView, #contentAreaContextMenu, #tabContextMenu, #placesContext,
+ #customizationui-widget-panel, #editBookmarkPanel, #sidebarMenu-popup {
+   color-scheme:var(--nivra-scheme,dark)!important;
+   --panel-background-color:var(--nb)!important;
+   --panel-text-color:var(--nf)!important;
+   --panel-icon-fill:var(--nf)!important;
+   --text-color:var(--nf)!important;
+   --text-color-deemphasized:color-mix(in srgb,var(--nf) 78%,var(--nb))!important;
+   --background-color-canvas:var(--nb)!important;
+   --background-color-box:var(--np)!important;
+   --button-background-color-ghost-hover:var(--np)!important;
+   --button-background-color-ghost-active:color-mix(in srgb,var(--na) 24%,var(--np))!important;
+   --panel-separator-color:color-mix(in srgb,var(--nf) 17%,transparent)!important;
+   --link-color:var(--na)!important;
+   --focus-outline-color:var(--na)!important;
+   font-family:NivraManrope,system-ui,sans-serif!important;
+   font-weight:500;
    --panel-background:var(--nb)!important;
    --panel-color:var(--nf)!important;
    --panel-border-color:color-mix(in srgb,var(--na) 32%,var(--nb))!important;
@@ -98,5 +153,28 @@
    --arrowpanel-background:var(--nb)!important;
    --arrowpanel-color:var(--nf)!important;
    --panel-item-hover-bgcolor:var(--np)!important;
+ }
+}
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+ :root {
+   --arrowpanel-background:var(--nb)!important;
+   --arrowpanel-color:var(--nf)!important;
+   --arrowpanel-border-color:color-mix(in srgb,var(--nf) 20%,var(--nb))!important;
+   --panel-item-hover-bgcolor:var(--np)!important;
+   --toolbar-field-focus-border-color:var(--na)!important;
+   --toolbarbutton-icon-fill:var(--nf)!important;
+   --toolbarbutton-active-background:color-mix(in srgb,var(--na) 25%,var(--np))!important;
+ }
+ #appMenu-popup :is(panelview,.subviewbutton,.panel-header), #downloadsPanel panelview,
+ #unified-extensions-panel panelview {
+   font-family:NivraManrope,system-ui,sans-serif!important;
+ }
+ :root:not([inFullscreen]):not([customizing]) #tabbrowser-tabbox {
+   background-color:var(--nb)!important;
+ }
+ @media (max-width:680px) {
+   :root:not([inFullscreen]):not([customizing]) #nav-bar {width:calc(100vw - 12px)!important;padding:2px!important}
+   #nav-bar::before {display:none}
+   :root:not([inFullscreen]):not([customizing]) #sidebar-container {margin-inline:4px!important}
  }
 }

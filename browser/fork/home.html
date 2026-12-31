@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru" data-nivra-island>
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src chrome:; style-src chrome:; img-src chrome: blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="color-scheme" content="dark light">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title data-l10n-id="newtab-page-title">Nivra Browser</title>
+    <link rel="icon" href="chrome://branding/content/about-logo.svg">
+    <link rel="localization" href="branding/brand.ftl">
+    <link rel="localization" href="toolkit/branding/brandings.ftl">
+    <link rel="localization" href="browser/newtab/newtab.ftl">
+    <link rel="stylesheet" href="chrome://global/skin/design-system/tokens-brand.css">
+    <link rel="stylesheet" href="chrome://branding/content/home.css">
+    <script defer src="chrome://branding/content/home.js"></script>
+    <script type="module" src="chrome://browser/content/contentSearchHandoffUI.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <header class="nivra-island">
+        <h1>Nivra Browser</h1>
+        <time></time>
+        <div id="date"></div>
+      </header>
+      <content-search-handoff-ui data-nivra class="search-inner-wrapper"></content-search-handoff-ui>
+    </main>
+  </body>
+</html>

@@ -1,11 +1,13 @@
-"""Experimental Nivra profile for a private Mozilla runtime on Linux."""
+"""Synchronize the Nivra theme and launch the installed source build."""
 from pathlib import Path
 import json
 import os
 import tomllib
 import shutil
 import fcntl
-import sys
+import argparse
+import configparser
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home()/".local/share")/"nivra"
@@ -42,8 +44,41 @@ def wallpaper(name):
     for suffix in ("-4k.png","-2k.png",".png",".jpg"):
         if (folder/(name+suffix)).is_file():
             return folder/(name+suffix)
-    if name == "Fireside":
+    if name == "Fireside" and (ROOT/"assets/Fireside-4k.png").is_file():
         return ROOT/"assets/Fireside-4k.png"
+
+def web_url(value):
+    """The desktop launcher may receive untrusted URLs from other apps."""
+    try:
+        parsed = urlsplit(value)
+        if (value.lower().startswith(("https://", "http://")) and parsed.hostname
+                and not any(ord(ch) < 32 for ch in value)):
+            return value
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError("Поддерживаются только адреса HTTP и HTTPS")
+
+def preferences_text(profile, prefs):
+    """Keep local user.js overrides outside our block, including on upgrade."""
+    first, last = "// Nivra Browser defaults", "// End Nivra Browser defaults"
+    prefs_file = profile / "user.js"
+    previous = prefs_file.read_text() if prefs_file.is_file() else ""
+    rules = [f'user_pref("{key}", {json.dumps(value)});' for key, value in prefs.items()]
+    if first in previous or last in previous:
+        before, start, body = previous.partition(first)
+        _, end, after = body.partition(last)
+        if not start or not end:
+            raise SystemExit("Проверь границы блока Nivra в user.js")
+        previous = before + after.removeprefix("\n")
+    else:
+        # Older releases wrote individual preferences without delimiters.
+        old = set(rules)
+        old.add('user_pref("browser.startup.page", 1);')
+        home = json.dumps((profile/"home.html").as_uri())
+        old.add(f'user_pref("browser.startup.homepage", {home});')
+        previous = "".join(line for line in previous.splitlines(keepends=True)
+                           if line.strip() not in old)
+    return "\n".join([first, *rules, last, ""]) + previous
 
 def prepare():
     profile = DATA/"browser/profile"
@@ -51,18 +86,22 @@ def prepare():
     if profile.is_symlink() or profile.resolve() != DATA.resolve()/"browser/profile":
         raise SystemExit("Unexpected profile link")
     marker = profile/".nivra"
-    if not marker.exists() and any(profile.iterdir()):
+    if marker.is_symlink() or (not marker.is_file() and any(profile.iterdir())):
         raise SystemExit("Папка профиля занята")
-    marker.touch()
+    if not marker.exists():
+        marker.touch()
     chrome = profile/"chrome"
     chrome.mkdir(exist_ok=True)
     if chrome.is_symlink():
         raise SystemExit("Unexpected chrome link")
     name = theme()
     bg, panel, fg, accent = PALETTES[name].split()
-    colors = f":root {{--nb:#{bg};--np:#{panel};--nf:#{fg};--na:#{accent};}}"
     from tempfile import NamedTemporaryFile
     def write(path, content):
+        if path.is_symlink():
+            raise SystemExit(f"Ссылка вместо файла настроек — {path}")
+        if path.is_file() and path.read_text() == content:
+            return
         with NamedTemporaryFile(mode="w",dir=path.parent,delete=False) as tmp:
             tmp.write(content)
         os.replace(tmp.name,path)
@@ -82,11 +121,15 @@ def prepare():
     else:
         bgimage = "linear-gradient(130deg,var(--np),var(--nb))"
     scheme = "dark" if name in ("Fireside", "Sumire", "Momo") else "light"
-    colors += f":root {{--nivra-scheme:{scheme};}}" 
-    colors += ":root {--wall:"+bgimage+";}"
-    for weight in ["Medium","Bold"]:
-        font = f"Manrope-{weight}.ttf"
-        asset(ROOT/"assets"/font,profile/font)
+    colors = (
+        f":root {{--nb:#{bg}!important;--np:#{panel}!important;"
+        f"--nf:#{fg}!important;--na:#{accent}!important;"
+        f"--nivra-scheme:{scheme}!important;--wall:{bgimage}!important;"
+        f'--nivra-lynx:url("{(chrome/"nivra-browser.svg").as_uri()}")!important;}}'
+    )
+    for weight in ["Medium", "Bold"]:
+        font = "Manrope-"+weight+".ttf"
+        asset(ROOT/"assets"/font, chrome/font)
     icon = ROOT/"browser/nivra-browser.svg"
     icons = DATA.parent/"icons/hicolor/scalable/apps"
     apps = DATA.parent/"applications"
@@ -103,7 +146,7 @@ def prepare():
     themed = icon.read_text()
     for source, ink in zip(inks["Fireside"].split(), inks[name].split()):
         themed = themed.replace("#"+source, "#"+ink)
-    for dest in (icons/icon.name,profile/"mark.svg",chrome/icon.name):
+    for dest in (icons/icon.name,chrome/icon.name):
         if not dest.is_file() or dest.read_text() != themed:
             write(dest,themed)
             if dest.parent == icons:
@@ -116,15 +159,30 @@ def prepare():
 Type=Application
 Name=Nivra Browser
 Icon=nivra-browser
-Exec=bash "{command}"
+Exec=bash "{command}" %u
 StartupWMClass=nivra-browser
 Categories=Network;WebBrowser;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;
 Terminal=false
+Actions=NewWindow;NewPrivateWindow;
+
+[Desktop Action NewWindow]
+Name=New window
+Name[ru]=Новое окно
+Exec=bash "{command}" --new-window
+
+[Desktop Action NewPrivateWindow]
+Name=New private window
+Name[ru]=Новое приватное окно
+Exec=bash "{command}" --private-window
 """)
-    write(chrome/"userChrome.css", colors+"\n"+(ROOT/"browser/ui.css").read_text())
-    write(chrome/"userContent.css",(ROOT/"browser/newtab.css").read_text().replace("PALETTE",colors))
-    page = profile/"home.html"
-    write(page,(ROOT/"browser/home.html").read_text().replace("PALETTE",colors))
+    # Island lives inside the browser. The profile only supplies its palette.
+    chrome_css = ('@-moz-document url("chrome://browser/content/browser.xhtml") {\n'
+                  '@font-face{font-family:NivraManrope;src:url("Manrope-Medium.ttf");font-weight:500;font-display:swap}\n'
+                  + colors + '\n}\n')
+    dialogs = (ROOT/"browser/dialogs.css").read_text().replace("PALETTE",colors)
+    write(chrome/"userChrome.css", chrome_css + dialogs)
+    write(chrome/"userContent.css", (ROOT/"browser/newtab.css").read_text().replace("PALETTE",colors))
     prefs = {
         "toolkit.legacyUserProfileCustomizations.stylesheets": True,
         "sidebar.revamp": True, "sidebar.verticalTabs": True,
@@ -154,34 +212,63 @@ Terminal=false
         "browser.dataFeatureRecommendations.enabled": False,
         "extensions.htmlaboutaddons.recommendations.enabled": False,
         "browser.shell.checkDefaultBrowser": False,
-        "browser.startup.homepage": page.as_uri(),
-        "browser.startup.page": 1,
+        "browser.startup.homepage": "about:home",
+        "browser.urlbar.sponsoredTopSites": False,
+        "browser.topsites.contile.enabled": False,
+        "browser.ipProtection.blockIPProtectionCallouts": True,
+        "browser.newtabpage.activity-stream.default.sites": "",
+        "browser.referrals.enabled": False,
     }
-    write(profile/"user.js", "".join(f'user_pref("{k}", {json.dumps(v)});\n' for k,v in prefs.items()))
+    write(profile/"user.js", preferences_text(profile, prefs))
     return profile
 
-if __name__ == "__main__":
-    DATA.mkdir(parents=True,exist_ok=True)
-    with (DATA/"browser.lock").open("a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
-        path = prepare()
-        args = [AMO if "--ublock" in sys.argv else (path/"home.html").as_uri()]
-    os.environ["MOZ_APP_REMOTINGNAME"] = "nivra-browser"
-    runtime = DATA/"browser/runtime/firefox"
-    built = DATA/"browser/built"
-    if built.is_file():
-        runtime = built.resolve()
+def main():
+    if __package__:
+        from .install import app_info
     else:
-        distribution = runtime.parent/"distribution"
-        distribution.mkdir(exist_ok=True)
-        policy = distribution/"policies.json"
-        doc = json.loads(policy.read_text()) if policy.exists() else {}
-        policies = doc.setdefault("policies", {})
-        if policies.get("ManualAppUpdateOnly") is not True:
-            policies["ManualAppUpdateOnly"] = True
-            from tempfile import NamedTemporaryFile
-            with NamedTemporaryFile(mode="w",dir=distribution,delete=False) as tmp:
-                json.dump(doc,tmp,indent=2)
-            os.replace(tmp.name,policy)
-    os.execl(str(runtime),"nivra-browser","--name","nivra-browser","--class","nivra-browser",
-             "--no-remote","--profile",str(path),*args)
+        from install import app_info
+    parser = argparse.ArgumentParser(description="Nivra Browser · Linux", allow_abbrev=False,
+        epilog="Установка — ./browser.sh --install [АРХИВ] или ./browser.sh --build")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--ublock", action="store_true", help="открыть каталог uBlock Origin")
+    actions.add_argument("--status", action="store_true", help="показать установленную сборку")
+    actions.add_argument("--new-window", action="store_true", help="новое окно")
+    actions.add_argument("--private-window", action="store_true", help="приватное окно")
+    parser.add_argument("url", nargs="?", type=web_url, help="адрес HTTP или HTTPS")
+    options = parser.parse_args()
+    if options.url and (options.status or options.ublock):
+        parser.error("Адрес несовместим с выбранной командой")
+    base = DATA/"browser"
+    runtime = (base/"built").resolve()
+    if not runtime.is_file() or runtime.name != "nivra-browser":
+        raise SystemExit("Nivra Browser ещё не установлен. Используй ./browser.sh --install или ./browser.sh --build. Старый профиль сохранён.")
+    try:
+        app = app_info(runtime.parent)
+    except (OSError, ValueError, KeyError, configparser.Error) as error:
+        parser.exit(1, f"Нужна повторная установка Nivra Browser. {error}\n")
+    if options.status:
+        print(f"{app['CodeName']} {app['Version']} · {app['BuildID']} · {theme()}")
+        print(runtime)
+        print("Профиль", base/"profile")
+        print("Ручные обновления")
+        return
+    with (DATA/"browser.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        path = prepare()
+    os.environ["MOZ_APP_REMOTINGNAME"] = "nivra-browser"
+    args = ["--name", "nivra-browser", "--class", "nivra-browser", "--profile", str(path)]
+    if options.private_window:
+        args.append("--private-window")
+    elif options.new_window:
+        args.append("--new-window")
+    if options.url:
+        args.append(options.url)
+    elif options.new_window:
+        args.append("about:home")
+    elif options.ublock:
+        args.append(AMO)
+    os.execv(runtime, [str(runtime), *args])
+
+
+if __name__ == "__main__":
+    main()

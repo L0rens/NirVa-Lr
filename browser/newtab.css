@@ -1,30 +1,36 @@
-@-moz-document url("about:newtab"),url("about:home") {
+@-moz-document url("about:newtab"), url("about:home"),
+ url-prefix("about:preferences"), url-prefix("about:settings"),
+ url-prefix("about:addons"), url-prefix("about:downloads"), url-prefix("about:logins"),
+ url-prefix("about:profiles"), url-prefix("about:firefoxview"), url-prefix("about:protections"),
+ url-prefix("about:privatebrowsing") {
  PALETTE
- body {background:var(--nb) var(--wall) center/cover fixed!important}
- .logo-and-wordmark {display:none!important}
- .search-handoff-button, button:has(.fake-textbox),.fake-textbox:only-child, .search-wrapper input[type="search"] {
-    background:var(--nb)!important;
-    color:var(--nf)!important;
-    border-radius:24px!important;
-    box-shadow:0 6px 26px #1a101a42!important;
+ @font-face {
+   font-family:NivraManrope;
+   src:url("Manrope-Bold.ttf");
+   font-weight:700;
+   font-display:swap;
  }
- .fake-textbox {color:inherit!important;opacity:.9!important}
- .search-wrapper:focus-within .search-handoff-button {outline:2px solid var(--na)!important}
- .search-wrapper {display:block!important;width:min(760px,85vw)!important;margin:auto!important}
- .search-inner-wrapper {width:100%!important}
- .search-wrapper::before {
-   content:"Nivra Browser";display:block;text-align:center;
-   font:700 clamp(28px,4vw,56px) system-ui;letter-spacing:-.05em;
-   color:#fff4df;text-shadow:0 2px 16px #180912;margin-bottom:24px;
+ @font-face {
+   font-family:NivraManrope;
+   src:url("Manrope-Medium.ttf");
+   font-weight:500;
+   font-display:swap;
+ }
+ :root, body {
+   font-family:NivraManrope,system-ui,sans-serif!important;
  }
 }
 
 @-moz-document url-prefix("about:preferences"), url-prefix("about:settings"),
  url-prefix("about:addons"), url-prefix("about:downloads"), url-prefix("about:logins"),
- url-prefix("about:profiles"), url-prefix("about:firefoxview"), url-prefix("about:protections") {
- PALETTE
+ url-prefix("about:profiles"), url-prefix("about:firefoxview"), url-prefix("about:protections"),
+ url-prefix("about:privatebrowsing") {
  :root {
    color-scheme:var(--nivra-scheme)!important;
+   --newtab-background-color:var(--nb)!important;
+   --newtab-background-color-secondary:var(--np)!important;
+   --newtab-text-primary-color:var(--nf)!important;
+   --newtab-primary-action-background:var(--na)!important;
    --color-accent-primary:var(--na)!important;
    --color-accent-primary-hover:color-mix(in srgb,var(--na) 85%,var(--nf))!important;
    --color-accent-primary-active:var(--nf)!important;
@@ -47,12 +53,26 @@
    --border-radius-large:18px!important;
  }
  :root,body {background-color:var(--nb)!important;color:var(--nf)!important}
- #categories::before {
-   content:"Nivra";display:block;padding:10px 0 10px 48px;margin:6px 12px 18px;
-   background:url("nivra-browser.svg") left center / 40px no-repeat;
-   color:var(--na);font:700 21px system-ui;letter-spacing:-.04em;
+ img:is([src="chrome://branding/content/about-logo.svg"],[src^="chrome://mozapps/skin/extensions/kit-"],
+       [src="chrome://global/content/megalist/icons/cpm-fox-illustration.svg"],
+       [src^="chrome://browser/skin/sidebar/kit-tabs-devices"],[src="chrome://browser/skin/sidebar/kit-page-history.svg"]) {
+   content:var(--nivra-lynx)!important;
+   object-fit:contain!important;
  }
  .category[selected],.category[aria-selected="true"] {background:var(--np)!important;color:var(--na)!important;border-radius:12px!important}
  .card, .addon.card {border-radius:16px!important;background-color:var(--np)!important;color:var(--nf)!important}
- @media(max-width:800px){#categories::before {display:none}}
+}
+
+@-moz-document url-prefix("about:privatebrowsing") {
+ :root, body {
+   --text-color-deemphasized:color-mix(in srgb,var(--nf) 82%,var(--nb))!important;
+ }
+ content-search-handoff-ui {
+   --content-search-handoff-ui-color:var(--nf)!important;
+   --content-search-handoff-ui-background-color:var(--np)!important;
+   --content-search-handoff-ui-caret-color:var(--na)!important;
+   --content-search-handoff-ui-unfocused-border-color:var(--border-color)!important;
+   --content-search-handoff-ui-fakefocus-border-color:var(--na)!important;
+   --content-search-handoff-ui-fill:var(--na)!important;
+ }
 }

@@ -1,0 +1,185 @@
+"""Optional UI check via Gecko's own WebDriver client and a temporary profile.
+
+In the Gecko tree: ./mach python /path/to/browser/smoke.py /path/to/nivra-browser
+"""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+from marionette_driver.marionette import Marionette
+
+
+def until(predicate, process, timeout=40):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"Browser exited with status {process.returncode}")
+        value = predicate()
+        if value:
+            return value
+        time.sleep(0.15)
+    raise RuntimeError("Browser did not reach the expected state")
+
+
+def check_media(browser, process, home):
+    """Generate silent color bars locally, then require more than metadata."""
+    for suffix, codec in (("webm", "libvpx-vp9"), ("mp4", "libx264")):
+        clip = home / f"bars.{suffix}"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi",
+                        "-i", "testsrc2=size=160x90:rate=12:duration=1",
+                        "-an", "-threads", "1", "-c:v", codec, clip], check=True)
+        html = home / f"test-{suffix}.html"
+        html.write_text(f'<!doctype html><title>Media</title><video muted autoplay src="{clip.name}"></video>')
+        browser.navigate(html.as_uri())
+        def result():
+            return browser.execute_script("""
+                const v = document.querySelector("video");
+                if (v.error) return {error: v.error.message};
+                if (!v.ended) return null;
+                return {width: v.videoWidth, height: v.videoHeight,
+                        frames: v.getVideoPlaybackQuality().totalVideoFrames};
+            """, sandbox=None)
+        info = until(result, process, timeout=20)
+        assert info.get("width") == 160 and info["height"] == 90 and info["frames"] > 1, info
+        print(f"OK {suffix} · {info['frames']} frames", flush=True)
+
+
+def rgb(color):
+    return "rgb(%d, %d, %d)" % tuple(bytes.fromhex(color))
+
+
+def check_search(browser, script, proc, palette):
+    """Test the actual input handoff and both halves of Gecko's popover."""
+    selector = ("document.querySelector('content-search-handoff-ui')"
+                "?.shadowRoot?.querySelector('.search-handoff-button')")
+    until(lambda: script(selector + "?.offsetHeight"), proc)
+    with browser.using_context("chrome"):
+        assert not script("gBrowser.selectedBrowser.contentPrincipal.isSystemPrincipal")
+        script("gURLBar.blur()")
+    script(selector + ".click()")
+    with browser.using_context("chrome"):
+        until(lambda: script("document.activeElement === gURLBar.inputField"), proc)
+        script("gURLBar.search('test nivra browser')")
+        until(lambda: script("gURLBar.view.isOpen && document.querySelector('.urlbarView-title')?.offsetHeight"), proc)
+        bg, _, fg, _ = palette.split()
+        for selector, prop, expected in (
+            ("#urlbar .urlbar-background", "backgroundColor", bg),
+            (".urlbarView-background", "backgroundColor", bg),
+            ("#urlbar-input", "color", fg),
+            (".urlbarView-title", "color", fg),
+        ):
+            actual = script(f"getComputedStyle(document.querySelector('{selector}')).{prop}")
+            assert actual == rgb(expected), (selector, actual, expected)
+        script("gURLBar.view.close()")
+        script("gURLBar.handleRevert()")
+        script("gURLBar.blur()")
+    print("OK search handoff and address bar colors", flush=True)
+
+
+def check(exe, home, theme, captures, media, wallpapers):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    os.environ.update(HOME=str(home), XDG_CONFIG_HOME=str(home / "config"),
+                      XDG_CACHE_HOME=str(home / "cache"), XDG_DATA_HOME=str(home / "data"))
+    import start
+    from install import app_info
+    app = app_info(exe.parent)
+    start.DATA.mkdir(parents=True)
+    (start.DATA / "preset").write_text(theme)
+    if wallpapers:
+        (start.DATA / "wallpapers").symlink_to(wallpapers.resolve(), target_is_directory=True)
+    profile = start.prepare()
+    with (profile / "user.js").open("a") as prefs:
+        prefs.write('user_pref("marionette.port", 0);\n')
+        prefs.write('user_pref("browser.search.suggest.enabled", false);\n')
+    # Gecko requires this test switch for WebDriver navigation to about: pages.
+    # It is scoped to this disposable, headless profile and the loopback session.
+    env = dict(os.environ, MOZ_HEADLESS="1", MOZ_HEADLESS_WIDTH="1440",
+               MOZ_HEADLESS_HEIGHT="900", MOZ_CRASHREPORTER_DISABLE="1",
+               MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1")
+    proc = subprocess.Popen([exe, "--no-remote", "--headless", "--marionette",
+                             "--profile", profile, "about:home"], env=env)
+    try:
+        port_file = profile / "MarionetteActivePort"
+        port = until(lambda: port_file.is_file() and port_file.read_text().strip(), proc)
+        browser = Marionette(port=int(port), socket_timeout=45)
+        browser.start_session(timeout=40)
+        try:
+            def script(js):
+                return browser.execute_script("return " + js, sandbox=None)
+
+            with browser.using_context("chrome"):
+                assert script("Services.appinfo.name") == "Nivra"
+                assert script("Services.locale.appLocaleAsBCP47") == "ru"
+                for pref in ("extensions.getAddons.showPane", "datareporting.policy.dataSubmissionEnabled",
+                             "browser.urlbar.suggest.topsites", "browser.newtabpage.activity-stream.showSponsored"):
+                    assert not script(f"Services.prefs.getBoolPref('{pref}')"), pref
+
+            for page in ("home", "newtab", "preferences", "preferences#about", "addons",
+                         "downloads", "logins", "firefoxview", "protections", "support"):
+                browser.navigate("about:" + page)
+                until(lambda: script("document.readyState === 'complete'"), proc)
+                if page in ("home", "newtab"):
+                    until(lambda: script("document.querySelector('.nivra-island time')?.textContent"), proc)
+                    until(lambda: script("document.documentElement.style.getPropertyValue('--nivra-insets')"), proc)
+                    assert script("document.querySelector('.nivra-island h1').textContent") == "Nivra Browser"
+                    assert script("document.querySelector('.search-inner-wrapper').offsetWidth") > 0
+                    assert script("document.querySelector('.nivra-island time').offsetHeight") > 0
+                if page == "preferences":
+                    until(lambda: "Настройки" in browser.title, proc)
+                    with browser.using_context("chrome"):
+                        icon = "gBrowser.selectedTab.querySelector('.tab-icon-image')"
+                        until(lambda: script(icon + ".getAttribute('src')?.endsWith('/settings.svg')"), proc)
+                        fill = script(f"getComputedStyle({icon}).fill")
+                        assert fill == rgb(start.PALETTES[theme].split()[2]), fill
+                    print("OK settings tab icon matches the theme foreground", flush=True)
+                if page == "preferences#about":
+                    until(lambda: "Nivra Browser" in script("document.body.innerText"), proc)
+                if page == "support":
+                    until(lambda: app["Version"] in script("document.body.innerText"), proc)
+                    assert "Nivra" in script("document.body.innerText")
+                if page != "support":
+                    color = script("getComputedStyle(document.documentElement).getPropertyValue('--nb').trim()")
+                    assert color == "#" + start.PALETTES[theme].split()[0], (page, color)
+                if page in ("home", "newtab"):
+                    until(lambda: script("document.querySelector('content-search-handoff-ui')?.shadowRoot?.querySelector('.fake-textbox')?.textContent"), proc)
+                if captures:
+                    time.sleep(.4)  # let the entrance transition finish before capture
+                    (captures / f"{theme}-{page}.png").write_bytes(browser.screenshot(format="binary", full=False))
+                if page == "newtab":
+                    check_search(browser, script, proc, start.PALETTES[theme])
+                print(f"OK about:{page} · {browser.title}", flush=True)
+
+            browser.navigate("data:text/html;charset=utf-8,<title>Test</title><p>Nivra</p>")
+            assert not script("getComputedStyle(document.documentElement).getPropertyValue('--nb')")
+            assert script("document.querySelector('p').textContent") == "Nivra"
+            print("OK content is outside the UI theme")
+            if media:
+                check_media(browser, proc, home)
+        finally:
+            browser.delete_session()
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser()
+    cli.add_argument("executable", type=Path)
+    cli.add_argument("--theme", default="Fireside")
+    cli.add_argument("--captures", type=Path)
+    cli.add_argument("--wallpapers", type=Path, help="Nivra wallpaper directory for a visual check")
+    cli.add_argument("--media", action="store_true", help="test VP9 and H.264 with ffmpeg")
+    options = cli.parse_args()
+    if options.captures:
+        options.captures.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="nivra-check-") as directory:
+        check(options.executable.resolve(), Path(directory), options.theme, options.captures, options.media, options.wallpapers)

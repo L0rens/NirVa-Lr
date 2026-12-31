@@ -1,0 +1,26 @@
+@-moz-document url("chrome://browser/content/aboutDialog.xhtml"),
+ url("chrome://global/content/commonDialog.xhtml"),
+ url("chrome://global/content/selectDialog.xhtml") {
+ PALETTE
+ @font-face {font-family:NivraManrope;src:url("Manrope-Medium.ttf");font-weight:500;font-display:swap}
+ :root {
+   color-scheme:var(--nivra-scheme)!important;
+   --background-color-canvas:var(--nb)!important;
+   --background-color-box:var(--np)!important;
+   --text-color:var(--nf)!important;
+   --color-accent-primary:var(--na)!important;
+   --button-text-color-primary:var(--nb)!important;
+   --button-background-color-primary:var(--na)!important;
+   --link-color:var(--na)!important;
+   --focus-outline-color:var(--na)!important;
+ }
+ :root,dialog,#aboutDialogContainer {
+   color:var(--nf)!important;
+   color-scheme:var(--nivra-scheme)!important;
+   background-color:var(--nb)!important;
+   font-family:NivraManrope,system-ui,sans-serif!important;
+ }
+ #leftBox {background-image:var(--nivra-lynx)!important}
+ #rightBox {fill:var(--na)!important}
+ #bottomBox {background-color:var(--np)!important}
+}
