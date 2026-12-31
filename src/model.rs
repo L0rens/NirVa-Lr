@@ -344,9 +344,18 @@ impl Model {
         .into_iter()
         .map(|(s, k)| App::new(s, k, &[exe.clone(), k.into()]))
         .collect();
+        let native_files = c
+            .files
+            .first()
+            .is_some_and(|bin| std::path::Path::new(bin).ends_with("nivra-files"));
+        let file_name = if native_files {
+            "Nivra Files"
+        } else {
+            "Файлы"
+        };
         self.apps = vec![
             App::new("Kitty", "Терминал · Fish", &c.terminal),
-            App::new("Файлы", "Домашняя папка", &c.files),
+            App::new(file_name, "Файлы · Домашняя папка", &c.files),
             App::new("Браузер", "Веб", &c.browser),
         ];
         for entry in &mut self.apps {
@@ -364,10 +373,10 @@ impl Model {
                 entry.icon = Some(icon);
             }
         }
-        self.apps.extend(
-            apps.into_iter()
-                .filter(|app| !app.name.eq_ignore_ascii_case("kitty")),
-        );
+        self.apps.extend(apps.into_iter().filter(|app| {
+            !app.name.eq_ignore_ascii_case("kitty")
+                && !(native_files && matches!(app.name.as_str(), "Nivra Files" | "Файлы" | "Files"))
+        }));
         self.selected = 0;
     }
     pub fn catalog(&self) -> &[App] {

@@ -8,12 +8,14 @@ fi
 cargo install --locked --path files --root "$HOME/.local" --force
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$apps"
+install -Dm644 files/io.nivra.Files.svg "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/io.nivra.Files.svg"
 cat > "$apps/io.nivra.Files.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Нивра Файлс
+Name=Nivra Files
 Exec="$HOME/.local/bin/nivra-files" %f
-Icon=system-file-manager
+Icon=io.nivra.Files
+Keywords=Файлы;Папки;Files;
 Categories=System;FileManager;
 MimeType=inode/directory;
 Terminal=false
