@@ -966,17 +966,7 @@ impl Ui {
 }
 fn set_logo(win: &gtk::ApplicationWindow, logo: &gtk::Image, name: &str) {
     win.set_icon_name(Some(&format!("io.nivra.Files-{name}")));
-    let bytes: &[u8] = match name {
-        "Asa" => include_bytes!("../../assets/marks/Asa.png"),
-        "Fireside" => include_bytes!("../../assets/marks/Fireside.png"),
-        "Sakura" => include_bytes!("../../assets/marks/Sakura.png"),
-        "Momiji" => include_bytes!("../../assets/marks/Momiji.png"),
-        "Momo" => include_bytes!("../../assets/marks/Momo.png"),
-        _ => include_bytes!("../../assets/marks/Sumire.png"),
-    };
-    if let Ok(t) = gdk::Texture::from_bytes(&glib::Bytes::from_static(bytes)) {
-        logo.set_paintable(Some(&t));
-    }
+    logo.set_icon_name(Some(&format!("io.nivra.Files-{name}")));
 }
 fn build(app: &gtk::Application, initial: File) {
     let win = gtk::ApplicationWindow::builder()

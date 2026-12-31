@@ -6,7 +6,7 @@ install_icon() {
     local data="${XDG_DATA_HOME:-$HOME/.local/share}" theme
     local icons="$data/icons/hicolor/scalable/apps"
     for theme in Sumire Sakura Asa Momo Momiji Fireside; do
-        install -Dm644 "assets/marks/$theme.svg" "$icons/io.nivra.Files-$theme.svg"
+        install -Dm644 "files/icons/$theme.svg" "$icons/io.nivra.Files-$theme.svg"
     done
     install -Dm644 files/io.nivra.Files.svg "$icons/io.nivra.Files.svg"
 }

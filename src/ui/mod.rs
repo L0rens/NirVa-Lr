@@ -279,7 +279,7 @@ fn launcher(c: &mut Canvas, m: &Model, phase: f32) {
         }
         let y = y + 2;
         if !windows && !quick && app.name == "Nivra Files" {
-            c.image(23 + shift, y + 5, 30, 30, tour::mark(m.config.theme));
+            c.image(23 + shift, y + 5, 30, 30, files_mark(m.config.theme));
         } else if let Some(img) = &app.icon {
             c.image(23 + shift, y + 5, 30, 30, img);
         } else {
@@ -383,5 +383,36 @@ fn calendar(c: &mut Canvas, m: &Model) {
                 TEXT
             },
         );
+    }
+}
+
+fn files_mark(theme: crate::config::Theme) -> &'static tiny_skia::Pixmap {
+    use crate::config::Theme;
+    use std::sync::OnceLock;
+    static CACHE: [OnceLock<tiny_skia::Pixmap>; 6] = [const { OnceLock::new() }; 6];
+    let index = Theme::STYLES.iter().position(|t| *t == theme).unwrap_or(0);
+    CACHE[index].get_or_init(|| {
+        let svg: &[u8] = match theme {
+            Theme::Fireside => include_bytes!("../../files/icons/Fireside.svg"),
+            Theme::Momo => include_bytes!("../../files/icons/Momo.svg"),
+            Theme::Asa => include_bytes!("../../files/icons/Asa.svg"),
+            Theme::Momiji => include_bytes!("../../files/icons/Momiji.svg"),
+            Theme::Sakura => include_bytes!("../../files/icons/Sakura.svg"),
+            _ => include_bytes!("../../files/icons/Sumire.svg"),
+        };
+        let tree = resvg::usvg::Tree::from_data(svg, &Default::default()).expect("Files icon");
+        let mut img = tiny_skia::Pixmap::new(96, 96).unwrap();
+        let k = 96.0 / tree.size().width();
+        resvg::render(&tree, tiny_skia::Transform::from_scale(k, k), &mut img.as_mut());
+        img
+    })
+}
+
+#[test]
+fn files_icons_render() {
+    for theme in crate::config::Theme::STYLES {
+        let icon = files_mark(theme);
+        assert!(icon.pixels().iter().any(|p| p.alpha() == 255));
+        assert_eq!(icon.pixels()[0].alpha(), 0);
     }
 }
