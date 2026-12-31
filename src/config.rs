@@ -263,6 +263,17 @@ fn resolve_files(files: &mut Vec<String>, found: impl Fn(&str) -> bool) {
     if files.as_slice() != ["auto"] && files.as_slice() != ["xdg-open", "."] {
         return;
     }
+    if let Ok(exe) = std::env::current_exe() {
+        let local = exe.with_file_name("nivra-files");
+        if let Some(path) = local.to_str().filter(|p| found(p)) {
+            *files = vec![path.into()];
+            return;
+        }
+    }
+    if found("nivra-files") {
+        *files = vec!["nivra-files".into()];
+        return;
+    }
     let manager = [
         "dolphin",
         "thunar",

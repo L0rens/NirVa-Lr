@@ -1,0 +1,38 @@
+window, .body {background:@base; color:@fg;}
+* {font-family:Manrope, Cantarell, sans-serif; font-size:14px; transition: background-color 170ms ease-out, color 170ms ease-out, box-shadow 170ms ease-out, opacity 160ms ease-out;}
+button, entry, searchentry {border:none; background:none; box-shadow:none; padding:7px 10px; border-radius:9px; color:@fg;}
+button:hover,searchentry,entry {background:alpha(@fg,.07);}
+button:active,button.on,.side button.on {background:alpha(@accent,.18); color:@accent;}
+button:disabled {opacity:.35;}
+.top {background:alpha(@raised,.45);border-bottom:1px solid alpha(@fg,.1);padding:6px 10px;}
+.brand {font-weight:800; font-size:17px;}
+.tab {border-radius:8px; background:alpha(@fg,.03);}
+.tab.current {background:alpha(@accent,.1);box-shadow:inset 0 -2px @accent;}
+.side {background:alpha(@raised,.42);border-right:1px solid alpha(@fg,.08);padding:14px 10px;}
+.side button {padding:9px 12px;}
+.caption,.foot {font-size:12px;color:@muted;}
+.foot {border-top:1px solid alpha(@fg,.12);padding:5px 16px;}
+.foot label,.small {font-size:12px;color:@muted;}
+.toolbar {padding:7px 11px; border-bottom:1px solid alpha(@fg,.08);}
+gridview,gridview > child {background:transparent; color:@fg;}
+gridview {padding:10px;}
+gridview > child {border-radius:12px;padding:4px;margin:3px;}
+gridview > child:hover {background:alpha(@fg,.055);}
+gridview > child:selected {background:alpha(@accent,.16);box-shadow:inset 0 0 0 1px alpha(@accent,.65);}
+gridview > child:hover .fileicon {transform:translateY(-3px);}
+.fileicon {color:@accent;transition:transform 150ms ease-out, color 180ms ease-out;}
+.symbol {color:@ink;}
+progressbar trough,scale trough {background:alpha(@fg,.13);min-height:5px;border:none;}
+progressbar progress,scale highlight,scale slider {background:@accent;min-height:5px;border:none;}
+popover contents {background:@raised;color:@fg;}
+@keyframes enter {from {opacity:0.25; transform:scale(.97);} to {opacity:1;transform:scale(1);}}
+@keyframes leave {from {opacity:0.25; transform:scale(1.03);} to {opacity:1;transform:scale(1);}}
+.forward {animation:enter 180ms ease-out;}
+.backward {animation:leave 180ms ease-out;}
+.toolbar {background:@base; color:@fg;}
+scale slider {min-height:18px;min-width:18px;margin:-7px;}
+progressbar progress {min-width:0;}
+progressbar trough,progressbar progress {padding:0;margin:0;}
+.tab {animation:enter 150ms ease-out;}
+.stacked {background:@raised;color:@accent;border-radius:12px;padding:14px;margin:12px;box-shadow:4px 4px alpha(@accent,.55),8px 8px alpha(@accent,.25);animation:enter 130ms ease-out;}
+textview text {background:@base; color:@fg;}

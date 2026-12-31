@@ -11,7 +11,7 @@ command -v pacman >/dev/null || { echo "Для установки нужен Arc
 packages=(
     base-devel pkgconf libxkbcommon fontconfig ttf-dejavu
     hyprland hyprlock hypridle hyprpolkitagent xdg-desktop-portal-hyprland
-    gtk3 python-gobject kitty fish fastfetch glib2 xdg-utils networkmanager
+    gtk3 gtk4 gst-plugins-good gst-libav adwaita-icon-theme gvfs file-roller python-gobject kitty fish fastfetch glib2 xdg-utils networkmanager
     brightnessctl playerctl curl grim slurp wl-clipboard hyprpicker
     pipewire pipewire-pulse wireplumber pavucontrol blueman libpulse wdisplays unzip
 )
@@ -27,6 +27,7 @@ if ! cargo --version || ! rustc --version; then
     echo "Проверь Rust. Для rustup выполни rustup default stable и повтори запуск." >&2
     exit 1
 fi
+./files.sh --stage
 cargo install --locked --path . --root "$HOME/.local"
 "$HOME/.local/bin/nivra" doctor
 install -Dm644 assets/Fireside-4k.png "${XDG_DATA_HOME:-$HOME/.local/share}/nivra/wallpapers/Fireside-4k.png"
