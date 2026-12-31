@@ -48,11 +48,6 @@ fi
 if [[ -n ${ZEN_PROFILE:-} || -d $HOME/.zen || -d $cfg/zen || -d $HOME/.var/app/app.zen_browser.zen || -d $HOME/.var/app/io.github.zen_browser.zen ]]; then
     run Zen ./zen.py Fireside
 fi
-if [[ -f $data/native/config.json ]]; then
-    run Native ./xmcl.py --native Fireside
-elif [[ -d $cfg/xmcl/nirva-before || -d $HOME/.var/app/app.xmcl.voxelum/config/xmcl/nirva-before ]]; then
-    run XMCL ./xmcl.py Fireside
-fi
 echo 'Steam → Millennium → Themes и Vesktop → Vencord → Themes → Nivra Fireside'
-echo 'Telegram → Nivra.tdesktop-theme. Перезапусти Zen. В лаунчере выбери Fireside.'
+echo 'Telegram → Nivra.tdesktop-theme. Перезапусти Zen.'
 if (( ${#failed[@]} )); then printf 'Проверь ошибки выше: %s\n' "${failed[*]}"; exit 1; fi

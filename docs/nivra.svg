@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300">
+<title>Nivra · Hyprland / Rust</title>
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#211a29"/><stop offset="1" stop-color="#9b5151"/></linearGradient>
+<path id="star" d="M0 -8 2 -2 8 0 2 2 0 8 -2 2 -8 0 -2 -2Z" fill="#ffce96"/>
+</defs>
+<rect width="1200" height="300" fill="url(#sky)"/>
+<circle cx="993" cy="170" r="73" fill="#ffcd9c"/>
+<g fill="#ffe5c3"><circle cx="78" cy="74" r="2"/><circle cx="310" cy="63" r="2"/><circle cx="222" cy="102" r="1.6"/><circle cx="811" cy="113" r="2"/><circle cx="1030" cy="51" r="2"/><circle cx="937" cy="71" r="1.6"/></g>
+<use href="#star" x="146" y="46"/><use href="#star" x="858" y="55"/><use href="#star" x="1120" y="90"/>
+<path fill="#623942" d="M0 180 158 93 329 217 474 191 640 243 834 154 926 193 1061 136 1200 194V300H0Z"/>
+<path fill="#3e2836" d="M0 115 189 210 276 181 530 262 773 216 855 236 1043 164 1120 187 1200 133V300H0Z"/>
+<path fill="#211b24" d="M0 169 Q194 265 399 251 T722 267 Q927 271 1200 184V300H0Z"/>
+<g transform="translate(374 66) scale(.59)"><path fill="#bf4553" d="M28 211 L106 67 L79 139 L127 103 L104 155 Q65 194 28 211"/><path fill="#fff0db" d="M109 65 L128 24 L185 128 L135 91 L123 93 L99 112 Z"/><path fill="#509382" d="M228 211 L191 142 L144 108 L161 149 L129 125 L118 155 Q189 172 228 211"/><path fill="#bf4553" d="M78 187 Q126 156 180 190 Q148 182 127 203 Q120 180 78 187"/><path fill="#ffc787" d="M194 18 L203 52 235 62 203 71 194 105 185 71 153 62 185 52Z"/></g>
+<g fill="#fff0db" font-family="DejaVu Sans, sans-serif">
+<text x="545" y="159" font-size="96" font-weight="bold" letter-spacing="-4">Nivra</text>
+<text x="552" y="198" font-size="16" letter-spacing="5">HYPRLAND / RUST</text>
+</g></svg>
