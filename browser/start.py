@@ -1,4 +1,4 @@
-"""Experimental Nivra profile for system Firefox on Linux."""
+"""Experimental Nivra profile for a private Mozilla runtime on Linux."""
 from pathlib import Path
 import json
 import os
@@ -85,7 +85,27 @@ def prepare():
     for weight in ["Medium","Bold"]:
         font = f"Manrope-{weight}.ttf"
         asset(ROOT/"assets"/font,profile/font)
-    asset(ROOT/f"assets/marks/{name}.svg",profile/"mark.svg")
+    icon = ROOT/"browser/nivra-browser.svg"
+    icons = DATA.parent/"icons/hicolor/scalable/apps"
+    apps = DATA.parent/"applications"
+    for folder in (icons, apps):
+        folder.mkdir(parents=True, exist_ok=True)
+    asset(icon,icons/icon.name)
+    asset(icon,profile/"mark.svg")
+    asset(icon,chrome/icon.name)
+    command = str(ROOT/"browser.sh").replace("%","%%")
+    for c in ('\\','"','`','$'):
+        command = command.replace(c,'\\'+c)
+    command = command.replace('\\','\\\\')
+    write(apps/"nivra-browser.desktop",f"""[Desktop Entry]
+Type=Application
+Name=Nivra Browser
+Icon=nivra-browser
+Exec=bash "{command}"
+StartupWMClass=nivra-browser
+Categories=Network;WebBrowser;
+Terminal=false
+""")
     write(chrome/"userChrome.css", colors+"\n"+(ROOT/"browser/ui.css").read_text())
     write(chrome/"userContent.css",(ROOT/"browser/newtab.css").read_text().replace("PALETTE",colors))
     page = profile/"home.html"
@@ -105,6 +125,19 @@ def prepare():
         "browser.aboutwelcome.enabled": False,
         "browser.toolbars.bookmarks.visibility": "never",
         "browser.newtabpage.activity-stream.showSearch": True,
+        "browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons": False,
+        "browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features": False,
+        "browser.newtabpage.activity-stream.system.showSponsored": False,
+        "browser.newtabpage.activity-stream.showWeather": False,
+        "browser.newtabpage.activity-stream.widgets.system.enabled": False,
+        "browser.newtabpage.activity-stream.widgets.enabled": False,
+        "browser.newtabpage.activity-stream.widgets.weather.enabled": False,
+        "browser.vpn_promo.enabled": False,
+        "browser.promo.focus.enabled": False,
+        "browser.promo.pin.enabled": False,
+        "browser.preferences.moreFromMozilla": False,
+        "browser.dataFeatureRecommendations.enabled": False,
+        "extensions.htmlaboutaddons.recommendations.enabled": False,
         "browser.shell.checkDefaultBrowser": False,
         "browser.startup.homepage": page.as_uri(),
         "browser.startup.page": 1,
@@ -117,11 +150,8 @@ if __name__ == "__main__":
     with (DATA/"browser.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         path = prepare()
-        marker = path/".ublock-offered"
-        offer = not marker.exists() or "--ublock" in sys.argv
-        args = [(path/"home.html").as_uri()]
-        if offer:
-            args.append(AMO)
-            marker.touch()
-    print("Nivra Island ·",theme(),flush=True)
-    os.execlp("firefox","firefox","--no-remote","--profile",str(path),*args)
+        args = [AMO if "--ublock" in sys.argv else (path/"home.html").as_uri()]
+    os.environ["MOZ_APP_REMOTINGNAME"] = "nivra-browser"
+    runtime = DATA/"browser/runtime/firefox"
+    os.execl(str(runtime),"nivra-browser","--name","nivra-browser","--class","nivra-browser",
+             "--no-remote","--profile",str(path),*args)

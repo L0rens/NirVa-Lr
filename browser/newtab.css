@@ -10,8 +10,11 @@
  }
  .fake-textbox {color:inherit!important;opacity:.9!important}
  .search-wrapper:focus-within .search-handoff-button {outline:2px solid var(--na)!important}
- @media (prefers-reduced-motion:no-preference) {
-    .search-wrapper {animation:appear .24s ease-out}
-    @keyframes appear {from {transform:translateY(8px);opacity:0}}
+ .search-wrapper {display:block!important;width:min(760px,85vw)!important;margin:auto!important}
+ .search-inner-wrapper {width:100%!important}
+ .search-wrapper::before {
+   content:"Nivra Browser";display:block;text-align:center;
+   font:700 clamp(28px,4vw,56px) system-ui;letter-spacing:-.05em;
+   color:#fff4df;text-shadow:0 2px 16px #180912;margin-bottom:24px;
  }
 }

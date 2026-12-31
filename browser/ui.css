@@ -44,14 +44,11 @@
 #tabbrowser-tabbox {background:var(--nb)!important}
 :root:not([inFullscreen]) #tabbrowser-tabbox {border-radius:14px 0 0 0!important;overflow:hidden}
 @media (prefers-reduced-motion:no-preference) {
- .tab-background,.toolbarbutton-icon,#urlbar-background {transition:background-color .16s ease, box-shadow .18s ease, transform .15s ease!important}
- .tabbrowser-tab[fadein] .tab-content {animation:nivra-in .19s cubic-bezier(.15,.8,.25,1)}
- .tabbrowser-tab:hover .tab-icon-image {transform:scale(1.09)}
- .tab-icon-image {transition:transform .16s ease-out}
- #nav-bar toolbarbutton:active .toolbarbutton-icon {transform:scale(.9)}
+ .tab-background {transition:background-color 120ms ease-out!important}
+ .tab-icon-image,.toolbarbutton-icon {transition:opacity 120ms ease-out!important}
+ #nav-bar toolbarbutton:active .toolbarbutton-icon {opacity:.72}
  .urlbarView-row-inner {transition:background-color .12s}
- #urlbar[open] .urlbarView {animation:nivra-in .16s ease-out}
- @keyframes nivra-in {from{opacity:0;transform:translateY(5px)}}
+
 }
 }
 @-moz-document url("chrome://browser/content/browser.xhtml") {
@@ -60,7 +57,7 @@
 }
 #urlbar-input::placeholder {color:var(--nf)!important;opacity:.73!important}
 #sidebar-main,sidebar-main {--sidebar-background-color:var(--nb)!important;--sidebar-text-color:var(--nf)!important}
-:root:not([inFullscreen]):has(.tabbrowser-tab[selected][label="Nivra Island"]) {
+:root:not([inFullscreen]):not([customizing]) {
   #navigator-toolbox, #browser {
     background:var(--nb) var(--wall) center/cover fixed!important;
   }
@@ -72,7 +69,8 @@
     overflow:clip;
     box-shadow:0 6px 24px #17091442;
   }
-  #tabbrowser-tabbox {border-radius:0!important}
+  #tabbrowser-tabbox {border-radius:16px!important;margin:0 8px 8px 0!important}
+  &:has(.tabbrowser-tab[selected][label="Nivra Browser"]) #tabbrowser-tabbox {border-radius:0!important;margin:0!important}
 }
 }
 @-moz-document url("chrome://browser/content/browser.xhtml") {
@@ -85,4 +83,8 @@
 /* Hide Firefox's built-in VPN shortcut only in the Nivra toolbar. */
 @-moz-document url("chrome://browser/content/browser.xhtml") {
   #nav-bar #ipprotection-button { display: none !important; }
+}
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+ #nav-bar::before {content:"";display:block;width:26px;margin-inline:8px 2px;background:url("nivra-browser.svg") center/contain no-repeat}
+ .tabbrowser-tab:is([label="Новая вкладка"],[label="New Tab"],[label="Nivra Browser"]) .tab-icon-image:is([src^="chrome://branding/"],[src^="chrome://browser/skin/new-tab"],:not([src])) {content:url("nivra-browser.svg")!important}
 }
