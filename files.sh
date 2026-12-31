@@ -2,13 +2,21 @@
 set -euo pipefail
 cd "$(dirname -- "$0")"
 if (( EUID == 0 )); then echo "Запусти от обычного пользователя" >&2; exit 1; fi
+install_icon() {
+    install -Dm644 files/io.nivra.Files.svg "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/io.nivra.Files.svg"
+}
+if [[ ${1:-} == --icon ]]; then
+    install_icon
+    systemctl --user try-restart nivra-panel.service
+    exit 0
+fi
 if [[ ${1:-} != --stage ]]; then
     sudo pacman -S --needed gtk4 gst-plugins-good gst-libav gvfs adwaita-icon-theme file-roller pkgconf
 fi
 cargo install --locked --path files --root "$HOME/.local" --force
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$apps"
-install -Dm644 files/io.nivra.Files.svg "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/io.nivra.Files.svg"
+install_icon
 cat > "$apps/io.nivra.Files.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application

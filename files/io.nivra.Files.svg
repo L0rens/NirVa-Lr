@@ -1,7 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <path fill="#d98b53" d="M12 194V56Q12 32 36 32H89Q99 32 108 42L127 61H220Q244 61 244 85V194Z"/>
-  <rect x="25" y="74" width="206" height="76" rx="13" fill="#fff0db"/>
-  <rect x="12" y="87" width="232" height="140" rx="24" fill="#ffc787"/>
-  <circle cx="128" cy="157" r="61" fill="#302329"/>
-  <g transform="translate(67 102) scale(.47)"><path fill="#bf4553" d="M28 211 L106 67 L79 139 L127 103 L104 155 Q65 194 28 211"/><path fill="#fff0db" d="M109 65 L128 24 L185 128 L135 91 L123 93 L99 112 Z"/><path fill="#509382" d="M228 211 L191 142 L144 108 L161 149 L129 125 L118 155 Q189 172 228 211"/><path fill="#bf4553" d="M78 187 Q126 156 180 190 Q148 182 127 203 Q120 180 78 187"/><path fill="#ffc787" d="M194 18 L203 52 235 62 203 71 194 105 185 71 153 62 185 52Z"/></g>
+  <defs>
+    <linearGradient id="tab" x2=".2" y2="1">
+      <stop stop-color="#ffe4a8"/><stop offset=".46" stop-color="#fc9350"/><stop offset="1" stop-color="#963036"/>
+    </linearGradient>
+    <linearGradient id="front" x2=".5" y2="1">
+      <stop stop-color="#ffad6e"/><stop offset=".48" stop-color="#ee6553"/><stop offset="1" stop-color="#a62849"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".25" y2="1">
+      <stop stop-color="#fff0bd"/><stop offset="1" stop-color="#e86158"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tab)" d="M14 190V52Q14 24 42 24H85C106 24 111 49 132 49H214Q242 49 242 77V190Z"/>
+  <rect x="28" y="65" width="200" height="107" rx="14" fill="#fff6dc"/>
+  <path fill="#85213b" d="M8 114Q6 91 31 91H96C121 91 126 78 149 78H225Q250 78 248 105L241 202Q239 232 209 232H47Q17 232 15 202Z"/>
+  <path fill="url(#front)" stroke="url(#edge)" stroke-width="3" d="M9 112Q7 91 31 91H96C121 91 126 78 149 78H225Q249 78 247 103L240 197Q238 225 209 225H47Q18 225 16 197Z"/>
+  <path fill="#fff4d9" d="M62 197L120 107L176 197L121 157Z"/>
+  <path fill="#ffc985" d="M93 198L121 173L151 198Q121 187 93 198Z"/>
+  <path fill="#fff4d9" d="M177 95Q181 120 202 123Q181 126 177 151Q173 126 152 123Q173 120 177 95Z"/>
 </svg>
