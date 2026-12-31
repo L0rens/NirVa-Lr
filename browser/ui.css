@@ -81,3 +81,8 @@
    color:var(--nf)!important;background-color:var(--np)!important;
  }
 }
+
+/* Hide Firefox's built-in VPN shortcut only in the Nivra toolbar. */
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  #nav-bar #ipprotection-button { display: none !important; }
+}
