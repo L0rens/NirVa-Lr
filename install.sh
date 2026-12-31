@@ -11,7 +11,7 @@ command -v pacman >/dev/null || { echo "Для установки нужен Arc
 packages=(
     base-devel pkgconf libxkbcommon fontconfig ttf-dejavu
     hyprland hyprlock hypridle hyprpolkitagent xdg-desktop-portal-hyprland
-    kitty fish fastfetch glib2 xdg-utils networkmanager
+    gtk3 python-gobject kitty fish fastfetch glib2 xdg-utils networkmanager
     brightnessctl playerctl curl grim slurp wl-clipboard hyprpicker
     pipewire pipewire-pulse wireplumber pavucontrol blueman libpulse wdisplays unzip
 )

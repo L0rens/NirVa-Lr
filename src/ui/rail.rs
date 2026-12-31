@@ -261,9 +261,7 @@ pub fn island(c: &mut Canvas, m: &Model) {
 }
 pub fn control(c: &mut Canvas, m: &Model) {
     let t = &m.track;
-    for y in [65, 340, 442, 540] {
-        c.rect(23, y, 254, 1, 0, LINE);
-    }
+    // Keep footer hit targets inside the compact panel.
     for (y, items) in [
         (
             34,
@@ -275,7 +273,7 @@ pub fn control(c: &mut Canvas, m: &Model) {
             ],
         ),
         (
-            572,
+            c.h - 31,
             [
                 ("", Mixer),
                 ("", Toggle(Page::Dash)),
@@ -591,4 +589,14 @@ pub fn tray(c: &mut Canvas, m: &Model) {
         );
         c.button(Hit(230, 263, 60, 26, TrayScroll(6)), "↓", false)
     }
+}
+
+#[test]
+fn control_buttons_inside_panel() {
+    let m = Model::new(crate::config::Config::parse(crate::config::DEFAULT).unwrap());
+    let f = Fonts::load(&m.config.font).unwrap();
+    let mut c = Canvas::new(300, 566, 1, &f, m.config.theme.accent(), None);
+    control(&mut c, &m);
+    assert!(c.hits.iter().any(|h| h.4 == Mixer && h.test(48, 535)));
+    assert!(c.hits.iter().all(|h| h.1 >= 0 && h.1 + h.3 <= c.h));
 }
