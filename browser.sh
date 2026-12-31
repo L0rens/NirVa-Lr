@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname -- "$0")"
 base=${XDG_DATA_HOME:-"$HOME/.local/share"}/nivra/browser
+if [[ -x "$base/built" ]]; then exec python3 browser/start.py "$@"; fi
 if [[ ! -x "$base/runtime/firefox" ]]; then
     [[ $(uname -m) == x86_64 ]] || { echo 'Требуется Linux x86_64'; exit 1; }
     mkdir -p "$base"

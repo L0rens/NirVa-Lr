@@ -90,9 +90,12 @@ def prepare():
     apps = DATA.parent/"applications"
     for folder in (icons, apps):
         folder.mkdir(parents=True, exist_ok=True)
-    asset(icon,icons/icon.name)
-    asset(icon,profile/"mark.svg")
-    asset(icon,chrome/icon.name)
+    themed = icon.read_text().replace("#ffc787","#"+accent)
+    for dest in (icons/icon.name,profile/"mark.svg",chrome/icon.name):
+        if not dest.is_file() or dest.read_text() != themed:
+            write(dest,themed)
+            if dest.parent == icons:
+                os.utime(icons.parents[1],None)
     command = str(ROOT/"browser.sh").replace("%","%%")
     for c in ('\\','"','`','$'):
         command = command.replace(c,'\\'+c)
@@ -153,5 +156,8 @@ if __name__ == "__main__":
         args = [AMO if "--ublock" in sys.argv else (path/"home.html").as_uri()]
     os.environ["MOZ_APP_REMOTINGNAME"] = "nivra-browser"
     runtime = DATA/"browser/runtime/firefox"
+    built = DATA/"browser/built"
+    if built.is_file():
+        runtime = built.resolve()
     os.execl(str(runtime),"nivra-browser","--name","nivra-browser","--class","nivra-browser",
              "--no-remote","--profile",str(path),*args)
