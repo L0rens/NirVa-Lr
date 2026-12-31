@@ -11,9 +11,15 @@
 
 **Nivra** — оболочка для Hyprland на Rust. Слева живут рабочие столы и приложения, сверху — мини-плеер. Нажми на часы, чтобы открыть календарь, переключить трек или посмотреть нагрузку на систему.
 
+## Kitty и Fastfetch
+
+[![Fireside · Fastfetch на Arch Linux с тремя дисками](docs/gallery/Fastfetch-Fireside.png)](docs/gallery/Fastfetch-Fireside.png)
+
+В Kitty воспроизведён вывод Fastfetch с компьютера автора на Arch Linux и Hyprland.
+
 ## Шесть тем
 
-Снимки Nivra сделаны в сеансе Wayland под Sway на Debian. В Kitty для примера воспроизведён вывод Fastfetch с компьютера автора на Arch Linux и Hyprland. Нажми на снимок, чтобы открыть его в разрешении 1920×1080. [Другие экраны оболочки](docs/guide.md#скриншоты) собраны в руководстве.
+Снимки Nivra сделаны в сеансе Wayland под Sway на Debian. Нажми на снимок, чтобы открыть его в разрешении 1920×1080. [Другие экраны оболочки](docs/guide.md#скриншоты) собраны в руководстве.
 
 | Fireside | Sumire |
 | :-: | :-: |
