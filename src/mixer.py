@@ -154,7 +154,14 @@ class Mixer(Gtk.Application):
         self.theme_label=label(box(nav,margin=9),"")
         main=box(root,True,8,True,24)
         head=box(main)
-        self.title=label(head,"","title",True)
+        handle=Gtk.EventBox()
+        handle.set_visible_window(False)
+        handle.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        handle.connect("button-press-event",self.move_window)
+        head.pack_start(handle,True,True,0)
+        self.title=Gtk.Label(xalign=0,ellipsize=Pango.EllipsizeMode.END)
+        style(self.title,"title")
+        handle.add(self.title)
         button(head,"view-refresh-symbolic","",self.refresh,"Обновить")
         button(head,"window-close-symbolic","",self.win.close,"Закрыть")
         self.subtitle=label(main,"")
@@ -168,6 +175,12 @@ class Mixer(Gtk.Application):
         self.tick()
         GLib.timeout_add(32,self.tick)
         self.win.show_all()
+
+    def move_window(self,widget,event):
+        if event.button != 1:
+            return False
+        self.win.begin_move_drag(1,int(event.x_root),int(event.y_root),event.time)
+        return True
 
     def key(self,w,e):
         if e.keyval==Gdk.KEY_Escape:

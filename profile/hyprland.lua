@@ -134,3 +134,5 @@ hl.define_submap("nivra-game", function()
 end)
 hl.bind("SUPER + G", hl.dsp.submap("nivra-game"))
 -- End Nivra game mode
+
+hl.window_rule({name="nivra-mixer-floating",match={title="^Nivra · Микшер$"},float=true,center=true})
