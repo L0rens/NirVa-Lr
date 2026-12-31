@@ -320,7 +320,48 @@ pub fn dashboard(c: &mut Canvas, m: &Model) {
         }
     }
 }
+fn mini_mix(c: &mut Canvas, m: &Model, page: usize) {
+    let list = m.streams.as_deref().unwrap_or_default();
+    let pages = list.len().max(1).div_ceil(3);
+    let page = page.min(pages - 1);
+    c.button(Hit(10, 6, 36, 32, MiniMix(None)), "‹", false);
+    c.label(56, 22, 195, "Громкость приложений", 15, true, TEXT);
+    if pages > 1 {
+        c.button(
+            Hit(266, 6, 32, 32, MiniMix(Some((page + pages - 1) % pages))),
+            "‹",
+            false,
+        );
+        c.center(333, 22, &format!("{}/{}", page + 1, pages), 13, MUTED);
+        c.button(
+            Hit(368, 6, 32, 32, MiniMix(Some((page + 1) % pages))),
+            "›",
+            false,
+        );
+    }
+    c.button(Hit(412, 6, 34, 32, Close), "×", false);
+    if list.is_empty() {
+        let msg = if crate::dev::isolated() {
+            "Запусти nivra dev --devices"
+        } else if m.streams.is_none() {
+            "Нет связи с аудиосервером · pactl"
+        } else {
+            "Нет приложений со звуком"
+        };
+        c.center(228, 92, msg, 15, MUTED);
+    }
+    for (i, s) in list.iter().skip(3 * page).take(3).enumerate() {
+        let y = 60 + 36 * i as i32;
+        c.label(18, y, 137, &s.name, 14, false, TEXT);
+        let v = s.percent();
+        c.label(394, y, 56, &format!("{v}%"), 13, true, TEXT);
+        draw_track(c, 172, y, 202, v, c.accent, |n| StreamLevel(s.id, n));
+    }
+}
 fn mini(c: &mut Canvas, m: &Model) {
+    if let Some(page) = m.mix_page {
+        return mini_mix(c, m, page);
+    }
     let t = &m.track;
     let art = t
         .art
@@ -330,7 +371,7 @@ fn mini(c: &mut Canvas, m: &Model) {
     c.hot(Hit(14, 14, 130, 130, Tab(1)));
     let close = c.hot(Hit(414, 6, 36, 36, Close));
     c.center(432, 24, "×", 18, if close { TEXT } else { MUTED });
-    let mix = c.hot(Hit(154, 103, 40, 40, Mixer));
+    let mix = c.hot(Hit(154, 103, 40, 40, MiniMix(Some(0))));
     c.center(174, 123, "", 15, if mix { c.accent } else { MUTED });
     if t.title.is_empty() && t.player.is_empty() {
         c.label(164, 39, 240, "Музыка", 20, true, TEXT);
@@ -687,7 +728,7 @@ fn mixer_only_in_mini_player() {
         let (w, h) = if compact { (456, 158) } else { (866, 386) };
         let mut c = Canvas::new(w, h, 1, &f, m.config.theme.accent(), None);
         media(&mut c, &m, compact);
-        assert_eq!(c.hits.iter().any(|hit| hit.4 == Mixer), compact);
+        assert_eq!(c.hits.iter().any(|hit| hit.4 == MiniMix(Some(0))), compact);
         assert!(
             !c.hits
                 .iter()
@@ -766,7 +807,7 @@ fn mini_player_controls() {
     for (x, y, action) in [
         (70, 80, Tab(1)),
         (432, 24, Close),
-        (174, 123, Mixer),
+        (174, 123, MiniMix(Some(0))),
         (248, 123, Adjust("prev")),
         (300, 123, Adjust("play")),
         (352, 123, Adjust("next")),
@@ -780,6 +821,17 @@ fn mini_player_controls() {
 }
 
 pub(super) fn volume_track(c: &mut Canvas, x: i32, y: i32, width: i32, v: u16, ink: u32) {
+    draw_track(c, x, y, width, v, ink, |n| Set("vol", n));
+}
+fn draw_track(
+    c: &mut Canvas,
+    x: i32,
+    y: i32,
+    width: i32,
+    v: u16,
+    ink: u32,
+    action: impl Fn(u8) -> Action,
+) {
     let fill = (width * i32::from(v.min(100)) + 50) / 100;
     c.rect(x, y - 4, width, 8, 4, LINE);
     if fill > 0 {
@@ -788,7 +840,7 @@ pub(super) fn volume_track(c: &mut Canvas, x: i32, y: i32, width: i32, v: u16, i
     c.rect(x + fill - 8, y - 8, 16, 16, 8, TEXT);
     for dx in -8..=width + 8 {
         let n = (dx.clamp(0, width) * 100 + width / 2) / width;
-        c.hot(Hit(x + dx, y - 18, 1, 36, Set("vol", n as u8)));
+        c.hot(Hit(x + dx, y - 18, 1, 36, action(n as u8)));
     }
 }
 
@@ -801,6 +853,34 @@ fn volume_steps() {
         volume_track(&mut c, 20, 24, width, 50, TEXT);
         for n in 0..=100 {
             assert!(c.hits.iter().any(|h| h.4 == Set("vol", n)));
+        }
+    }
+}
+
+#[test]
+fn mini_mix_routes_per_stream() {
+    let mut cfg = crate::config::Config::parse(crate::config::DEFAULT).unwrap();
+    cfg.theme = crate::config::Theme::Fireside;
+    let mut m = Model::new(cfg);
+    let f = Fonts::load(&m.config.font).unwrap();
+    let rows: Vec<_>=["Vesktop","Spotify","Zen Browser","Steam"].iter().enumerate().map(|(i,name)|serde_json::json!({"index":i+10,"properties":{"application.name":name},"channel_map":"mono","volume":{"mono":{"value":([65536,32768,45875,0][i])}}})).collect();
+    m.streams = crate::services::dj::parse(&serde_json::to_vec(&rows).unwrap());
+    for page in 0..2 {
+        m.mix_page = Some(page);
+        let mut c = Canvas::new(456, 158, 1, &f, m.config.theme.accent(), None);
+        c.card();
+        mini(&mut c, &m);
+        let at = |x, y| c.hits.iter().find(|h| h.test(x, y)).map(|h| h.4);
+        assert_eq!(at(26, 22), Some(MiniMix(None)));
+        assert_eq!(at(384, 22), Some(MiniMix(Some(1 - page))));
+        assert_eq!(at(273, 60), Some(StreamLevel(10 + 3 * page as u32, 50)));
+        assert!(!c.hits.iter().any(|h| matches!(h.4, Mixer | Set("vol", _))));
+        if page == 0 {
+            assert_eq!(at(374, 96), Some(StreamLevel(11, 100)));
+            assert_eq!(at(172, 132), Some(StreamLevel(12, 0)));
+            if let Some(path) = std::env::var_os("NIVRA_MIX_PREVIEW") {
+                c.pix.save_png(path).unwrap();
+            }
         }
     }
 }

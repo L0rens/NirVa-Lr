@@ -206,6 +206,8 @@ pub enum Action {
     Network,
     Bluetooth,
     Mixer,
+    MiniMix(Option<usize>),
+    StreamLevel(u32, u8),
     Cover,
     Deck(usize),
     Theme,
@@ -224,6 +226,7 @@ pub const POWER: [&str; 5] = [
 ];
 pub struct Model {
     pub usage: std::collections::BTreeMap<String, u32>,
+    pub mix_page: Option<usize>,
     pub streams: Option<Vec<crate::services::dj::Stream>>,
     pub decks: [u32; 2],
     pub fade: u8,
@@ -266,6 +269,7 @@ pub struct Model {
 impl Model {
     pub fn new(config: Config) -> Self {
         Self {
+            mix_page: None,
             streams: None,
             decks: [u32::MAX; 2],
             fade: 50,
@@ -308,6 +312,7 @@ impl Model {
         }
     }
     pub fn toggle(&mut self, p: Page) {
+        self.mix_page = None;
         if p == Page::Settings {
             self.draft = self.desktop;
             self.section = 0;

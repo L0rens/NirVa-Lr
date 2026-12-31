@@ -170,7 +170,10 @@ impl Controller {
             self.hud_dirty = true;
             self.dash_dirty = true;
         }
-        if self.m.page == Some(Page::Dash) && self.m.tab == 1 && !crate::dev::isolated() {
+        if (self.m.page == Some(Page::Dash) && self.m.tab == 1
+            || self.m.page == Some(Page::Player) && self.m.mix_page.is_some())
+            && !crate::dev::isolated()
+        {
             if self.dj_poll.is_none_or(|t| now >= t) {
                 self.dj_poll = Some(now + Duration::from_secs(2));
                 let _ = self.dj.send(Request::Scan);
@@ -508,6 +511,22 @@ impl Controller {
                         walls::apply(&mut self.m, self.photo.as_ref());
                     }
                     Err(e) => self.toast(&e.to_string()),
+                }
+                return;
+            }
+            MiniMix(page) => {
+                self.m.mix_page = page;
+                if page.is_some() {
+                    self.dj_poll = None;
+                }
+                return;
+            }
+            StreamLevel(id, n) => {
+                if !crate::dev::isolated()
+                    && let Some(s) = self.m.streams.iter_mut().flatten().find(|s| s.id == id)
+                {
+                    s.change(n);
+                    let _ = self.dj.send(Request::Level(id, s.name.clone(), n));
                 }
                 return;
             }

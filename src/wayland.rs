@@ -242,7 +242,7 @@ struct Shell {
     pool: SlotPool,
     keyboard: Option<wl_keyboard::WlKeyboard>,
     pointer: Option<ThemedPointer>,
-    dragging: Option<&'static str>,
+    dragging: Option<Action>,
     rail: crate::config::Rail,
     panel: crate::config::Panel,
     app: Controller,
@@ -1323,7 +1323,25 @@ impl PointerHandler for Shell {
                 .iter()
                 .find(|h| h.test(x as i32, y as i32))
                 .map(|h| h.4);
-            if self.dragging == Some("vol")
+            if let Some(Action::StreamLevel(id, last)) = self.dragging
+                && matches!(e.kind, Motion { .. } | Release { button: 272, .. })
+            {
+                if let Some(hit) = w
+                    .hits
+                    .iter()
+                    .filter(|h| matches!(h.4,Action::StreamLevel(i,_) if i==id))
+                    .min_by_key(|h| h.0.abs_diff(x as i32))
+                    && hit.4 != Action::StreamLevel(id, last)
+                {
+                    self.dragging = Some(hit.4);
+                    self.app.act(hit.4);
+                }
+                if matches!(e.kind, Release { .. }) {
+                    self.dragging = None;
+                }
+                continue;
+            }
+            if matches!(self.dragging, Some(Action::Set("vol", _)))
                 && matches!(e.kind, Motion { .. } | Release { button: 272, .. })
             {
                 if let Some(hit) = w
@@ -1343,14 +1361,14 @@ impl PointerHandler for Shell {
             }
             match e.kind {
                 Press { button: 272, .. } => {
-                    if let Some(Action::Set(k, _)) = a {
-                        self.dragging = Some(k)
+                    if matches!(a, Some(Action::Set(..) | Action::StreamLevel(..))) {
+                        self.dragging = a
                     }
                 }
                 Release { button: 272, .. } | Leave { .. } => self.dragging = None,
                 Motion { .. } if a != w.hover => {
                     if let Some(Action::Set(k, v)) = a
-                        && self.dragging == Some(k)
+                        && matches!(self.dragging,Some(Action::Set(key,_)) if k==key)
                     {
                         self.app.act(Action::Set(k, v))
                     }

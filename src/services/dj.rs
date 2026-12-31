@@ -8,7 +8,23 @@ pub struct Stream {
     pub name: String,
     levels: Vec<u32>,
 }
-fn parse(data: &[u8]) -> Option<Vec<Stream>> {
+impl Stream {
+    pub fn percent(&self) -> u16 {
+        ((u64::from(self.levels.iter().copied().max().unwrap_or(0)) * 100 + 32768) / 65536) as u16
+    }
+    pub fn change(&mut self, n: u8) {
+        let peak = u64::from(self.levels.iter().copied().max().unwrap_or(0));
+        let target = (u64::from(n.min(100)) * 65536 + 50) / 100;
+        for v in &mut self.levels {
+            *v = if peak == 0 {
+                target
+            } else {
+                (u64::from(*v) * target + peak / 2) / peak
+            } as u32;
+        }
+    }
+}
+pub(crate) fn parse(data: &[u8]) -> Option<Vec<Stream>> {
     let json: serde_json::Value = serde_json::from_slice(data).ok()?;
     Some(
         json.as_array()?
@@ -64,6 +80,7 @@ fn set(id: u32, values: &[u32]) -> bool {
 }
 pub enum Request {
     Scan,
+    Level(u32, String, u8),
     Fade([u32; 2], u8),
     Reset,
 }
@@ -71,13 +88,30 @@ pub fn start(tx: Tx) -> Sender<Request> {
     let (send, recv) = mpsc::channel();
     std::thread::spawn(move || {
         let mut saved: Vec<(Stream, Vec<u32>)> = vec![];
-        while let Ok(mut req) = recv.recv() {
+        let mut pending = None;
+        while let Some(mut req) = pending.take().or_else(|| recv.recv().ok()) {
+            if let Request::Level(id, ref name, _) = req {
+                let name = name.clone();
+                std::thread::sleep(Duration::from_millis(12));
+                while let Ok(next) = recv.try_recv() {
+                    if matches!(&next,Request::Level(i,s,_) if *i==id && *s==name) {
+                        req = next
+                    } else {
+                        pending = Some(next);
+                        break;
+                    }
+                }
+            }
             if crate::dev::isolated() {
                 continue;
             }
             if matches!(req, Request::Fade(..)) {
                 std::thread::sleep(Duration::from_millis(12));
                 while let Ok(next) = recv.try_recv() {
+                    if matches!(next, Request::Level(..)) {
+                        pending = Some(next);
+                        break;
+                    }
                     if matches!(next, Request::Reset) {
                         req = next;
                         break;
@@ -144,6 +178,17 @@ pub fn start(tx: Tx) -> Sender<Request> {
                 }
                 continue;
             }
+            if let Request::Level(id, name, n) = req
+                && let Some(s) = live.iter_mut().find(|s| s.id == id && s.name == name)
+            {
+                let mut next = s.clone();
+                next.change(n);
+                if set(id, &next.levels) {
+                    *s = next;
+                } else {
+                    let _ = tx.send(Event::Cmd("osd Не удалось изменить громкость".into()));
+                }
+            }
             if tx.send(Event::Decks(Some(live))).is_err() {
                 break;
             }
@@ -155,6 +200,13 @@ pub fn start(tx: Tx) -> Sender<Request> {
 fn stereo_fade() {
     let streams=parse(br#"[{"index":5,"properties":{"application.name":"Test"},"channel_map":"front-left,front-right","volume":{"front-right":{"value":32000},"front-left":{"value":64000}}}]"#).unwrap();
     let s = &streams[0];
+    let mut stereo = s.clone();
+    stereo.change(50);
+    assert_eq!(stereo.levels, [32768, 16384]);
+    assert_eq!(stereo.percent(), 50);
+    stereo.change(0);
+    stereo.change(100);
+    assert_eq!(stereo.percent(), 100);
     assert_eq!(levels(s, 0, 75), [32000, 16000]);
     assert_eq!(levels(s, 1, 0), [0, 0]);
     for i in 0..2 {
