@@ -11,15 +11,21 @@
 
 **Nivra** — оболочка для Hyprland на Rust. Слева живут рабочие столы и приложения, сверху — мини-плеер. Нажми на часы, чтобы открыть календарь, переключить трек или посмотреть нагрузку на систему.
 
-| Обзор дня | Музыка и спектр |
-| :--- | :--- |
-| [![Календарь и быстрые действия](docs/screens/dashboard.png)](docs/screens/dashboard.png) | [![Воспроизведение и круговой спектр](docs/screens/ring.png)](docs/screens/ring.png) |
-
 ## Шесть тем
 
-| ![Sumire](assets/marks/Sumire.png) | ![Momiji](assets/marks/Momiji.png) | ![Sakura](assets/marks/Sakura.png) | ![Momo](assets/marks/Momo.png) | ![Asa](assets/marks/Asa.png) | ![Fireside](assets/marks/Fireside.png) |
-| :-: | :-: | :-: | :-: | :-: | :-: |
-| Sumire | Momiji | Sakura | Momo | Asa | Fireside |
+Макеты рабочего стола с оригинальными обоями Nivra. Нажми на превью, чтобы рассмотреть детали. [Скриншоты интерфейса](docs/guide.md#скриншоты) собраны в руководстве.
+
+| Fireside | Sumire |
+| :-: | :-: |
+| [![Fireside](docs/gallery/Fireside.jpg)](docs/gallery/Fireside.jpg) | [![Sumire](docs/gallery/Sumire.jpg)](docs/gallery/Sumire.jpg) |
+
+| Momiji | Sakura |
+| :-: | :-: |
+| [![Momiji](docs/gallery/Momiji.jpg)](docs/gallery/Momiji.jpg) | [![Sakura](docs/gallery/Sakura.jpg)](docs/gallery/Sakura.jpg) |
+
+| Momo | Asa |
+| :-: | :-: |
+| [![Momo](docs/gallery/Momo.jpg)](docs/gallery/Momo.jpg) | [![Asa](docs/gallery/Asa.jpg)](docs/gallery/Asa.jpg) |
 
 Нажми на листок в панели, чтобы сменить палитру. Для зимней **Fireside** есть [отдельная настройка](docs/guide.md#fireside--новый-год). Оформление Steam, Telegram и других приложений подключается отдельно.
 
