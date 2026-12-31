@@ -3,7 +3,12 @@ set -euo pipefail
 cd "$(dirname -- "$0")"
 if (( EUID == 0 )); then echo "Запусти от обычного пользователя" >&2; exit 1; fi
 install_icon() {
-    install -Dm644 files/io.nivra.Files.svg "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/io.nivra.Files.svg"
+    local data="${XDG_DATA_HOME:-$HOME/.local/share}" theme
+    local icons="$data/icons/hicolor/scalable/apps"
+    for theme in Sumire Sakura Asa Momo Momiji Fireside; do
+        install -Dm644 "assets/marks/$theme.svg" "$icons/io.nivra.Files-$theme.svg"
+    done
+    install -Dm644 files/io.nivra.Files.svg "$icons/io.nivra.Files.svg"
 }
 if [[ ${1:-} == --icon ]]; then
     install_icon

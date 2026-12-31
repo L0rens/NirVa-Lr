@@ -113,7 +113,46 @@ fn write(dir: &Path, t: Theme) -> Result<()> {
     }
     Ok(())
 }
+fn files_icon(dir: &Path, t: Theme) -> Result<()> {
+    let path = dir.join("io.nivra.Files.svg");
+    let source = dir.join(format!("io.nivra.Files-{}.svg", t.name()));
+    if !source.is_file() || !path.is_file() || path.is_symlink() {
+        return Ok(());
+    }
+    let bytes = fs::read(source)?;
+    if fs::read(&path)? != bytes {
+        let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+        tmp.write_all(&bytes)?;
+        tmp.as_file().set_permissions(fs::metadata(&path)?.permissions())?;
+        tmp.persist(path)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn files_follow_themes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let path = dir.join("io.nivra.Files.svg");
+    fs::write(&path, "old").unwrap();
+    for t in Theme::STYLES {
+        let name = t.name();
+        fs::write(dir.join(format!("io.nivra.Files-{name}.svg")), name).unwrap();
+        files_icon(dir, t).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), name);
+    }
+}
+
 pub fn sync(t: Theme) -> Result<()> {
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".local/share")));
+    if let Some(data) = data
+        && let Err(e) = files_icon(&data.join("icons/hicolor/scalable/apps"), t)
+    {
+        eprintln!("Nivra Files: {e}");
+    }
     write(&config::base()?.join("fastfetch"), t)
 }
 #[test]

@@ -65,7 +65,7 @@ fn name(d: &File) -> String {
 fn data() -> PathBuf {
     glib::user_data_dir().join("nivra")
 }
-fn theme() -> String {
+fn theme() -> (&'static str, String) {
     let theme = std::fs::read_to_string(data().join("preset")).unwrap_or_default();
     let c = std::fs::read_to_string(glib::user_config_dir().join("hypr/nivra.toml"))
         .unwrap_or_default();
@@ -79,20 +79,23 @@ fn theme() -> String {
         "" | "config" => fallback,
         s => s,
     };
-    let colors = match n.to_lowercase().as_str() {
-        "fireside" => "261d22 453032 fff0db dec0ab 301c1d ffc787",
-        "asa" => "efeaf1 e1d9e8 352e40 685870 fff9ff 765887",
-        "momiji" => "f5ebd9 e9dcc6 332925 705548 fff8ea ad3f25",
-        "sakura" => "fff4f8 f3dfea 422a40 76546b fff7fa a33164",
-        "momo" => "312426 493237 ffede4 e0bfb4 311e23 ffb397",
-        _ => "241933 38264c f7ebff cab4dc 251733 daa6ff",
+    let (name, colors) = match n.to_lowercase().as_str() {
+        "fireside" => ("Fireside", "261d22 453032 fff0db dec0ab 301c1d ffc787"),
+        "asa" => ("Asa", "efeaf1 e1d9e8 352e40 685870 fff9ff 765887"),
+        "momiji" => ("Momiji", "f5ebd9 e9dcc6 332925 705548 fff8ea ad3f25"),
+        "sakura" => ("Sakura", "fff4f8 f3dfea 422a40 76546b fff7fa a33164"),
+        "momo" => ("Momo", "312426 493237 ffede4 e0bfb4 311e23 ffb397"),
+        _ => ("Sumire", "241933 38264c f7ebff cab4dc 251733 daa6ff"),
     };
-    ["base", "raised", "fg", "muted", "ink", "accent"]
-        .iter()
-        .zip(colors.split_whitespace())
-        .map(|(k, v)| format!("@define-color {k} #{v};\n"))
-        .collect::<String>()
-        + include_str!("style.css")
+    (
+        name,
+        ["base", "raised", "fg", "muted", "ink", "accent"]
+            .iter()
+            .zip(colors.split_whitespace())
+            .map(|(k, v)| format!("@define-color {k} #{v};\n"))
+            .collect::<String>()
+            + include_str!("style.css"),
+    )
 }
 #[derive(Clone)]
 struct Tab {
@@ -961,19 +964,15 @@ impl Ui {
         }
     }
 }
-fn set_logo(logo: &gtk::Image, css: &str) {
-    let bytes: &[u8] = if css.contains("#261d22") {
-        include_bytes!("../../assets/marks/Fireside.png")
-    } else if css.contains("#efeaf1") {
-        include_bytes!("../../assets/marks/Asa.png")
-    } else if css.contains("#f5ebd9") {
-        include_bytes!("../../assets/marks/Momiji.png")
-    } else if css.contains("#fff4f8") {
-        include_bytes!("../../assets/marks/Sakura.png")
-    } else if css.contains("#312426") {
-        include_bytes!("../../assets/marks/Momo.png")
-    } else {
-        include_bytes!("../../assets/marks/Sumire.png")
+fn set_logo(win: &gtk::ApplicationWindow, logo: &gtk::Image, name: &str) {
+    win.set_icon_name(Some(&format!("io.nivra.Files-{name}")));
+    let bytes: &[u8] = match name {
+        "Asa" => include_bytes!("../../assets/marks/Asa.png"),
+        "Fireside" => include_bytes!("../../assets/marks/Fireside.png"),
+        "Sakura" => include_bytes!("../../assets/marks/Sakura.png"),
+        "Momiji" => include_bytes!("../../assets/marks/Momiji.png"),
+        "Momo" => include_bytes!("../../assets/marks/Momo.png"),
+        _ => include_bytes!("../../assets/marks/Sumire.png"),
     };
     if let Ok(t) = gdk::Texture::from_bytes(&glib::Bytes::from_static(bytes)) {
         logo.set_paintable(Some(&t));
@@ -991,8 +990,8 @@ fn build(app: &gtk::Application, initial: File) {
     let mark = logo.clone();
     let provider = gtk::CssProvider::new();
     let mut css = theme();
-    set_logo(&mark, &css);
-    provider.load_from_string(&css);
+    set_logo(&win, &mark, css.0);
+    provider.load_from_string(&css.1);
     gtk::style_context_add_provider_for_display(
         &gtk::prelude::WidgetExt::display(&win),
         &provider,
@@ -1000,14 +999,14 @@ fn build(app: &gtk::Application, initial: File) {
     );
     let alive = win.downgrade();
     glib::timeout_add_local(Duration::from_millis(450), move || {
-        if alive.upgrade().is_none() {
+        let Some(win) = alive.upgrade() else {
             return glib::ControlFlow::Break;
-        }
+        };
         let next = theme();
         if css != next {
             css = next;
-            set_logo(&mark, &css);
-            provider.load_from_string(&css)
+            set_logo(&win, &mark, css.0);
+            provider.load_from_string(&css.1)
         }
         glib::ControlFlow::Continue
     });

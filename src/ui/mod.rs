@@ -278,7 +278,9 @@ fn launcher(c: &mut Canvas, m: &Model, phase: f32) {
             c.rect(11, y + 12, 3, 20, 2, c.accent);
         }
         let y = y + 2;
-        if let Some(img) = &app.icon {
+        if !windows && !quick && app.name == "Nivra Files" {
+            c.image(23 + shift, y + 5, 30, 30, tour::mark(m.config.theme));
+        } else if let Some(img) = &app.icon {
             c.image(23 + shift, y + 5, 30, 30, img);
         } else {
             let glyph = if windows {
