@@ -90,7 +90,17 @@ def prepare():
     apps = DATA.parent/"applications"
     for folder in (icons, apps):
         folder.mkdir(parents=True, exist_ok=True)
-    themed = icon.read_text().replace("#ffc787","#"+accent)
+    inks = {
+        "Fireside": "ffb452 e5544b ffeac8",
+        "Sumire": "89a5ff b877da eee3ff",
+        "Momo": "ffae94 d65b89 fff0db",
+        "Sakura": "d44d83 823059 ffadbb",
+        "Momiji": "c95821 873038 f5aa48",
+        "Asa": "7665a4 404377 b19ae0",
+    }
+    themed = icon.read_text()
+    for source, ink in zip(inks["Fireside"].split(), inks[name].split()):
+        themed = themed.replace("#"+source, "#"+ink)
     for dest in (icons/icon.name,profile/"mark.svg",chrome/icon.name):
         if not dest.is_file() or dest.read_text() != themed:
             write(dest,themed)
