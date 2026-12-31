@@ -1,29 +1,83 @@
+@-moz-document url("chrome://browser/content/browser.xhtml") {
 :root {
-  --toolbar-bgcolor: var(--nb) !important;
-  --toolbar-color: var(--nf) !important;
-  --toolbar-field-background-color: var(--np) !important;
-  --toolbar-field-color: var(--nf) !important;
-  --toolbar-field-focus-background-color: var(--np) !important;
-  --toolbar-field-focus-color: var(--nf) !important;
-  --sidebar-background-color: var(--nb) !important;
-  --sidebar-text-color: var(--nf) !important;
-  --tab-border-radius: 11px !important;
+  --toolbar-bgcolor:var(--nb)!important;
+  --toolbar-color:var(--nf)!important;
+  --toolbar-field-background-color:var(--np)!important;
+  --toolbar-field-color:var(--nf)!important;
+  --toolbar-field-focus-background-color:var(--np)!important;
+  --toolbar-field-focus-color:var(--nf)!important;
+  --sidebar-background-color:var(--nb)!important;
+  --sidebar-text-color:var(--nf)!important;
+  --tab-selected-textcolor:var(--nf)!important;
+  --tab-selected-bgcolor:var(--np)!important;
+  --tab-border-radius:12px!important;
+  --toolbarbutton-hover-background:color-mix(in srgb,var(--na) 15%,transparent)!important;
+  --toolbox-bgcolor:var(--nb)!important;
+  --toolbox-textcolor:var(--nf)!important;
+  --lwt-text-color:var(--nf)!important;
 }
-#nav-bar, #sidebar-main, #vertical-tabs, #TabsToolbar {
-  background: var(--nb) !important;
-  color: var(--nf) !important;
+:root:not([inFullscreen]) #navigator-toolbox {
+ background:var(--nb)!important;border-bottom:0!important;
 }
-#urlbar-background {border-radius: 14px !important;}
-#urlbar[focused] #urlbar-background {outline: 2px solid var(--na) !important;}
-#urlbar[open] #urlbar-background {background:var(--np) !important;}
-.urlbarView, #urlbar-input {color:var(--nf) !important;}
-.urlbarView-row[selected] .urlbarView-row-inner {
-  background:var(--na) !important; color:var(--nb) !important;
+:root:not([inFullscreen]):not([customizing]) #nav-bar {
+ width: min(840px,98vw)!important;
+ margin:7px auto!important;
+ padding:3px 8px!important;
+ background:var(--np)!important;
+ border-radius:28px!important;
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nf) 10%,transparent)!important;
 }
-.tabbrowser-tab {color:var(--nf) !important;}
-.tab-background {transition: background-color 140ms ease-out !important;}
-.tabbrowser-tab:hover .tab-background {background-color:var(--np) !important;}
-.tab-background[selected] {
-  background:var(--np) !important;
-  box-shadow:inset 3px 0 var(--na) !important;
+#nav-bar,#TabsToolbar,#sidebar-main,#vertical-tabs,.tabbrowser-tab,.tab-label {
+ color:var(--nf)!important;
+}
+#sidebar-main,#vertical-tabs,#TabsToolbar {background:var(--nb)!important}
+#urlbar-background {background:var(--nb)!important;border-radius:20px!important}
+#urlbar[focused] #urlbar-background {outline:1px solid var(--na)!important}
+#urlbar[open] #urlbar-background {box-shadow:0 12px 30px #13091045!important}
+.urlbarView,#urlbar-input,#identity-box,#urlbar-searchmode-switcher {color:var(--nf)!important}
+.urlbarView {--urlbarView-highlight-background:var(--np)!important;--urlbarView-highlight-color:var(--nf)!important}
+.urlbarView-url,.urlbarView-action {color:var(--na)!important}
+.urlbarView-row[selected] .urlbarView-row-inner {background:var(--np)!important;color:var(--nf)!important}
+.tabbrowser-tab:hover .tab-background {background:var(--np)!important}
+.tab-background[selected] {background:var(--np)!important;box-shadow:inset 3px 0 var(--na)!important}
+#sidebar-main {border-inline-end:0!important}
+#tabbrowser-tabbox {background:var(--nb)!important}
+:root:not([inFullscreen]) #tabbrowser-tabbox {border-radius:14px 0 0 0!important;overflow:hidden}
+@media (prefers-reduced-motion:no-preference) {
+ .tab-background,.toolbarbutton-icon,#urlbar-background {transition:background-color .16s ease, box-shadow .18s ease, transform .15s ease!important}
+ .tabbrowser-tab[fadein] .tab-content {animation:nivra-in .19s cubic-bezier(.15,.8,.25,1)}
+ .tabbrowser-tab:hover .tab-icon-image {transform:scale(1.09)}
+ .tab-icon-image {transition:transform .16s ease-out}
+ #nav-bar toolbarbutton:active .toolbarbutton-icon {transform:scale(.9)}
+ .urlbarView-row-inner {transition:background-color .12s}
+ #urlbar[open] .urlbarView {animation:nivra-in .16s ease-out}
+ @keyframes nivra-in {from{opacity:0;transform:translateY(5px)}}
+}
+}
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+#urlbar .searchmode-switcher, #urlbar .searchmode-switcher-content {
+  background:var(--np)!important;color:var(--nf)!important;border-radius:20px!important;
+}
+#urlbar-input::placeholder {color:var(--nf)!important;opacity:.73!important}
+#sidebar-main,sidebar-main {--sidebar-background-color:var(--nb)!important;--sidebar-text-color:var(--nf)!important}
+:root:not([inFullscreen]):has(.tabbrowser-tab[selected][label="Nivra Island"]) {
+  #navigator-toolbox, #browser {
+    background:var(--nb) var(--wall) center/cover fixed!important;
+  }
+  #nav-bar {box-shadow:0 5px 25px #190e193d!important}
+  #sidebar-container {
+    margin:clamp(12px,21vh,240px) 8px 21vh 14px!important;
+    border-radius:22px!important;
+    background:var(--nb)!important;
+    overflow:clip;
+    box-shadow:0 6px 24px #17091442;
+  }
+  #tabbrowser-tabbox {border-radius:0!important}
+}
+}
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+ #PersonalToolbar {color:var(--nf)!important}
+ #urlbar .searchmode-switcher::part(button), #urlbar-searchmode-switcher::part(button) {
+   color:var(--nf)!important;background-color:var(--np)!important;
+ }
 }

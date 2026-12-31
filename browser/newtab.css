@@ -1,0 +1,17 @@
+@-moz-document url("about:newtab"),url("about:home") {
+ PALETTE
+ body {background:var(--nb) var(--wall) center/cover fixed!important}
+ .logo-and-wordmark {display:none!important}
+ .search-handoff-button, button:has(.fake-textbox),.fake-textbox:only-child, .search-wrapper input[type="search"] {
+    background:var(--nb)!important;
+    color:var(--nf)!important;
+    border-radius:24px!important;
+    box-shadow:0 6px 26px #1a101a42!important;
+ }
+ .fake-textbox {color:inherit!important;opacity:.9!important}
+ .search-wrapper:focus-within .search-handoff-button {outline:2px solid var(--na)!important}
+ @media (prefers-reduced-motion:no-preference) {
+    .search-wrapper {animation:appear .24s ease-out}
+    @keyframes appear {from {transform:translateY(8px);opacity:0}}
+ }
+}
