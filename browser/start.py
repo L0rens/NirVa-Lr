@@ -81,6 +81,8 @@ def prepare():
         bgimage = f'url("{target.as_uri()}")'
     else:
         bgimage = "linear-gradient(130deg,var(--np),var(--nb))"
+    scheme = "dark" if name in ("Fireside", "Sumire", "Momo") else "light"
+    colors += f":root {{--nivra-scheme:{scheme};}}" 
     colors += ":root {--wall:"+bgimage+";}"
     for weight in ["Medium","Bold"]:
         font = f"Manrope-{weight}.ttf"
@@ -169,5 +171,17 @@ if __name__ == "__main__":
     built = DATA/"browser/built"
     if built.is_file():
         runtime = built.resolve()
+    else:
+        distribution = runtime.parent/"distribution"
+        distribution.mkdir(exist_ok=True)
+        policy = distribution/"policies.json"
+        doc = json.loads(policy.read_text()) if policy.exists() else {}
+        policies = doc.setdefault("policies", {})
+        if policies.get("ManualAppUpdateOnly") is not True:
+            policies["ManualAppUpdateOnly"] = True
+            from tempfile import NamedTemporaryFile
+            with NamedTemporaryFile(mode="w",dir=distribution,delete=False) as tmp:
+                json.dump(doc,tmp,indent=2)
+            os.replace(tmp.name,policy)
     os.execl(str(runtime),"nivra-browser","--name","nivra-browser","--class","nivra-browser",
              "--no-remote","--profile",str(path),*args)

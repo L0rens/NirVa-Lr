@@ -18,3 +18,41 @@
    color:#fff4df;text-shadow:0 2px 16px #180912;margin-bottom:24px;
  }
 }
+
+@-moz-document url-prefix("about:preferences"), url-prefix("about:settings"),
+ url-prefix("about:addons"), url-prefix("about:downloads"), url-prefix("about:logins"),
+ url-prefix("about:profiles"), url-prefix("about:firefoxview"), url-prefix("about:protections") {
+ PALETTE
+ :root {
+   color-scheme:var(--nivra-scheme)!important;
+   --color-accent-primary:var(--na)!important;
+   --color-accent-primary-hover:color-mix(in srgb,var(--na) 85%,var(--nf))!important;
+   --color-accent-primary-active:var(--nf)!important;
+   --color-accent-primary-selected:var(--na)!important;
+   --text-color-accent-primary-selected:var(--nb)!important;
+   --button-text-color-primary:var(--nb)!important;
+   --background-color-canvas:var(--nb)!important;
+   --background-color-box:var(--np)!important;
+   --background-color-box-info:var(--np)!important;
+   --text-color:var(--nf)!important;
+   --text-color-deemphasized:color-mix(in srgb,var(--nf) 80%,var(--nb))!important;
+   --in-content-page-background:var(--nb)!important;
+   --in-content-page-color:var(--nf)!important;
+   --in-content-box-background:var(--np)!important;
+   --link-color:var(--na)!important;
+   --link-color-hover:var(--nf)!important;
+   --focus-outline-color:var(--na)!important;
+   --border-color:color-mix(in srgb,var(--nf) 24%,var(--nb))!important;
+   --border-radius-medium:12px!important;
+   --border-radius-large:18px!important;
+ }
+ :root,body {background-color:var(--nb)!important;color:var(--nf)!important}
+ #categories::before {
+   content:"Nivra";display:block;padding:10px 0 10px 48px;margin:6px 12px 18px;
+   background:url("nivra-browser.svg") left center / 40px no-repeat;
+   color:var(--na);font:700 21px system-ui;letter-spacing:-.04em;
+ }
+ .category[selected],.category[aria-selected="true"] {background:var(--np)!important;color:var(--na)!important;border-radius:12px!important}
+ .card, .addon.card {border-radius:16px!important;background-color:var(--np)!important;color:var(--nf)!important}
+ @media(max-width:800px){#categories::before {display:none}}
+}

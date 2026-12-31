@@ -88,3 +88,15 @@
  #nav-bar::before {content:"";display:block;width:26px;margin-inline:8px 2px;background:url("nivra-browser.svg") center/contain no-repeat}
  .tabbrowser-tab:is([label="Новая вкладка"],[label="New Tab"],[label="Nivra Browser"]) .tab-icon-image:is([src^="chrome://branding/"],[src^="chrome://browser/skin/new-tab"],:not([src])) {content:url("nivra-browser.svg")!important}
 }
+
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+ #appMenu-popup, #downloadsPanel, #unified-extensions-panel, #widget-overflow {
+   --panel-background:var(--nb)!important;
+   --panel-color:var(--nf)!important;
+   --panel-border-color:color-mix(in srgb,var(--na) 32%,var(--nb))!important;
+   --panel-border-radius:16px!important;
+   --arrowpanel-background:var(--nb)!important;
+   --arrowpanel-color:var(--nf)!important;
+   --panel-item-hover-bgcolor:var(--np)!important;
+ }
+}
