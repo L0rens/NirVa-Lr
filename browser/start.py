@@ -33,10 +33,10 @@ def theme():
 
 AMO = "https://addons.mozilla.org/firefox/addon/ublock-origin/"
 
-def wallpaper(name):
+def wallpaper(name, *, use_active=True):
     folder = DATA/"wallpapers"
     active = DATA/("active-"+name.lower())
-    if active.is_file():
+    if use_active and active.is_file():
         value = active.read_text().strip()
         if Path(value).name == value and Path(value).suffix.lower() in (".png",".jpg",".jpeg",".webp"):
             if (folder/value).is_file():
@@ -176,14 +176,34 @@ Name=New private window
 Name[ru]=Новое приватное окно
 Exec=bash "{command}" --private-window
 """)
-    # Island lives inside the browser. The profile only supplies its palette.
+    # Keep launch colors available before the live stylesheet loads.
+    motion = (ROOT/"browser/motion.css").read_text()
     chrome_css = ('@-moz-document url("chrome://browser/content/browser.xhtml") {\n'
                   '@font-face{font-family:NivraManrope;src:url("Manrope-Medium.ttf");font-weight:500;font-display:swap}\n'
-                  + colors + '\n}\n')
+                  + colors + motion + '\n}\n')
     dialogs = (ROOT/"browser/dialogs.css").read_text().replace("PALETTE",colors)
     write(chrome/"userChrome.css", chrome_css + dialogs)
     write(chrome/"userContent.css", (ROOT/"browser/newtab.css").read_text().replace("PALETTE",colors))
+    scope = (ROOT/"browser/newtab.css").read_text().split("{", 1)[0].strip()
+    scope += ', url("chrome://browser/content/browser.xhtml"), url("chrome://browser/content/aboutDialog.xhtml")'
+    themes = {}
+    for style, palette in PALETTES.items():
+        logo = chrome/("lynx-" + style + ".svg")
+        svg = icon.read_text()
+        for source, ink in zip(inks["Fireside"].split(), inks[style].split()):
+            svg = svg.replace("#"+source, "#"+ink)
+        write(logo, svg)
+        image = wallpaper(style, use_active=False)
+        mode = "dark" if style in ("Fireside", "Sumire", "Momo") else "light"
+        values = "".join(f"--{key}:#{value}!important;" for key, value in
+                         zip(("nb","np","nf","na"), palette.split()))
+        themes[style.lower()] = {
+            "vars": values + f'--nivra-scheme:{mode}!important;--nivra-lynx:url("{logo.as_uri()}")!important;',
+            "wall": image.as_uri() if image else None,
+        }
+    write(chrome/"nivra-themes.json", json.dumps(dict(scope=scope, themes=themes, fallback=name.lower())))
     prefs = {
+        "sidebar.animation.expand-on-hover.delay-duration-ms": 70,
         "toolkit.legacyUserProfileCustomizations.stylesheets": True,
         "sidebar.revamp": True, "sidebar.verticalTabs": True,
         "sidebar.visibility": "expand-on-hover",
@@ -254,6 +274,8 @@ def main():
         return
     with (DATA/"browser.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        from interface import updated_runtime
+        runtime = updated_runtime(runtime)
         path = prepare()
     os.environ["MOZ_APP_REMOTINGNAME"] = "nivra-browser"
     args = ["--name", "nivra-browser", "--class", "nivra-browser", "--profile", str(path)]

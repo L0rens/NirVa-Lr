@@ -87,6 +87,8 @@ def check(exe, home, theme, captures, media, wallpapers):
     import start
     from install import app_info
     app = app_info(exe.parent)
+    from interface import updated_runtime
+    exe = updated_runtime(exe)
     start.DATA.mkdir(parents=True)
     (start.DATA / "preset").write_text(theme)
     if wallpapers:
@@ -117,6 +119,29 @@ def check(exe, home, theme, captures, media, wallpapers):
                 for pref in ("extensions.getAddons.showPane", "datareporting.policy.dataSubmissionEnabled",
                              "browser.urlbar.suggest.topsites", "browser.newtabpage.activity-stream.showSponsored"):
                     assert not script(f"Services.prefs.getBoolPref('{pref}')"), pref
+
+            browser.navigate("about:home")
+            color = "getComputedStyle(document.documentElement).getPropertyValue('--nb').trim()"
+            for name in [*start.PALETTES, theme]:
+                (start.DATA / "preset").write_text(name)
+                expected = "#" + start.PALETTES[name].split()[0]
+                until(lambda: script(color) == expected, proc)
+                with browser.using_context("chrome"):
+                    until(lambda: script(color) == expected, proc)
+            with browser.using_context("chrome"):
+                geometry = """(() => {
+                    let rect = document.getElementById("tabbrowser-tabbox").getBoundingClientRect();
+                    return [rect.x, rect.width];
+                })()"""
+                before = script(geometry)
+                script("(SidebarController.onMouseEnter(), SidebarController.debouncedMouseEnter())")
+                until(lambda: script("document.getElementById('sidebar-container').hasAttribute('sidebar-launcher-expanded')"), proc)
+                assert script(geometry) == before
+                time.sleep(.25)
+                assert script(geometry) == before
+                script("SidebarController._collapseLauncher()")
+                assert script(geometry) == before
+            print("OK live palette changes and stable sidebar geometry", flush=True)
 
             for page in ("home", "newtab", "preferences", "preferences#about", "addons",
                          "downloads", "logins", "firefoxview", "protections", "support"):

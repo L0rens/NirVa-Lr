@@ -1,0 +1,39 @@
+"""Apply the UI revision to a private copy, retaining the installed release."""
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import zipfile
+
+
+def updated_runtime(exe):
+    live = Path(__file__).with_name("fork").joinpath("live.js").read_bytes()
+    source = exe.parent
+    jar = Path("browser/omni.ja")
+    key = hashlib.sha256(os.fsencode(source) + live + Path(__file__).read_bytes()).hexdigest()[:20]
+    dest = source.parent / ("interface-" + key)
+    if not dest.exists():
+        with tempfile.TemporaryDirectory(dir=source.parent) as tmp:
+            staging = Path(tmp)/"app"
+            shutil.copytree(source, staging, symlinks=True, copy_function=os.link,
+                            ignore=lambda path, names: [jar.name] if Path(path) == source/jar.parent else [])
+            prefix = "chrome/browser/content/browser/"
+            main = prefix + "browser.js"
+            sidebar = prefix + "sidebar/browser-sidebar.js"
+            with zipfile.ZipFile(source/jar) as src, zipfile.ZipFile(staging/jar, "w") as out:
+                for name in (main, sidebar):
+                    src.getinfo(name)
+                for info in src.infolist():
+                    data = src.read(info)
+                    if info.filename == main:
+                        data += live
+                    elif info.filename == sidebar:
+                        # Keep Gecko transitions for pinning and other sidebar commands.
+                        match = b"async _maybeAnimate(callback, types = []) {"
+                        if data.count(match) != 1:
+                            raise ValueError("Unsupported sidebar version")
+                        data = data.replace(match, match + b'\n    if (types.includes("expand-on-hover")) return callback();')
+                    out.writestr(info, data, compresslevel=1)
+            staging.rename(dest)
+    return dest/exe.name

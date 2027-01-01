@@ -1,0 +1,27 @@
+/* Expanded launcher is absolute. Keep the collapsed rail's entire footprint. */
+:root[sidebar-expand-on-hover]:not([inFullscreen]):not([customizing]) {
+  --nivra-rail-gap:22px;
+  @media (max-width:680px) { --nivra-rail-gap:8px; }
+  #tabbrowser-tabbox[sidebar-launcher-expanded][sidebar-launcher-hovered]:not([sidebar-panel-open]):not([sidebar-positionend]) {
+    margin-inline-start:calc(var(--sidebar-launcher-collapsed-width) + var(--nivra-rail-gap))!important;
+  }
+  #tabbrowser-tabbox[sidebar-launcher-expanded][sidebar-launcher-hovered][sidebar-positionend]:not([sidebar-panel-open]) {
+    margin-inline-end:calc(var(--sidebar-launcher-collapsed-width) + var(--nivra-rail-gap) + 8px)!important;
+  }
+  &[nivra-home] #tabbrowser-tabbox[sidebar-launcher-expanded][sidebar-launcher-hovered][sidebar-positionend]:not([sidebar-panel-open]) {
+    margin-inline-end:calc(var(--sidebar-launcher-collapsed-width) + var(--nivra-rail-gap))!important;
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    #sidebar-container[sidebar-launcher-expanded] {
+      /* A mask keeps hit testing stable while moving onto a new tab. */
+      mask-image:linear-gradient(to right,black calc(100% - 8px),transparent);
+      mask-repeat:no-repeat;
+      animation:nivra-reveal 185ms cubic-bezier(.2,.72,.24,1) both!important;
+    }
+    #sidebar-container[sidebar-launcher-expanded][sidebar-positionend] {mask-position:right;mask-image:linear-gradient(to left,black calc(100% - 8px),transparent)}
+  }
+}
+@keyframes nivra-reveal {
+  from {mask-size:calc(var(--sidebar-launcher-collapsed-width) + 8px) 100%}
+  to {mask-size:calc(100% + 8px) 100%}
+}

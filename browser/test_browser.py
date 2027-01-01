@@ -3,6 +3,7 @@ import argparse
 import fcntl
 import hashlib
 import io
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -279,6 +280,23 @@ class BrowserTests(unittest.TestCase):
         self.assertIn("x-scheme-handler/https;", content)
         if shutil.which("desktop-file-validate"):
             subprocess.run(["desktop-file-validate", entry], check=True)
+
+    def test_live_presets_and_scope(self):
+        (start.DATA/"preset").write_text("Asa")
+        chrome = start.prepare()/"chrome"
+        config = json.loads((chrome/"nivra-themes.json").read_text())
+        self.assertEqual(config["fallback"], "asa")
+        self.assertNotIn("http", config["scope"])
+        self.assertIn('url("about:newtab")', config["scope"])
+        self.assertIn('url("chrome://browser/content/browser.xhtml")', config["scope"])
+        for name, palette in start.PALETTES.items():
+            css = config["themes"][name.lower()]["vars"]
+            for color in palette.split():
+                self.assertIn("#"+color, css)
+            self.assertTrue((chrome/("lynx-"+name+".svg")).is_file())
+        motion = (chrome/"userChrome.css").read_text()
+        self.assertIn("prefers-reduced-motion:no-preference", motion)
+        self.assertIn("--sidebar-launcher-collapsed-width", motion)
 
     def test_themes(self):
         marks = set()
