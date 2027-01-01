@@ -12,6 +12,16 @@
 
 **Nivra** — оболочка для Hyprland на Rust. Слева живут рабочие столы и приложения, сверху — мини-плеер. Нажми на часы, чтобы открыть календарь, переключить трек или посмотреть нагрузку на систему.
 
+## Nivra Browser
+
+[Готовая сборка для Linux x86_64](https://github.com/L0rens/NirVa-Lr/releases/tag/browser-v162.0.2-1) · [Инструкция и исходники](browser/README.md)
+
+Чтобы установить или обновить браузер, закрой окна Nivra Browser и выполни одну команду. Установщик сам скачает архив с GitHub и проверит SHA-256.
+
+```sh
+cd ~/NirVa-Lr && git pull --ff-only && ./browser.sh --install
+```
+
 ## Kitty и Fastfetch
 
 [![Fireside · Fastfetch на Arch Linux с тремя дисками](docs/gallery/Fastfetch-Fireside.png)](docs/gallery/Fastfetch-Fireside.png)

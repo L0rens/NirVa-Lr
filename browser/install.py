@@ -37,9 +37,51 @@ def find_download():
         candidate = folder / name
         if candidate.is_file():
             return candidate
-    raise FileNotFoundError(
-        f"В загрузках нет {name}. Сохрани архив туда или укажи путь после ./browser.sh --install"
-    )
+    return None
+
+
+def fetch_package(directory):
+    """Fetch only the archive pinned by this checkout into a private work directory."""
+    name = RELEASE["package_name"]
+    tag = f"browser-bin-v{RELEASE['version']}-{RELEASE['edition']}"
+    url = f"https://raw.githubusercontent.com/L0rens/NirVa-Lr/refs/tags/{tag}/{name}"
+    output = directory / "download.tar.xz"
+    print(f"Скачиваю {name} с GitHub…", flush=True)
+    try:
+        subprocess.run([
+            "curl", "--disable", "--fail", "--location", "--show-error",
+            "--progress-bar" if sys.stderr.isatty() else "--silent",
+            "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5",
+            "--connect-timeout", "20", "--retry", "2", "--speed-limit", "1024",
+            "--speed-time", "60", "--max-filesize", str(RELEASE["package_bytes"]),
+            "--output", str(output), url,
+        ], check=True)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        # GitHub's raw file host can be unreachable while Git over HTTPS works.
+        # Fetch the standalone binary tag without touching the user's checkout.
+        print("Прямая загрузка недоступна. Скачиваю сборку через Git…", flush=True)
+        repo = directory / "binary"
+        try:
+            subprocess.run([
+                "git", "clone", "--no-checkout", "--depth=1", "--single-branch",
+                "--branch", tag, "https://github.com/L0rens/NirVa-Lr.git", repo,
+            ], check=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}, timeout=900)
+            with output.open("wb") as stream:
+                subprocess.run(["git", "-C", repo, "cat-file", "blob", f"HEAD:{name}"],
+                               stdout=stream, check=True, timeout=120)
+        except (FileNotFoundError, subprocess.SubprocessError) as exc:
+            raise ValueError(f"Не удалось скачать сборку. Повтори команду или укажи архив после --install.\n{url}") from exc
+    return output
+
+
+def package_for_install(directory):
+    archive = find_download()
+    if archive:
+        with archive.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() == RELEASE["package_sha256"]:
+                return archive
+        print("Файл в загрузках не совпадает с выпуском. Сохраняю его без изменений.", flush=True)
+    return fetch_package(directory)
 
 
 def app_info(path):
@@ -90,7 +132,16 @@ def unpack(file, target):
             archive.extract(member, target, filter="data")
 
 
-def install(archive, local_build=False, base=BASE):
+def release_dir(releases, digest):
+    target = releases / (RELEASE["version"] + "-" + digest[:16])
+    if target.is_symlink():
+        raise ValueError("Неожиданная ссылка в каталоге версии")
+    return target
+
+
+def install(archive=None, local_build=False, base=BASE):
+    if local_build and not archive:
+        raise ValueError("Для локальной сборки укажи путь к архиву")
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise ValueError("Требуется Linux x86_64")
     if not hasattr(tarfile, "data_filter"):
@@ -98,27 +149,28 @@ def install(archive, local_build=False, base=BASE):
     if base.is_symlink() or (base / "releases").is_symlink():
         raise ValueError("Неожиданная ссылка в каталоге установки")
     base.mkdir(parents=True, mode=0o700, exist_ok=True)
-    with (base.parent/"browser.lock").open("a") as lock, archive.open("rb") as stream:
+    with (base.parent/"browser.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if not local_build and digest != RELEASE.get("package_sha256"):
-            raise ValueError("SHA-256 архива не совпадает с версией в репозитории. Обнови репозиторий и проверь загрузку.")
-        stream.seek(0)
         check_profile(base/"profile", RELEASE["version"])
         if (base/"built").exists() and not (base/"built").is_symlink():
             raise ValueError("Путь built уже занят. Файл сохранён.")
         releases = base/"releases"
         releases.mkdir(mode=0o700, exist_ok=True)
-        target = releases / (RELEASE["version"] + "-" + digest[:16])
-        if target.is_symlink():
-            raise ValueError("Неожиданная ссылка в каталоге версии")
+        target = release_dir(releases, RELEASE["package_sha256"])
         with tempfile.TemporaryDirectory(prefix=".install-", dir=releases) as work:
             temp = Path(work)
-            if not target.exists():
-                unpack(stream, temp)
-                candidate = temp/EXE
-            else:
-                candidate = target
+            # Reuse an installed release offline. Explicit files always go through verification.
+            if archive is not None or not target.exists():
+                source = archive if archive is not None else package_for_install(temp)
+                with source.open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                    if not local_build and digest != RELEASE["package_sha256"]:
+                        raise ValueError("SHA-256 архива не совпадает с версией в репозитории. Обнови репозиторий и проверь загрузку.")
+                    target = release_dir(releases, digest)
+                    if not target.exists():
+                        stream.seek(0)
+                        unpack(stream, temp)
+            candidate = target if target.exists() else temp/EXE
             app = app_info(candidate)
             if app["Version"] != RELEASE["version"]:
                 raise ValueError("Версия пакета не соответствует исходникам")
@@ -144,8 +196,6 @@ if __name__ == "__main__":
     cli.add_argument("archive", nargs="?", type=Path)
     try:
         args = cli.parse_args()
-        if args.local_build and not args.archive:
-            cli.error("Для локальной сборки укажи путь к архиву")
-        install(args.archive.expanduser() if args.archive else find_download(), args.local_build)
+        install(args.archive.expanduser() if args.archive else None, args.local_build)
     except (OSError, ValueError, tarfile.TarError, configparser.Error, KeyError, subprocess.SubprocessError) as error:
         sys.exit(f"Nivra · {error}")

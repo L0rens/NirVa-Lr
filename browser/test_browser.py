@@ -60,8 +60,7 @@ class BrowserTests(unittest.TestCase):
         other = external / "unrelated.tar.xz"
         other.touch()
         with patch.object(Path, "home", return_value=self.root), patch.object(shutil, "which", return_value=None):
-            with self.assertRaises(FileNotFoundError):
-                install.find_download()
+            self.assertIsNone(install.find_download())
             path = external / install.RELEASE["package_name"]
             path.touch()
             self.assertTrue(path.samefile(install.find_download()))
@@ -79,6 +78,100 @@ class BrowserTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             install.install(self.archive, base=self.base)
         self.assertEqual(self.link.readlink(), self.root/"previous")
+
+    def test_auto_install_fetches_once_and_reuses_release_offline(self):
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        with patch.dict(install.RELEASE, package_sha256=digest), \
+                patch.object(install, "find_download", return_value=None) as local, \
+                patch.object(install, "fetch_package", return_value=self.archive) as fetch:
+            install.install(base=self.base)
+            self.assertTrue(self.link.is_file())
+            install.install(base=self.base)
+            local.assert_called_once()
+            fetch.assert_called_once()
+            self.assertFalse(fetch.call_args.args[0].exists())
+
+    def test_local_copy_does_not_need_network(self):
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        with patch.dict(install.RELEASE, package_sha256=digest), \
+                patch.object(install, "find_download", return_value=self.archive), \
+                patch.object(install, "fetch_package") as fetch:
+            install.install(base=self.base)
+            fetch.assert_not_called()
+            self.assertTrue(self.link.is_file())
+
+    def test_old_local_copy_is_not_overwritten(self):
+        stale = self.root / "old.tar.xz"
+        stale.write_bytes(b"old")
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        with patch.dict(install.RELEASE, package_sha256=digest), \
+                patch.object(install, "find_download", return_value=stale), \
+                patch.object(install, "fetch_package", return_value=self.archive) as fetch:
+            install.install(base=self.base)
+            self.assertEqual(stale.read_bytes(), b"old")
+            fetch.assert_called_once()
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                install.install(stale, base=self.base)
+            fetch.assert_called_once()
+
+    def test_bad_remote_digest_never_unpacked(self):
+        with patch.object(install, "find_download", return_value=None), \
+                patch.object(install, "fetch_package", return_value=self.archive), \
+                patch.object(install, "unpack") as unpack:
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                install.install(base=self.base)
+            unpack.assert_not_called()
+            self.assertEqual(self.link.readlink(), self.root/"previous")
+            self.assertEqual(list((self.base/"releases").iterdir()), [])
+
+    def test_failed_transfer_preserves_previous_installation(self):
+        def partial(args, **kwargs):
+            if args[0] == "curl":
+                Path(args[args.index("--output") + 1]).write_bytes(b"partial")
+            raise subprocess.CalledProcessError(18, args)
+        with patch.object(install, "find_download", return_value=None), \
+                patch.object(subprocess, "run", side_effect=partial) as curl:
+            with self.assertRaisesRegex(ValueError, "Не удалось скачать"):
+                install.install(base=self.base)
+            cmd = curl.call_args_list[0].args[0]
+            self.assertEqual(cmd[0], "curl")
+            self.assertEqual(cmd[cmd.index("--proto-redir") + 1], "=https")
+            self.assertEqual(cmd[cmd.index("--max-filesize") + 1], str(install.RELEASE["package_bytes"]))
+            self.assertEqual(cmd[-1], "https://raw.githubusercontent.com/L0rens/NirVa-Lr/refs/tags/"
+                             f"browser-bin-v{self.release}-{install.RELEASE['edition']}/{install.RELEASE['package_name']}")
+            self.assertEqual(self.link.readlink(), self.root/"previous")
+            self.assertEqual(list((self.base/"releases").iterdir()), [])
+
+    def test_git_fallback_uses_binary_tag_and_still_verifies_digest(self):
+        def fake_network(args, **kwargs):
+            if args[0] == "curl":
+                raise FileNotFoundError("curl")
+            if args[:2] == ["git", "clone"]:
+                self.assertIn("--no-checkout", args)
+                self.assertEqual(args[args.index("--branch") + 1],
+                                 f"browser-bin-v{self.release}-{install.RELEASE['edition']}")
+                self.assertEqual(args[-2], "https://github.com/L0rens/NirVa-Lr.git")
+            else:
+                self.assertEqual(args[-3:], ["cat-file", "blob", "HEAD:" + install.RELEASE["package_name"]])
+                kwargs["stdout"].write(b"wrong file")
+
+        with patch.object(install, "find_download", return_value=None), \
+                patch.object(subprocess, "run", side_effect=fake_network), \
+                patch.object(install, "unpack") as unpack:
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                install.install(base=self.base)
+            unpack.assert_not_called()
+            self.assertEqual(self.link.readlink(), self.root/"previous")
+
+    def test_no_fetch_for_unmanaged_profile_or_missing_local_build(self):
+        self.profile.mkdir()
+        (self.profile / "places.sqlite").touch()
+        with patch.object(install, "fetch_package") as fetch:
+            with self.assertRaisesRegex(ValueError, "занята"):
+                install.install(base=self.base)
+            with self.assertRaisesRegex(ValueError, "локальной сборки"):
+                install.install(local_build=True, base=self.base)
+            fetch.assert_not_called()
 
     def test_wrong_product_and_failed_smoke_test(self):
         self.make_package("Firefox")
