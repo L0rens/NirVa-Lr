@@ -123,3 +123,30 @@ footer {display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
 #site-remove {margin-right:auto;background:transparent}
 button[type=submit] {background:var(--na);color:var(--nb)}
 @media(prefers-reduced-motion:no-preference){#sites div,#add-site{transition:transform .16s,background .16s}#sites div:hover,#add-site:hover{transform:translateY(-2px)}}
+#sites {grid-template-columns:repeat(2,minmax(0,1fr))}
+#sites a.tile-face,.tile-face {position:relative;display:grid;place-items:center;isolation:isolate;aspect-ratio:1.75;overflow:hidden;padding:0;gap:0;border-radius:15px;background:var(--np);color:var(--na)}
+.tile-face img {position:absolute;width:34%;height:50%;object-fit:contain;top:15%;border-radius:8px}
+.tile-face strong {align-self:center;margin-bottom:16px}
+.tile-face.cover img {inset:0;width:100%;height:100%;object-fit:cover;border-radius:0}
+.tile-face.bare:not(.cover) img {top:25%}
+.tile-face.bare strong {margin:0}
+.tile-face span,#sites .tile-face span {position:absolute;box-sizing:border-box;bottom:0;width:100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--nf);padding:12px 7px 7px;font:500 13px NivraManrope,system-ui}
+.tile-face.cover span,#sites .tile-face.cover span {background:linear-gradient(transparent,#100b10de);color:white}
+#sites div button {background:#151015a8;color:white;border-radius:12px;right:5px;top:5px;padding:4px 6px}
+#sites div button:hover {background:#151015}
+#site-editor {max-height:85vh;overflow:auto;scrollbar-width:thin}
+.art-panel {display:grid;grid-template-columns:1.2fr 1fr;gap:12px;align-items:center}
+.art-tools,#framing:not([hidden]) {display:grid;gap:7px}
+.picker {position:relative;cursor:pointer;background:var(--na);color:var(--nb);padding:9px 3px;text-align:center;border-radius:10px;font-size:13px}
+.picker:focus-within {outline:2px solid var(--na);outline-offset:2px}
+.picker input {position:absolute;inset:0;opacity:0;width:100%;padding:0;cursor:pointer}
+#framing label {grid-template-columns:120px 1fr;align-items:center;font-size:13px}
+#framing input {padding:0;width:100%}
+#site-form input {accent-color:var(--na)}
+.caption {display:flex;align-items:center}
+#notice {color:var(--na);line-height:1.4}
+#site-form {gap:12px}
+@media (prefers-reduced-motion:no-preference) {
+ #sites a img {transition:scale 180ms ease-out}
+ #sites a:hover img {scale:1.055}
+}

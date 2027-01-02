@@ -122,14 +122,24 @@ def check(exe, home, theme, captures, media, wallpapers):
 
             until(lambda: script("!!document.querySelector('#add-site')"), proc)
             script("document.querySelector('#add-site').click()")
+            picture = home/"test.gif"
+            import base64
+            picture.write_bytes(base64.b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="))
+            browser.find_element("id", "art").send_keys(str(picture))
+            until(lambda: script("document.getElementById('notice').textContent") == picture.name,proc)
+            script("(document.getElementById('zoom').value=150,document.getElementById('hide-name').click())")
             script("(document.querySelector('#site-address').value='example.org',document.querySelector('#site-form').requestSubmit())")
             until(lambda: script("document.querySelector('#sites a')?.hostname === 'example.org'"), proc)
+            until(lambda: script("!!document.querySelector('#sites a.cover img')"),proc)
             print("OK added", flush=True)
             browser.navigate("about:newtab")
             until(lambda: script("document.documentURI === 'about:newtab' && document.readyState === 'complete'"),proc)
             until(lambda: script("document.querySelector('#sites a')?.hostname === 'example.org'"), proc)
             script("document.querySelector('#sites div button').click()")
             assert script("document.querySelector('#site-editor').open")
+            assert script("document.getElementById('zoom').value === '150' && document.getElementById('hide-name').checked")
+            script("document.getElementById('hide-name').click()")
+            until(lambda: script("!!document.querySelector('#sample.cover img')"),proc)
             print("OK shared", flush=True)
             if captures:
                 script("document.querySelector('#site-cancel').click()")
@@ -137,13 +147,33 @@ def check(exe, home, theme, captures, media, wallpapers):
                 with browser.using_context('chrome'):
                     (captures / f'{theme}-tiles.png').write_bytes(browser.screenshot(format='binary', full=False))
                 script("document.querySelector('#sites div button').click()")
+            if script("document.getElementById('hide-name').checked"):
+                script("document.getElementById('hide-name').click()")
             script("(document.querySelector('#site-title').value='Example',document.querySelector('#site-form').requestSubmit())")
             time.sleep(.6)
             until(lambda: script("document.querySelector('#sites span')?.textContent === 'Example'"), proc)
             script("document.querySelector('#sites div button').click()")
             script("document.querySelector('#site-remove').click()")
             until(lambda: script("!document.querySelector('#sites a')"), proc)
-            print("OK tiles", flush=True)
+            assert not list((profile/"nivra-tiles").iterdir())
+            # Exercise the automatic logo without contacting a remote site.
+            with browser.using_context("chrome"):
+                browser.execute_async_script("""
+                  const done = arguments[arguments.length - 1];
+                  const {PlacesUtils} = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+                  const url = "https://example.org/";
+                  const canvas = document.createElementNS("http://www.w3.org/1999/xhtml","canvas");
+                  canvas.width = canvas.height = 32;
+                  canvas.getContext("2d").fillRect(0,0,32,32);
+                  PlacesUtils.history.insert({url, visits:[{date:new Date()}]}).then(() =>
+                    PlacesUtils.favicons.setFaviconForPage(Services.io.newURI(url),
+                      Services.io.newURI(url+"favicon.ico"), Services.io.newURI(canvas.toDataURL()))
+                  ).then(() => done(true), () => done(false));
+                """)
+            script("document.querySelector('#add-site').click()")
+            script("(document.querySelector('#site-address').value='example.org',document.querySelector('#site-form').requestSubmit())")
+            until(lambda: script("document.querySelector('#sites img')?.src.startsWith('data:image/')"),proc)
+            print("OK tiles and cached icon", flush=True)
             color = "getComputedStyle(document.documentElement).getPropertyValue('--nb').trim()"
             with browser.using_context("chrome"):
                 bounds = "gBrowser.selectedBrowser.getBoundingClientRect().toJSON()"

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src chrome:; style-src chrome:; img-src chrome: blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+      content="default-src 'none'; script-src chrome:; style-src chrome:; img-src https: chrome: blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
     <meta name="color-scheme" content="dark light">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title data-l10n-id="newtab-page-title">Nivra Browser</title>
@@ -31,6 +31,20 @@
         <h2 id="site-heading">Добавить сайт</h2>
         <label>Адрес<input id="site-address" placeholder="example.com" required maxlength="2048" autocomplete="off"></label>
         <label>Название<input id="site-title" maxlength="48" placeholder="Можно оставить пустым" autocomplete="off"></label>
+        <div class="art-panel">
+          <div id="sample" class="tile-face"></div>
+          <div class="art-tools">
+            <label class="picker">Выбрать картинку<input type="file" id="art" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+            <button type="button" id="auto">Логотип сайта</button>
+          </div>
+        </div>
+        <div id="framing">
+          <label>Масштаб<input id="zoom" type="range" min="100" max="300" step="5"></label>
+          <label>По горизонтали<input id="x" type="range" min="0" max="100"></label>
+          <label>По вертикали<input id="y" type="range" min="0" max="100"></label>
+        </div>
+        <label class="caption"><input type="checkbox" id="hide-name"> Скрыть название</label>
+        <small id="notice" role="status"></small>
         <footer><button type="button" id="site-remove">Удалить</button><button type="button" id="site-cancel">Отмена</button><button type="submit">Сохранить</button></footer>
       </form>
     </dialog>
