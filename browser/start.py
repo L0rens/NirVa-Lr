@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import os
 import tomllib
+import time
 import shutil
 import fcntl
 import argparse
@@ -242,6 +243,32 @@ Exec=bash "{command}" --private-window
     write(profile/"user.js", preferences_text(profile, prefs))
     return profile
 
+def active_interfaces(base, proc=Path("/proc")):
+    releases = (base/"releases").resolve()
+    found = set()
+    for pid in proc.iterdir():
+        if not pid.name.isdigit():
+            continue
+        try:
+            exe = (pid/"exe").readlink()
+        except OSError:
+            continue
+        if exe.name == "nivra-browser" and exe.parent.parent == releases:
+            found.add(exe.parent.name)
+    return sorted(found)
+
+
+def profile_busy(base):
+    try:
+        with (base/"profile/.parentlock").open("r+") as lock:
+            fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
+        return True
+    return False
+
+
 def main():
     if __package__:
         from .install import app_info
@@ -251,6 +278,7 @@ def main():
         epilog="Установка — ./browser.sh --install [АРХИВ] или ./browser.sh --build")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--ublock", action="store_true", help="открыть каталог uBlock Origin")
+    actions.add_argument("--refresh", action="store_true", help="дождаться выхода и обновить интерфейс")
     actions.add_argument("--status", action="store_true", help="показать установленную сборку")
     actions.add_argument("--new-window", action="store_true", help="новое окно")
     actions.add_argument("--private-window", action="store_true", help="приватное окно")
@@ -268,10 +296,16 @@ def main():
         parser.exit(1, f"Нужна повторная установка Nivra Browser. {error}\n")
     if options.status:
         print(f"{app['CodeName']} {app['Version']} · {app['BuildID']} · {theme()}")
-        print(runtime)
+        print("Базовая сборка", runtime)
+        print("Запущено", ", ".join(active_interfaces(base)) or "нет")
         print("Профиль", base/"profile")
         print("Ручные обновления")
         return
+    if options.refresh:
+        if active_interfaces(base) or profile_busy(base):
+            print("Закрой все окна Nivra Browser через Ctrl+Shift+Q. Жду выхода…", flush=True)
+            while active_interfaces(base) or profile_busy(base):
+                time.sleep(.5)
     with (DATA/"browser.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         from interface import updated_runtime
@@ -279,6 +313,9 @@ def main():
         path = prepare()
     os.environ["MOZ_APP_REMOTINGNAME"] = "nivra-browser"
     args = ["--name", "nivra-browser", "--class", "nivra-browser", "--profile", str(path)]
+    if options.refresh:
+        print("Запускаю", runtime.parent.name, flush=True)
+        args.append("--purgecaches")
     if options.private_window:
         args.append("--private-window")
     elif options.new_window:
