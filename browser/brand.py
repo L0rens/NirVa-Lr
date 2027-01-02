@@ -78,6 +78,12 @@ def apply(tree, l10n):
             raise ValueError(f"Missing illustration: {artwork}")
         write(tree/artwork, normal)
     write(tree/"browser/themes/shared/privatebrowsing/kit-pbw.svg", private)
+    if __package__:
+        from .mascots import replacements
+    else:
+        from mascots import replacements
+    for name, image in replacements(source=True).items():
+        write(tree/name, image)
     for size in (16, 22, 24, 32, 48, 64, 128, 256):
         png(brand/f"default{size}.png", size, normal)
     for suffix, size in (("", 192), ("@2x", 384)):

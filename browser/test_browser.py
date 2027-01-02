@@ -18,6 +18,20 @@ from . import install, start
 
 
 class BrowserTests(unittest.TestCase):
+    def test_mascot_overlays(self):
+        from .mascots import replacements
+        packaged = replacements()
+        sources = replacements(source=True)
+        self.assertEqual(len(packaged), len(sources))
+        offline = packaged["contentaccessible/illustrations/no-connection.svg"]
+        self.assertEqual(offline, sources["toolkit/themes/shared/illustrations/no-connection.svg"])
+        self.assertNotEqual(offline, packaged["contentaccessible/illustrations/security-error.svg"])
+        for path, data in packaged.items():
+            if path.endswith(".svg"):
+                ElementTree.fromstring(data)
+            else:
+                self.assertTrue(data.startswith(b"GIF" if path.endswith(".gif") else b"\x89PNG"), path)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

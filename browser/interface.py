@@ -8,6 +8,14 @@ import zipfile
 
 
 def updated_runtime(exe):
+    if __package__:
+        from .mascots import replacements
+    else:
+        from mascots import replacements
+    art = replacements()
+    revision = hashlib.sha256()
+    for path, data in art.items():
+        revision.update(path.encode() + hashlib.sha256(data).digest())
     live = Path(__file__).with_name("fork").joinpath("live.js").read_bytes()
     fork = Path(__file__).with_name("fork")
     pages = {"chrome/browser/content/branding/"+name: (fork/name).read_bytes()
@@ -17,13 +25,17 @@ def updated_runtime(exe):
     parent = (fork/"sites-case.js").read_bytes()
     source = exe.parent
     jar = Path("browser/omni.ja")
-    key = hashlib.sha256(os.fsencode(source) + str(bundled.stat().st_mtime_ns if bundled.is_file() else 0).encode() + live + child + parent + b"".join(pages.values()) + Path(__file__).read_bytes()).hexdigest()[:20]
+    key = hashlib.sha256(revision.digest() + os.fsencode(source) + str(bundled.stat().st_mtime_ns if bundled.is_file() else 0).encode() + live + child + parent + b"".join(pages.values()) + Path(__file__).read_bytes()).hexdigest()[:20]
     dest = source.parent / ("interface-" + key)
     if not dest.exists():
         with tempfile.TemporaryDirectory(dir=source.parent) as tmp:
             staging = Path(tmp)/"app"
             shutil.copytree(source, staging, symlinks=True, copy_function=os.link,
-                            ignore=lambda path, names: [jar.name] if Path(path) == source/jar.parent else [])
+                            ignore=lambda path, names: [jar.name] if Path(path) in (source, source/jar.parent) else [])
+            # Rebuild both archives outside the hardlinked release.
+            with zipfile.ZipFile(source/jar.name) as src, zipfile.ZipFile(staging/jar.name, "w") as out:
+                for info in src.infolist():
+                    out.writestr(info, art.get(info.filename) or src.read(info), compresslevel=1)
             prefix = "chrome/browser/content/browser/"
             main = prefix + "browser.js"
             sidebar = prefix + "sidebar/browser-sidebar.js"
@@ -34,7 +46,7 @@ def updated_runtime(exe):
                 for name in (main, sidebar, customize, *pages, "actors/AboutNewTabParent.sys.mjs", "actors/AboutNewTabChild.sys.mjs"):
                     src.getinfo(name)
                 for info in src.infolist():
-                    data = src.read(info)
+                    data = art.get(info.filename) or src.read(info)
                     if info.filename in pages:
                         data = pages[info.filename]
                     elif info.filename == "actors/AboutNewTabChild.sys.mjs":
