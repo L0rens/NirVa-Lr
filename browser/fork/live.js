@@ -19,6 +19,7 @@
     const theme = themes[name];
     const active = await read("active-" + name);
     let wall = theme.wall;
+    if (wall && wall === theme.bundled) wall = "chrome://branding/content/nivra-fireside.png";
     if (/^[^/\\\x00-\x1f]+\.(png|jpe?g|webp)$/i.test(active)) {
       const path = PathUtils.join(root, "wallpapers", active);
       if (await IOUtils.exists(path)) wall = PathUtils.toFileURI(path);

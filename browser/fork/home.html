@@ -24,6 +24,15 @@
         <div id="date"></div>
       </header>
       <content-search-handoff-ui data-nivra class="search-inner-wrapper"></content-search-handoff-ui>
+      <nav id="sites" aria-label="Закреплённые сайты"></nav>
     </main>
+    <dialog id="site-editor" aria-labelledby="site-heading">
+      <form id="site-form">
+        <h2 id="site-heading">Добавить сайт</h2>
+        <label>Адрес<input id="site-address" placeholder="example.com" required maxlength="2048" autocomplete="off"></label>
+        <label>Название<input id="site-title" maxlength="48" placeholder="Можно оставить пустым" autocomplete="off"></label>
+        <footer><button type="button" id="site-remove">Удалить</button><button type="button" id="site-cancel">Отмена</button><button type="submit">Сохранить</button></footer>
+      </form>
+    </dialog>
   </body>
 </html>

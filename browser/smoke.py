@@ -120,15 +120,45 @@ def check(exe, home, theme, captures, media, wallpapers):
                              "browser.urlbar.suggest.topsites", "browser.newtabpage.activity-stream.showSponsored"):
                     assert not script(f"Services.prefs.getBoolPref('{pref}')"), pref
 
-            browser.navigate("about:home")
+            until(lambda: script("!!document.querySelector('#add-site')"), proc)
+            script("document.querySelector('#add-site').click()")
+            script("(document.querySelector('#site-address').value='example.org',document.querySelector('#site-form').requestSubmit())")
+            until(lambda: script("document.querySelector('#sites a')?.hostname === 'example.org'"), proc)
+            print("OK added", flush=True)
+            browser.navigate("about:newtab")
+            until(lambda: script("document.documentURI === 'about:newtab' && document.readyState === 'complete'"),proc)
+            until(lambda: script("document.querySelector('#sites a')?.hostname === 'example.org'"), proc)
+            script("document.querySelector('#sites div button').click()")
+            assert script("document.querySelector('#site-editor').open")
+            print("OK shared", flush=True)
+            if captures:
+                script("document.querySelector('#site-cancel').click()")
+                time.sleep(1)
+                with browser.using_context('chrome'):
+                    (captures / f'{theme}-tiles.png').write_bytes(browser.screenshot(format='binary', full=False))
+                script("document.querySelector('#sites div button').click()")
+            script("(document.querySelector('#site-title').value='Example',document.querySelector('#site-form').requestSubmit())")
+            time.sleep(.6)
+            until(lambda: script("document.querySelector('#sites span')?.textContent === 'Example'"), proc)
+            script("document.querySelector('#sites div button').click()")
+            script("document.querySelector('#site-remove').click()")
+            until(lambda: script("!document.querySelector('#sites a')"), proc)
+            print("OK tiles", flush=True)
             color = "getComputedStyle(document.documentElement).getPropertyValue('--nb').trim()"
             with browser.using_context("chrome"):
-                script("(SidebarController.show('viewCustomizeSidebar'),true)")
+                bounds = "gBrowser.selectedBrowser.getBoundingClientRect().toJSON()"
+                time.sleep(2)
+                initial = script(bounds)
+                if captures:
+                    (captures / f"{theme}-before.png").write_bytes(browser.screenshot(format="binary", full=False))
+                script("(SidebarController.toggle('viewCustomizeSidebar'),true)")
                 panel = "document.getElementById('sidebar').contentDocument.querySelector('sidebar-customize')"
                 until(lambda: script(panel + "?.shadowRoot?.querySelector('moz-checkbox') != null"), proc)
                 if captures:
                     time.sleep(.6)
                     (captures / f"{theme}-sidebar.png").write_bytes(browser.screenshot(format="binary", full=False))
+                assert script(bounds) == initial, (initial, script(bounds))
+                assert script("document.elementFromPoint(150,180).closest('#sidebar-box') !== null")
             for name in [*start.PALETTES, theme]:
                 (start.DATA / "preset").write_text(name)
                 expected = "#" + start.PALETTES[name].split()[0]

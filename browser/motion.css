@@ -2,13 +2,13 @@
 :root[sidebar-expand-on-hover]:not([inFullscreen]):not([customizing]) {
   --nivra-rail-gap:22px;
   @media (max-width:680px) { --nivra-rail-gap:8px; }
-  #tabbrowser-tabbox[sidebar-launcher-expanded][sidebar-launcher-hovered]:not([sidebar-panel-open]):not([sidebar-positionend]) {
+  #tabbrowser-tabbox[sidebar-launcher-expanded][sidebar-launcher-hovered]:is(:not([sidebar-panel-open]),:root[nivra-home]:has(#sidebar-box[sidebarcommand="viewCustomizeSidebar"]) #tabbrowser-tabbox):not([sidebar-positionend]) {
     margin-inline-start:calc(var(--sidebar-launcher-collapsed-width) + var(--nivra-rail-gap))!important;
   }
-  #tabbrowser-tabbox[sidebar-launcher-expanded][sidebar-launcher-hovered][sidebar-positionend]:not([sidebar-panel-open]) {
+  #tabbrowser-tabbox[sidebar-launcher-expanded][sidebar-launcher-hovered][sidebar-positionend]:is(:not([sidebar-panel-open]),:root[nivra-home]:has(#sidebar-box[sidebarcommand="viewCustomizeSidebar"]) #tabbrowser-tabbox) {
     margin-inline-end:calc(var(--sidebar-launcher-collapsed-width) + var(--nivra-rail-gap) + 8px)!important;
   }
-  &[nivra-home] #tabbrowser-tabbox[sidebar-launcher-expanded][sidebar-launcher-hovered][sidebar-positionend]:not([sidebar-panel-open]) {
+  &[nivra-home] #tabbrowser-tabbox[sidebar-launcher-expanded][sidebar-launcher-hovered][sidebar-positionend]:is(:not([sidebar-panel-open]),:root[nivra-home]:has(#sidebar-box[sidebarcommand="viewCustomizeSidebar"]) #tabbrowser-tabbox) {
     margin-inline-end:calc(var(--sidebar-launcher-collapsed-width) + var(--nivra-rail-gap))!important;
   }
   @media (prefers-reduced-motion:no-preference) {
@@ -60,3 +60,25 @@
 #sidebar-box[sidebarcommand="viewCustomizeSidebar"] :is(#sidebar-header,#sidebar-panel-header) {
   color:var(--na)!important;
 }
+
+/* On Home keep the wallpaper viewport fixed while customization is open. */
+:root[nivra-home]:not([inFullscreen]):not([customizing]) {
+  #sidebar-box[sidebarcommand="viewCustomizeSidebar"] {
+    position:absolute!important;
+    z-index:var(--browser-area-z-index-sidebar-splitter,3)!important;
+    inset-block:0!important;
+    margin-inline:0!important;
+    inset-inline-start:calc(var(--sidebar-launcher-collapsed-width,50px) + var(--nivra-rail-gap,22px))!important;
+    max-width:calc(100% - 88px)!important;
+    background:var(--nb)!important;
+    border-radius:16px!important;
+    overflow:clip!important;
+    box-shadow:0 6px 24px #17091442;
+    &[sidebar-positionend] {inset-inline-start:auto!important;inset-inline-end:calc(var(--sidebar-launcher-collapsed-width,50px) + var(--nivra-rail-gap,22px))!important}
+  }
+  #sidebar-box[sidebarcommand="viewCustomizeSidebar"] + #sidebar-splitter {display:none!important}
+  @media (prefers-reduced-motion:no-preference) {
+    #sidebar-box[sidebarcommand="viewCustomizeSidebar"] {animation:nivra-settings-in 145ms ease-out}
+  }
+}
+@keyframes nivra-settings-in {from {opacity:0;transform:translateY(4px)}}

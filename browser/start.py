@@ -201,6 +201,7 @@ Exec=bash "{command}" --private-window
         themes[style.lower()] = {
             "vars": values + f'--nivra-scheme:{mode}!important;--nivra-lynx:url("{logo.as_uri()}")!important;',
             "wall": image.as_uri() if image else None,
+            "bundled": (ROOT/"assets/Fireside-4k.png").as_uri() if style == "Fireside" else None,
         }
     write(chrome/"nivra-themes.json", json.dumps(dict(scope=scope, themes=themes, fallback=name.lower())))
     prefs = {
