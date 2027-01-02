@@ -126,6 +126,9 @@ def check(exe, home, theme, captures, media, wallpapers):
                 script("(SidebarController.show('viewCustomizeSidebar'),true)")
                 panel = "document.getElementById('sidebar').contentDocument.querySelector('sidebar-customize')"
                 until(lambda: script(panel + "?.shadowRoot?.querySelector('moz-checkbox') != null"), proc)
+                if captures:
+                    time.sleep(.6)
+                    (captures / f"{theme}-sidebar.png").write_bytes(browser.screenshot(format="binary", full=False))
             for name in [*start.PALETTES, theme]:
                 (start.DATA / "preset").write_text(name)
                 expected = "#" + start.PALETTES[name].split()[0]

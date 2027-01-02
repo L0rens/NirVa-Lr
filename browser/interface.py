@@ -21,13 +21,30 @@ def updated_runtime(exe):
             prefix = "chrome/browser/content/browser/"
             main = prefix + "browser.js"
             sidebar = prefix + "sidebar/browser-sidebar.js"
+            customize = prefix + "sidebar/sidebar-customize.css"
             with zipfile.ZipFile(source/jar) as src, zipfile.ZipFile(staging/jar, "w") as out:
-                for name in (main, sidebar):
+                for name in (main, sidebar, customize):
                     src.getinfo(name)
                 for info in src.infolist():
                     data = src.read(info)
                     if info.filename == main:
                         data += live
+                    elif info.filename == customize:
+                        # Keep the shadow tree legible even before the profile sheet loads.
+                        data += b"""
+:host, .sidebar-panel, moz-fieldset, moz-checkbox, .icon {
+  color:var(--na, #ffc787) !important;
+  --text-color:var(--na, #ffc787);
+  --text-color-disabled:color-mix(in srgb,var(--na,#ffc787) 76%,var(--nb,#261d22));
+  --sidebar-box-color:var(--na,#ffc787);
+  --color-accent-primary:var(--na,#ffc787);
+  accent-color:var(--na,#ffc787);
+  color-scheme:var(--nivra-scheme,dark);
+}
+.sidebar-panel {
+  background-color:var(--nb,#261d22);
+}
+"""
                     elif info.filename == sidebar:
                         # Keep Gecko transitions for pinning and other sidebar commands.
                         match = b"async _maybeAnimate(callback, types = []) {"
