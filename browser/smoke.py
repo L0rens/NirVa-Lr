@@ -122,13 +122,26 @@ def check(exe, home, theme, captures, media, wallpapers):
 
             browser.navigate("about:home")
             color = "getComputedStyle(document.documentElement).getPropertyValue('--nb').trim()"
+            with browser.using_context("chrome"):
+                script("(SidebarController.show('viewCustomizeSidebar'),true)")
+                panel = "document.getElementById('sidebar').contentDocument.querySelector('sidebar-customize')"
+                until(lambda: script(panel + "?.shadowRoot?.querySelector('moz-checkbox') != null"), proc)
             for name in [*start.PALETTES, theme]:
                 (start.DATA / "preset").write_text(name)
                 expected = "#" + start.PALETTES[name].split()[0]
                 until(lambda: script(color) == expected, proc)
                 with browser.using_context("chrome"):
                     until(lambda: script(color) == expected, proc)
+                    labels = script(
+                        "Array.from(" + panel + ".shadowRoot.querySelectorAll('moz-checkbox, moz-fieldset'),"
+                        " e => [e.disabled, e.ownerDocument.defaultView.getComputedStyle("
+                        "e.shadowRoot?.querySelector('label,legend') || e).color])"
+                    )
+                    accent = rgb(start.PALETTES[name].split()[3])
+                    assert labels and all(c == accent for disabled, c in labels if not disabled), labels
+            print("OK sidebar settings match Fastfetch across all themes", flush=True)
             with browser.using_context("chrome"):
+                script("SidebarController.hide()")
                 geometry = """(() => {
                     let rect = document.getElementById("tabbrowser-tabbox").getBoundingClientRect();
                     return [rect.x, rect.width];

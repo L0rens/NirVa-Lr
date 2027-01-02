@@ -24,3 +24,20 @@
  #rightBox {fill:var(--na)!important}
  #bottomBox {background-color:var(--np)!important}
 }
+
+@-moz-document url("chrome://browser/content/sidebar/sidebar-customize.html") {
+ PALETTE
+ :root, body, sidebar-customize {
+   color-scheme:var(--nivra-scheme)!important;
+   background-color:var(--nb)!important;
+   color:var(--na)!important;
+   accent-color:var(--na)!important;
+   --sidebar-box-color:var(--na)!important;
+   --sidebar-box-background:var(--nb)!important;
+   --text-color:var(--na)!important;
+   --text-color-deemphasized:var(--na)!important;
+   --color-accent-primary:var(--na)!important;
+   --background-color-canvas:var(--nb)!important;
+   --text-color-disabled:color-mix(in srgb,var(--na) 76%,var(--nb))!important;
+ }
+}

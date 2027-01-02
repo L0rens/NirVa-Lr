@@ -185,7 +185,7 @@ Exec=bash "{command}" --private-window
     write(chrome/"userChrome.css", chrome_css + dialogs)
     write(chrome/"userContent.css", (ROOT/"browser/newtab.css").read_text().replace("PALETTE",colors))
     scope = (ROOT/"browser/newtab.css").read_text().split("{", 1)[0].strip()
-    scope += ', url("chrome://browser/content/browser.xhtml"), url("chrome://browser/content/aboutDialog.xhtml")'
+    scope += ', url("chrome://browser/content/browser.xhtml"), url("chrome://browser/content/aboutDialog.xhtml"), url("chrome://browser/content/sidebar/sidebar-customize.html")'
     themes = {}
     for style, palette in PALETTES.items():
         logo = chrome/("lynx-" + style + ".svg")

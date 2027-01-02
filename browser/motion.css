@@ -53,3 +53,10 @@
     background:color-mix(in srgb,var(--na) 26%,transparent)!important;
   }
 }
+#sidebar-box[sidebarcommand="viewCustomizeSidebar"] {
+  --sidebar-text-color:var(--na)!important;
+  color:var(--na)!important;
+}
+#sidebar-box[sidebarcommand="viewCustomizeSidebar"] :is(#sidebar-header,#sidebar-panel-header) {
+  color:var(--na)!important;
+}
