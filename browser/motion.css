@@ -16,7 +16,7 @@
       /* A mask keeps hit testing stable while moving onto a new tab. */
       mask-image:linear-gradient(to right,black calc(100% - 8px),transparent);
       mask-repeat:no-repeat;
-      animation:nivra-reveal 185ms cubic-bezier(.2,.72,.24,1) both!important;
+      animation:nivra-reveal 185ms cubic-bezier(.35,.05,.35,1) both!important;
     }
     #sidebar-container[sidebar-launcher-expanded][sidebar-positionend] {mask-position:right;mask-image:linear-gradient(to left,black calc(100% - 8px),transparent)}
   }
@@ -24,4 +24,32 @@
 @keyframes nivra-reveal {
   from {mask-size:calc(var(--sidebar-launcher-collapsed-width) + 8px) 100%}
   to {mask-size:calc(100% + 8px) 100%}
+}
+
+/* Keep the wallpaper on Home. Use opaque theme surfaces around web content. */
+:root:not([inFullscreen]):not([customizing]) {
+  &:not([nivra-home]) :is(#navigator-toolbox,#browser) {
+    background:var(--nb)!important;
+  }
+  #nav-bar {
+    background:var(--np)!important;
+    opacity:1!important;
+    color:var(--nf)!important;
+  }
+  #sidebar-container[sidebar-launcher-expanded] .tabbrowser-tab:not([pinned]) .tab-close-button {
+    display:flex!important;
+    visibility:visible!important;
+    opacity:1!important;
+    pointer-events:auto!important;
+    color:var(--nf)!important;
+    fill:currentColor!important;
+    border-radius:50%!important;
+    width:22px!important;
+    height:22px!important;
+    padding:4px!important;
+    flex-shrink:0!important;
+  }
+  #sidebar-container .tab-close-button:hover {
+    background:color-mix(in srgb,var(--na) 26%,transparent)!important;
+  }
 }

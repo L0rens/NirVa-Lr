@@ -139,7 +139,23 @@ def check(exe, home, theme, captures, media, wallpapers):
                 assert script(geometry) == before
                 time.sleep(.25)
                 assert script(geometry) == before
-                script("SidebarController._collapseLauncher()")
+                count = script("gBrowser.tabs.length")
+                script("(gBrowser.addTrustedTab('about:blank'), true)")
+                extra = "gBrowser.tabs[gBrowser.tabs.length-1].querySelector('.tab-close-button')"
+                until(lambda: script(extra + ".getBoundingClientRect().width") >= 18, proc)
+                assert script("getComputedStyle(" + extra + ").visibility") == "visible"
+                script(extra + ".click()")
+                until(lambda: script("gBrowser.tabs.length") == count, proc)
+                button = "gBrowser.selectedTab.querySelector('.tab-close-button')"
+                assert script(button + ".getBoundingClientRect().width") >= 18
+                assert script("getComputedStyle(" + button + ").visibility") == "visible"
+                script("SidebarController.onMouseLeave()")
+                assert script("!!SidebarController._nivraClosing")
+                script("SidebarController.onMouseEnter()")
+                assert not script("SidebarController._nivraClosing")
+                time.sleep(.25)
+                script("SidebarController.onMouseLeave()")
+                until(lambda: script("!document.getElementById('sidebar-container').hasAttribute('sidebar-launcher-expanded')"), proc)
                 assert script(geometry) == before
             print("OK live palette changes and stable sidebar geometry", flush=True)
 
@@ -179,6 +195,8 @@ def check(exe, home, theme, captures, media, wallpapers):
                 print(f"OK about:{page} · {browser.title}", flush=True)
 
             browser.navigate("data:text/html;charset=utf-8,<title>Test</title><p>Nivra</p>")
+            with browser.using_context("chrome"):
+                assert script("getComputedStyle(document.getElementById('browser')).backgroundImage") == "none"
             assert not script("getComputedStyle(document.documentElement).getPropertyValue('--nb')")
             assert script("document.querySelector('p').textContent") == "Nivra"
             print("OK content is outside the UI theme")
